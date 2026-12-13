@@ -5,6 +5,7 @@ import {
   OnDestroy,
   signal,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { ThemeService } from '../shared/theme.service';
 import { Character } from '../model/character.model';
 import { CharacterService } from '../shared/character.service';
@@ -16,7 +17,9 @@ import {
   LucideChevronDown,
   LucideDownload,
   LucideExternalLink,
+  LucidePlay,
   LucideRotateCwSquare,
+  LucideSpace,
   LucideSword,
   LucideUpload,
   LucideUserRound,
@@ -26,11 +29,14 @@ import {
   selector: 'app-deck',
   imports: [
     CardComponent,
+    NgTemplateOutlet,
     LucideArrowRight,
     LucideChevronDown,
     LucideDownload,
     LucideExternalLink,
+    LucidePlay,
     LucideRotateCwSquare,
+    LucideSpace,
     LucideSword,
     LucideUpload,
     LucideUserRound,
@@ -38,6 +44,7 @@ import {
   templateUrl: './deck.component.html',
   styleUrls: ['./deck.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { '(document:keydown)': 'handleKeydown($event)' },
 })
 export class DeckComponent implements OnDestroy {
   private readonly displayRotationStorageKey = 'pnp-combat-display-rotation';
@@ -47,6 +54,8 @@ export class DeckComponent implements OnDestroy {
   protected characters = signal<Character[]>([]);
   protected revision = signal(0);
   protected onFight = signal(this.combatService.isOnCombat());
+  protected round = signal(this.combatService.turnState().round);
+  protected activeKey = signal(this.combatService.turnState().activeKey);
   protected displayMode = signal(
     typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).has('display'),
@@ -54,6 +63,7 @@ export class DeckComponent implements OnDestroy {
   protected displayRotation = signal<0 | 90 | 180 | 270>(this.loadDisplayRotation());
   protected savedMonsters = signal(this.characterService.savedMonsters);
   protected savedPlayers = signal(this.characterService.savedPlayers);
+  protected readonly keyboardPlatform = this.detectKeyboardPlatform();
 
   private readonly storageListener = () => {
     setTimeout(() => {
@@ -76,6 +86,9 @@ export class DeckComponent implements OnDestroy {
     this.characters.set([...this.characterService.characters]);
     if (persist) this.characterService.persistCurrentState();
     this.revision.update((value) => value + 1);
+    const turn = this.combatService.turnState();
+    this.round.set(turn.round);
+    this.activeKey.set(turn.activeKey);
     this.savedMonsters.set([...this.characterService.savedMonsters]);
     this.savedPlayers.set([...this.characterService.savedPlayers]);
   }
@@ -101,13 +114,17 @@ export class DeckComponent implements OnDestroy {
     );
   }
 
-  createCharacter(name: string, hitPointValue: string, isPlayer: boolean) {
+  protected createCharacter(name: string, hitPointValue: string, isPlayer: boolean) {
     if (!name.trim()) return;
-    if (isPlayer && this.characterService.hasPlayer(name)) {
+    const playerConflict = isPlayer
+      ? this.characterService.playerNameConflict(name)
+      : null;
+    if (
+      playerConflict === 'participant' ||
+      (playerConflict === 'library' && !this.pendingLibrary())
+    ) {
       this.playerName.set(name);
-      this.playerNameConflict.set(
-        this.characterService.playerNameConflict(name),
-      );
+      this.playerNameConflict.set(playerConflict);
       return;
     }
     const hitPoint = Number(hitPointValue);
@@ -117,10 +134,38 @@ export class DeckComponent implements OnDestroy {
         : Number.isFinite(hitPoint) && hitPoint >= 0
           ? hitPoint
           : null;
+    if (hitPointValue.trim() !== '' && maximumHitPoints === null) return;
     if (!isPlayer && maximumHitPoints === null) return;
-    this.characterService.addCharacter(
-      new Character(name.trim(), maximumHitPoints, isPlayer),
-    );
+    if (this.onFight() && !this.canAddCharacter()) return;
+    const character = new Character(name.trim(), maximumHitPoints, isPlayer);
+    if (this.onFight()) {
+      if (this.placementKind() === 'initiative') {
+        const initiative = Number(this.initiativeInput());
+        const dexterityModifier = this.dexInput().trim() === ''
+          ? null
+          : Number(this.dexInput());
+        const tiedDexterity = Object.fromEntries(
+          this.tiedDexterityParticipants().map((tied) => [
+            tied.key,
+            Number(this.tiedDexInputs()[tied.key]),
+          ]),
+        );
+        this.characterService.addCharacterInCombat(character, {
+          kind: 'initiative',
+          initiative,
+          dexterityModifier,
+          tiedDexterity,
+        });
+      } else {
+        this.characterService.addCharacterInCombat(character, {
+          kind: 'after',
+          leaderKey: this.leaderKey(),
+        });
+      }
+      this.resetCombatAddForm();
+    } else {
+      this.characterService.addCharacter(character);
+    }
     this.refresh();
   }
 
@@ -139,6 +184,7 @@ export class DeckComponent implements OnDestroy {
     }
   }
   protected libraryOpen = signal(false);
+  protected addPanelOpen = signal(false);
   protected librarySearch = signal('');
   protected librarySort = signal<'name' | 'hitPoints'>('name');
   protected librarySortDirections = signal<
@@ -149,8 +195,14 @@ export class DeckComponent implements OnDestroy {
   });
   protected participantType = signal<'monster' | 'player'>('monster');
   protected playerNameConflict = signal<'participant' | 'library' | null>(null);
-  private playerName = signal('');
-  private maxHitPointInput = signal('');
+  protected playerName = signal('');
+  protected maxHitPointInput = signal('');
+  protected placementKind = signal<'initiative' | 'after'>('initiative');
+  protected initiativeInput = signal('');
+  protected dexInput = signal('');
+  protected tiedDexInputs = signal<Partial<Record<string, string>>>({});
+  protected leaderKey = signal('');
+  protected pendingLibrary = signal(false);
   protected typeOpen = signal(false);
   protected importOpen = signal(false);
   protected exportOpen = signal(false);
@@ -164,10 +216,14 @@ export class DeckComponent implements OnDestroy {
   protected chooseType(type: 'monster' | 'player') {
     this.participantType.set(type);
     this.typeOpen.set(false);
+    this.pendingLibrary.set(false);
     this.updatePlayerNameState();
   }
   protected updatePlayerNameState(name?: string) {
-    if (name !== undefined) this.playerName.set(name);
+    if (name !== undefined) {
+      this.playerName.set(name);
+      this.pendingLibrary.set(false);
+    }
     this.playerNameConflict.set(
       this.participantType() === 'player'
         ? this.characterService.playerNameConflict(this.playerName())
@@ -177,17 +233,92 @@ export class DeckComponent implements OnDestroy {
   protected updateMaxHitPointState(value: string) {
     this.maxHitPointInput.set(value);
   }
+  protected setPlacementKind(kind: 'initiative' | 'after') {
+    this.placementKind.set(kind);
+    this.initiativeInput.set('');
+    this.dexInput.set('');
+    this.tiedDexInputs.set({});
+    this.leaderKey.set('');
+  }
+  protected updateInitiativeInput(value: string) {
+    this.initiativeInput.set(value);
+    this.dexInput.set('');
+    this.tiedDexInputs.set({});
+  }
+  protected combatInitiativeTies() {
+    const initiative = Number(this.initiativeInput());
+    if (!Number.isFinite(initiative) || initiative < 0) return [];
+    return this.characterService.initiativeTies(initiative);
+  }
   protected canAddCharacter() {
     const nameValid = this.playerName().trim().length > 0;
     if (!nameValid) return false;
-    if (this.participantType() === 'player')
-      return this.playerNameConflict() === null;
-    const hitPoint = Number(this.maxHitPointInput());
-    return (
-      this.maxHitPointInput().trim().length > 0 &&
-      Number.isFinite(hitPoint) &&
-      hitPoint >= 0
-    );
+    const isPlayer = this.participantType() === 'player';
+    if (
+      isPlayer &&
+      (this.playerNameConflict() === 'participant' ||
+        (this.playerNameConflict() === 'library' && !this.pendingLibrary()))
+    )
+      return false;
+
+    const hitPointInput = this.maxHitPointInput();
+    const hitPoint = Number(hitPointInput);
+    if (
+      (isPlayer && hitPointInput.trim() !== '' &&
+        (!Number.isFinite(hitPoint) || hitPoint < 0)) ||
+      (!isPlayer &&
+        (hitPointInput.trim() === '' || !Number.isFinite(hitPoint) || hitPoint < 0))
+    )
+      return false;
+
+    if (!this.onFight()) return true;
+    if (this.placementKind() === 'after')
+      return this.characterService.find(this.leaderKey()) !== undefined;
+
+    const initiativeInput = this.initiativeInput();
+    const initiative = Number(initiativeInput);
+    if (
+      initiativeInput.trim() === '' ||
+      !Number.isFinite(initiative) ||
+      initiative < 0
+    )
+      return false;
+
+    const ties = this.characterService.initiativeTies(initiative);
+    if (ties.length > 0) {
+      const dexInput = this.dexInput();
+      if (dexInput.trim() === '' || !Number.isFinite(Number(dexInput)))
+        return false;
+      if (
+        ties.some((character) =>
+          character.dexterityModifier === null &&
+          (this.tiedDexInputs()[character.key]?.trim() === '' ||
+            !Number.isFinite(Number(this.tiedDexInputs()[character.key]))),
+        )
+      )
+        return false;
+    }
+    return true;
+  }
+  protected tiedDexterityParticipants() {
+    const initiative = Number(this.initiativeInput());
+    if (!Number.isFinite(initiative) || initiative < 0) return [];
+    return this.characterService
+      .initiativeTies(initiative)
+      .filter((character) => character.dexterityModifier === null);
+  }
+  protected setTiedDexterity(key: string, value: string) {
+    this.tiedDexInputs.update((inputs) => ({ ...inputs, [key]: value }));
+  }
+  private resetCombatAddForm() {
+    this.playerName.set('');
+    this.maxHitPointInput.set('');
+    this.playerNameConflict.set(null);
+    this.pendingLibrary.set(false);
+    this.initiativeInput.set('');
+    this.dexInput.set('');
+    this.tiedDexInputs.set({});
+    this.leaderKey.set('');
   }
   protected exportLibrary() {
     this.importJson.set(
@@ -225,8 +356,31 @@ export class DeckComponent implements OnDestroy {
     this.librarySearch.set('');
   }
   protected chooseSavedParticipant(type: string, name: string) {
-    if (type === 'monster') this.addSavedMonster(name);
-    else this.addSavedPlayer(name);
+    if (this.onFight()) {
+      if (type === 'monster') {
+        const monster = this.savedMonsters().find((saved) => saved.name === name);
+        if (!monster) return;
+        this.participantType.set('monster');
+        this.playerName.set(monster.name);
+        this.maxHitPointInput.set(String(monster.maxHitPoint));
+        this.playerNameConflict.set(null);
+      } else {
+        const player = this.savedPlayers().find((saved) => saved.name === name);
+        if (!player) return;
+        this.participantType.set('player');
+        this.playerName.set(player.name);
+        this.maxHitPointInput.set(player.maxHitPoint === null ? '' : String(player.maxHitPoint));
+        this.playerNameConflict.set(
+          this.characterService.playerNameConflict(player.name),
+        );
+      }
+      this.pendingLibrary.set(true);
+      this.addPanelOpen.set(true);
+    } else if (type === 'monster') {
+      this.addSavedMonster(name);
+    } else {
+      this.addSavedPlayer(name);
+    }
     this.closeLibrary();
   }
   protected availableSavedPlayers() {
@@ -311,6 +465,15 @@ export class DeckComponent implements OnDestroy {
       .filter((character) => character.isPlayer === true)
       .sort((a, b) => this.compareNames(a.name, b.name));
   }
+  protected isActive(character: Character) {
+    if (!this.onFight()) return false;
+    const activeKey = this.activeKey();
+    if (activeKey && this.characters().some((participant) => participant.key === activeKey))
+      return activeKey === character.key;
+    return this.characters().find(
+      (participant) => participant.isPlayer || participant.hitPoint !== 0,
+    )?.key === character.key;
+  }
   protected preparationPlayers() {
     return this.characters()
       .filter((character) => character.isPlayer)
@@ -350,16 +513,50 @@ export class DeckComponent implements OnDestroy {
   protected readonly Number = Number;
   fight() {
     if (!this.canStartFight()) return;
-    this.combatService.startCombat();
+    this.addPanelOpen.set(false);
     this.characterService.sortByInitiative();
     this.characterService.beginCombat();
-    this.refresh();
+    this.combatService.startCombat(this.characterService.characters);
     this.onFight.set(true);
+    this.refresh(false);
+  }
+
+  nextTurn() {
+    this.combatService.nextTurn(this.characters());
+    this.refresh(false);
+  }
+
+  private detectKeyboardPlatform(): 'apple' | 'pc' {
+    if (typeof navigator === 'undefined') return 'pc';
+    const platform =
+      (navigator as Navigator & { userAgentData?: { platform?: string } })
+        .userAgentData?.platform ||
+      navigator.platform ||
+      navigator.userAgent;
+    return /mac|iphone|ipad|ipod/i.test(platform) ? 'apple' : 'pc';
+  }
+
+  protected handleKeydown(event: KeyboardEvent) {
+    if (event.code !== 'Space' && event.key !== ' ') return;
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (
+      this.displayMode() || !this.onFight() || this.importOpen() ||
+      this.exportOpen() || this.libraryOpen() || this.typeOpen()
+    )
+      return;
+    const target = event.target as HTMLElement | null;
+    if (
+      target?.closest('input, textarea, select, button, a, [contenteditable="true"], [role="dialog"]')
+    )
+      return;
+    event.preventDefault();
+    this.nextTurn();
   }
 
   fightEnd() {
     this.combatService.finishCombat();
     this.characterService.finishCombat();
+    this.addPanelOpen.set(false);
     this.refresh();
     this.onFight.set(false);
   }

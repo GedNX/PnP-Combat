@@ -80,6 +80,7 @@ export class CharacterStorageService {
       const character = new Character(item.name, item.maxHitPoint, item.isPlayer, item.dexterityModifier ?? null, monsterNumber);
       character.initiative = typeof item.initiative === 'number' ? item.initiative : -1;
       character.status = typeof item.status === 'string' ? item.status : '';
+      character.followsKey = typeof item.followsKey === 'string' ? item.followsKey : null;
       character.hitPoint = item.currentHitPoint ?? item.maxHitPoint;
       return character;
     });

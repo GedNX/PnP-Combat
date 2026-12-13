@@ -13,6 +13,9 @@
       <span class="status" [class.active]="onFight()">{{
         onFight() ? "KAMPF LÄUFT" : "VORBEREITUNG"
       }}</span>
+      @if (onFight()) {
+        <span class="display-round">Runde {{ round() }}</span>
+      }
       <div class="header-actions">
         <button
           type="button"
@@ -48,12 +51,20 @@
           class="display-character"
           [class.monster]="!character.isPlayer"
           [class.defeated]="character.hitPoint === 0"
+          [class.active]="isActive(character)"
         >
-          {{ character.name }}
-          @if (monsterNumber(character) !== null) {
-            <small class="monster-number"
-              >#{{ monsterNumber(character) }}</small
-            >
+          <span>
+            {{ character.name }}
+            @if (monsterNumber(character) !== null) {
+              <small class="monster-number"
+                >#{{ monsterNumber(character) }}</small
+              >
+            }
+          </span>
+          @if (isActive(character)) {
+            <span class="turn-badge" role="img" aria-label="Am Zug" title="Am Zug"
+              ><svg lucidePlay [size]="18" aria-hidden="true"></svg
+            ></span>
           }
         </div>
       } @empty {
@@ -100,13 +111,100 @@
       </div>
     </header>
     @if (!onFight()) {
-      <section class="setup panel">
+      <ng-container [ngTemplateOutlet]="setupPanel" />
+    }
+    <ng-template #setupPanel>
+      <section
+        class="setup panel"
+        id="combat-add-panel"
+        [class.in-combat]="onFight()"
+      >
         <div>
           <h2>Teilnehmer hinzufügen</h2>
-          <p class="muted">
-            Lege zuerst alle Kreaturen und ihre Trefferpunkte fest.
-          </p>
+          <p class="muted">{{
+            onFight()
+              ? "Füge Verstärkung mit Initiative oder an einer festen Position ein."
+              : "Lege zuerst alle Kreaturen und ihre Trefferpunkte fest."
+          }}</p>
         </div>
+        @if (onFight()) {
+          <section class="placement-block">
+            <span class="placement-label">Platzierung</span>
+            <div class="placement-switch" role="group" aria-label="Platzierungsart">
+              <button
+                type="button"
+                [class.selected]="placementKind() === 'initiative'"
+                [attr.aria-pressed]="placementKind() === 'initiative'"
+                (click)="setPlacementKind('initiative')"
+              >
+                Nach Initiative
+              </button>
+              <button
+                type="button"
+                [class.selected]="placementKind() === 'after'"
+                [attr.aria-pressed]="placementKind() === 'after'"
+                (click)="setPlacementKind('after')"
+              >
+                Nach Teilnehmer
+              </button>
+            </div>
+            @if (placementKind() === 'initiative') {
+              <label class="placement-field">
+                <span>Initiative (erforderlich)</span>
+                <input
+                  type="number"
+                  min="0"
+                  required
+                  [value]="initiativeInput()"
+                  (input)="updateInitiativeInput($any($event.target).value)"
+                />
+              </label>
+              @if (combatInitiativeTies().length > 0) {
+                <div class="tie-breakers">
+                  <label class="placement-field">
+                    <span>GE-Mod. neue Figur (erforderlich)</span>
+                    <input
+                      type="number"
+                      required
+                      [value]="dexInput()"
+                      (input)="dexInput.set($any($event.target).value)"
+                    />
+                  </label>
+                  @for (tied of tiedDexterityParticipants(); track tied.key) {
+                    <label class="placement-field">
+                      <span>GE-Mod. {{ tied.name }} (erforderlich)</span>
+                      <input
+                        type="number"
+                        required
+                        [value]="tiedDexInputs()[tied.key] ?? ''"
+                        (input)="setTiedDexterity(tied.key, $any($event.target).value)"
+                      />
+                    </label>
+                  }
+                </div>
+              }
+            } @else {
+              <label class="placement-field">
+                <span>Direkt nach (erforderlich)</span>
+                <select
+                  required
+                  [value]="leaderKey()"
+                  (change)="leaderKey.set($any($event.target).value)"
+                >
+                  <option value="">Teilnehmer auswählen …</option>
+                  @for (character of characters(); track character.key) {
+                    <option [value]="character.key">
+                      {{ character.name }}
+                      @if (monsterNumber(character) !== null) {
+                        (#{{ monsterNumber(character) }})
+                      }
+                    </option>
+                  }
+                </select>
+              </label>
+            }
+          </section>
+        }
         <div class="add-form">
           <div class="type-dropdown">
             <button
@@ -142,14 +240,15 @@
             placeholder="Name (erforderlich)"
             type="text"
             required
+            [value]="playerName()"
             [attr.aria-label]="'Name (erforderlich)'"
-            [class.existing-name]="playerNameConflict() !== null"
-            [attr.aria-invalid]="playerNameConflict() !== null"
+            [class.existing-name]="playerNameConflict() !== null && !pendingLibrary()"
+            [attr.aria-invalid]="playerNameConflict() !== null && !pendingLibrary()"
             (input)="updatePlayerNameState(name.value)"
             (keydown.enter)="
               createCharacter(
-                name.value,
-                hitPoint.value,
+                playerName(),
+                maxHitPointInput(),
                 participantType() === 'player'
               )
             "
@@ -163,6 +262,7 @@
             "
             type="number"
             min="0"
+            [value]="maxHitPointInput()"
             [required]="participantType() === 'monster'"
             [attr.aria-label]="
               participantType() === 'monster'
@@ -176,8 +276,8 @@
             [disabled]="!canAddCharacter()"
             (click)="
               createCharacter(
-                name.value,
-                hitPoint.value,
+                playerName(),
+                maxHitPointInput(),
                 participantType() === 'player'
               )
             "
@@ -189,7 +289,7 @@
           <p class="duplicate-hint">
             Diese Spielerfigur wurde bereits als Teilnehmer hinzugefügt.
           </p>
-        } @else if (playerNameConflict() === "library") {
+        } @else if (playerNameConflict() === "library" && !pendingLibrary()) {
           <p class="duplicate-hint">
             Diese Spielerfigur liegt bereits in der Bibliothek. Verwende „Aus
             Bibliothek hinzufügen“.
@@ -321,8 +421,8 @@
           }
         </section>
       </section>
-    }
-    <section class="participants">
+    </ng-template>
+    <section class="participants" [class.in-combat]="onFight()">
       <div class="section-heading">
         <div>
           <h2>{{ onFight() ? "Initiativereihenfolge" : "Teilnehmer" }}</h2>
@@ -334,8 +434,24 @@
             }}
           </p>
         </div>
-        <span class="count">{{ characters().length }} Figuren</span>
+        <div class="heading-actions">
+          @if (onFight()) {
+            <button
+              class="btn btn-outline-secondary add-panel-toggle"
+              type="button"
+              (click)="addPanelOpen.update((open) => !open)"
+              [attr.aria-expanded]="addPanelOpen()"
+              aria-controls="combat-add-panel"
+            >
+              {{ addPanelOpen() ? "Schließen" : "+ Teilnehmer hinzufügen" }}
+            </button>
+          }
+          <span class="count">{{ characters().length }} Figuren</span>
+        </div>
       </div>
+      @if (onFight() && addPanelOpen()) {
+        <ng-container [ngTemplateOutlet]="setupPanel" />
+      }
       @if (onFight()) {
         <div class="cards in-combat">
           @for (character of characters(); track character.name + $index) {
@@ -343,6 +459,7 @@
               [character]="character"
               [monsterNumber]="monsterNumber(character)"
               [revision]="revision()"
+              [active]="isActive(character)"
               (changed)="refresh()"
             />
           } @empty {
@@ -390,8 +507,24 @@
         </div>
       }
     </section>
-    <footer class="actions">
+    <footer class="actions" [class.in-combat]="onFight()">
       @if (onFight()) {
+        <span class="round-counter">Runde {{ round() }}</span>
+        <button
+          class="btn btn-primary next-turn"
+          (click)="nextTurn()"
+          aria-keyshortcuts="Space"
+          title="Nächster Zug (Leertaste)"
+        >
+          Nächster Zug
+          <kbd
+            class="space-key"
+            [class.apple]="keyboardPlatform === 'apple'"
+            [class.pc]="keyboardPlatform === 'pc'"
+            aria-label="Leertaste"
+            ><svg lucideSpace [size]="16" aria-hidden="true"></svg
+          ></kbd>
+        </button>
         <button class="btn btn-outline-secondary" (click)="fightEnd()">
           Kampf beenden
         </button>

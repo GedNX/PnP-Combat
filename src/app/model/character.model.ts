@@ -12,6 +12,7 @@ export class Character {
   public initiative: number = -1;
   public currentHitPoint: number | null;
   public status = '';
+  public followsKey: string | null = null;
 
   constructor(
     public name: string,
@@ -20,6 +21,12 @@ export class Character {
     public dexterityModifier: number | null = null,
     public monsterNumber: number | null = null,
   ) { this.currentHitPoint = maxHitPoint; }
+
+  get key(): string {
+    return this.isPlayer
+      ? `player:${this.name.trim().toLowerCase()}`
+      : `monster:${this.monsterNumber}`;
+  }
 
   get hitPoint(): number | null { return this.currentHitPoint; }
   set hitPoint(value: number | null) { this.currentHitPoint = value === null ? null : Math.max(0, value); }

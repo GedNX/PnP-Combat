@@ -1,21 +1,143 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { CardComponent } from './card.component';
+import { CharacterService } from '../../shared/character.service';
+import { CombatService } from '../../shared/combat.service';
 
 describe('CardComponent', () => {
   let component: CardComponent;
   let fixture: ComponentFixture<CardComponent>;
+  let characterService: CharacterService;
 
-  beforeEach(async () => {
+  const createCard = async (name: string) => {
     await TestBed.configureTestingModule({
       imports: [CardComponent],
+      providers: [CharacterService, CombatService],
+    }).compileComponents();
+    characterService = TestBed.inject(CharacterService);
+    fixture = TestBed.createComponent(CardComponent);
+    component = fixture.componentInstance;
+    fixture.componentRef.setInput(
+      'character',
+      characterService.characters.find((character) => character.name === name),
+    );
+    fixture.componentRef.setInput('revision', 0);
+    fixture.detectChanges();
+  };
+
+  const element = () => fixture.nativeElement as HTMLElement;
+  const editor = () => element().querySelector('.initiative-editor');
+  const editorInputs = () =>
+    Array.from(editor()?.querySelectorAll('input') ?? []) as HTMLInputElement[];
+  const typeInto = (input: HTMLInputElement, value: string) => {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+  };
+  const pressEnter = (input: HTMLInputElement) => {
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    fixture.detectChanges();
+  };
+  const openEditor = () => {
+    (element().querySelector('.initiative-chip') as HTMLButtonElement).click();
+    fixture.detectChanges();
+  };
+  const clickDone = () => {
+    (editor()?.querySelector('.edit-done') as HTMLButtonElement).click();
+    fixture.detectChanges();
+  };
+
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  it('should create', async () => {
+    localStorage.setItem(
+      'pnp-combat-preparation',
+      JSON.stringify([{ name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: -1 }]),
+    );
+    await TestBed.configureTestingModule({
+      imports: [CardComponent],
+      providers: [CharacterService, CombatService],
     }).compileComponents();
     fixture = TestBed.createComponent(CardComponent);
     component = fixture.componentInstance;
+    fixture.componentRef.setInput('character', TestBed.inject(CharacterService).characters[0]);
+    fixture.componentRef.setInput('revision', 0);
     fixture.detectChanges();
+    expect(component).toBeTruthy();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  describe('initiative editor in combat', () => {
+    beforeEach(async () => {
+      localStorage.setItem('pnp-combat-active', 'true');
+      localStorage.setItem(
+        'pnp-combat-session',
+        JSON.stringify([
+          { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: 15, dexterityModifier: null },
+          { name: 'Goblin', maxHitPoint: 7, hitPoint: 7, isPlayer: false, initiative: 10, monsterNumber: 1 },
+        ]),
+      );
+      await createCard('Goblin');
+      openEditor();
+    });
+
+    it('applies a conflict-free initiative with Enter and re-sorts', () => {
+      const [initiative] = editorInputs();
+      typeInto(initiative, '20');
+      pressEnter(initiative);
+
+      expect(editor()).toBeNull();
+      expect(characterService.characters.map((character) => character.name)).toEqual(['Goblin', 'Aria']);
+    });
+
+    it('keeps the editor open on Enter and Fertig while a tie lacks dexterity values', () => {
+      const [initiative] = editorInputs();
+      typeInto(initiative, '15');
+
+      pressEnter(initiative);
+      expect(editor()).not.toBeNull();
+      expect(element().querySelector('.editor-conflict')?.textContent).toContain('Aria');
+
+      clickDone();
+      expect(editor()).not.toBeNull();
+
+      const [, ownDexterity] = editorInputs();
+      typeInto(ownDexterity, '3');
+      clickDone();
+      expect(editor()).not.toBeNull();
+      expect(characterService.characters.find((character) => character.name === 'Goblin')?.initiative).toBe(10);
+    });
+
+    it('applies the tie once all dexterity modifiers are filled in', () => {
+      const [initiative] = editorInputs();
+      typeInto(initiative, '15');
+      const [, ownDexterity, ariaDexterity] = editorInputs();
+      typeInto(ownDexterity, '3');
+      typeInto(ariaDexterity, '1');
+      clickDone();
+
+      expect(editor()).toBeNull();
+      expect(characterService.characters.map((character) => [character.name, character.dexterityModifier]))
+        .toEqual([['Goblin', 3], ['Aria', 1]]);
+    });
+
+    it('rejects an empty initiative', () => {
+      const [initiative] = editorInputs();
+      typeInto(initiative, '');
+      pressEnter(initiative);
+
+      expect(editor()).not.toBeNull();
+      expect(element().querySelector('.editor-conflict')).not.toBeNull();
+    });
+
+    it('discards the draft with Escape', () => {
+      const [initiative] = editorInputs();
+      typeInto(initiative, '15');
+      initiative.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(editor()).toBeNull();
+      expect(characterService.characters.find((character) => character.name === 'Goblin')?.initiative).toBe(10);
+    });
   });
 });
