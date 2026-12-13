@@ -1,0 +1,89 @@
+<main
+  class="display-shell"
+  [class.rotated-90]="displayRotation() === 90"
+  [class.rotated-180]="displayRotation() === 180"
+  [class.rotated-270]="displayRotation() === 270"
+>
+  <header class="display-header">
+    <div>
+      <p class="eyebrow">PNP COMBAT</p>
+      <h1>{{ onFight() ? "Initiativereihenfolge" : "Spielerfiguren" }}</h1>
+    </div>
+    <span class="status" [class.active]="onFight()">{{
+      onFight() ? "KAMPF LÄUFT" : "VORBEREITUNG"
+    }}</span>
+    @if (onFight()) {
+      <span class="display-round">Runde {{ round() }}</span>
+    }
+    <div class="header-actions">
+      <button
+        type="button"
+        class="display-window-button theme-toggle"
+        (click)="theme.toggle()"
+        [attr.aria-pressed]="theme.mode() === 'light'"
+        aria-label="Hellen Modus aktivieren"
+        [title]="
+          theme.mode() === 'dark'
+            ? 'Zum hellen Modus wechseln'
+            : 'Zum dunklen Modus wechseln'
+        "
+      >
+        {{ theme.mode() === "dark" ? "☀ Hell" : "☾ Dunkel" }}
+      </button>
+      <button
+        class="display-window-button display-rotate-button"
+        (click)="rotateDisplay()"
+        [attr.aria-label]="
+          'Zusatzfenster um 90 Grad drehen (aktuell ' +
+          displayRotation() +
+          ' Grad)'
+        "
+        [title]="'Um 90 Grad drehen (aktuell ' + displayRotation() + '°)'"
+      >
+        <svg lucideRotateCwSquare [size]="16" aria-hidden="true"></svg>
+      </button>
+    </div>
+  </header>
+  <section class="display-list" aria-live="polite">
+    @for (character of displayCharacters(); track character.name + $index) {
+      <div
+        class="display-character"
+        [class.monster]="!character.isPlayer"
+        [class.defeated]="character.isDefeated"
+        [class.dying]="character.isDying"
+        [class.dead]="character.isDead"
+        [class.active]="isActive(character)"
+      >
+        <span>
+          {{ character.name }}
+          @if (monsterNumber(character) !== null) {
+            <small class="monster-number"
+              >#{{ monsterNumber(character) }}</small
+            >
+          }
+        </span>
+        @if (character.isDying) {
+          <span
+            class="state-badge dying"
+            role="img"
+            aria-label="Sterbend"
+            title="Sterbend"
+            ><svg lucideHeartPulse [size]="18" aria-hidden="true"></svg
+          ></span>
+        }
+        @if (character.isDead) {
+          <span class="state-badge dead" role="img" aria-label="Tot" title="Tot"
+            ><svg lucideSkull [size]="18" aria-hidden="true"></svg
+          ></span>
+        }
+        @if (isActive(character)) {
+          <span class="turn-badge" role="img" aria-label="Am Zug" title="Am Zug"
+            ><svg lucidePlay [size]="18" aria-hidden="true"></svg
+          ></span>
+        }
+      </div>
+    } @empty {
+      <p class="empty">Keine Spielerfiguren vorhanden.</p>
+    }
+  </section>
+</main>

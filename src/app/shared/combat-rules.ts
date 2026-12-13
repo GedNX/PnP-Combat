@@ -1,14 +1,26 @@
 import { Character } from '../model/character.model';
 
-export function parseInitiative(input: string | number | null | undefined): number | null {
-  if (input === null || input === undefined || (typeof input === 'string' && input.trim() === ''))
+export function parseInitiative(
+  input: string | number | null | undefined,
+): number | null {
+  if (
+    input === null ||
+    input === undefined ||
+    (typeof input === 'string' && input.trim() === '')
+  )
     return null;
   const initiative = Number(input);
   return Number.isFinite(initiative) && initiative >= 0 ? initiative : null;
 }
 
-export function parseOptionalNumber(input?: string | number | null): number | null {
-  if (input === null || input === undefined || (typeof input === 'string' && input.trim() === ''))
+export function parseOptionalNumber(
+  input?: string | number | null,
+): number | null {
+  if (
+    input === null ||
+    input === undefined ||
+    (typeof input === 'string' && input.trim() === '')
+  )
     return null;
   const value = Number(input);
   return Number.isFinite(value) ? value : null;
@@ -36,4 +48,12 @@ export function resolveActiveKey(
   if (activeKey && characters.some((character) => character.key === activeKey))
     return activeKey;
   return firstEligibleKey(characters);
+}
+
+export function compareNames(nameA: string, nameB: string): number {
+  return nameA.localeCompare(nameB, 'de', { sensitivity: 'base' });
+}
+
+export function monsterNumberOf(character: Character): number | null {
+  return character.isPlayer ? null : character.monsterNumber;
 }

@@ -1,0 +1,103 @@
+<section class="library-panel">
+  <button
+    class="library-panel-toggle"
+    (click)="toggle()"
+    [attr.aria-expanded]="expanded()"
+    aria-controls="library-content"
+  >
+    <span>Bibliothek</span>
+    <svg lucideChevronDown [size]="16" aria-hidden="true"></svg>
+  </button>
+  @if (expanded()) {
+    <div id="library-content" class="library-content">
+      <section class="library-section">
+        <p class="muted">Teilnehmerdaten exportieren oder importieren.</p>
+        <div class="library-actions">
+          <div>
+            <button class="library-action" (click)="exportLibrary()">
+              <svg lucideUpload [size]="16" aria-hidden="true"></svg>Exportieren
+            </button>
+            <button class="library-action" (click)="openImport()">
+              <svg lucideDownload [size]="16" aria-hidden="true"></svg
+              >Importieren
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  }
+</section>
+@if (exportOpen()) {
+  <div class="import-backdrop">
+    <div class="import-dialog" role="dialog" aria-modal="true">
+      <p class="eyebrow">BIBLIOTHEK EXPORTIEREN</p>
+      <h2>{{ exportFormat() === "yaml" ? "YAML" : "JSON" }} kopieren</h2>
+      <p class="import-help">
+        Kopiere den Inhalt und speichere ihn an einem sicheren Ort.
+      </p>
+      <div class="format-switch" role="group" aria-label="Exportformat">
+        <button
+          [class.selected]="exportFormat() === 'yaml'"
+          (click)="setExportFormat('yaml')"
+        >
+          YAML
+        </button>
+        <button
+          [class.selected]="exportFormat() === 'json'"
+          (click)="setExportFormat('json')"
+        >
+          JSON
+        </button>
+      </div>
+      <textarea
+        class="json-text"
+        rows="12"
+        readonly
+        [value]="importJson()"
+      ></textarea>
+      <div class="dialog-actions">
+        <button class="library-action" (click)="exportOpen.set(false)">
+          Schließen
+        </button>
+      </div>
+    </div>
+  </div>
+}
+@if (importOpen()) {
+  <div class="import-backdrop">
+    <div class="import-dialog" role="dialog" aria-modal="true">
+      <p class="eyebrow">BIBLIOTHEK IMPORTIEREN</p>
+      <h2>JSON oder YAML einfügen</h2>
+      <p class="import-help">
+        Füge hier den zuvor exportierten Text ein. Das Format wird automatisch
+        erkannt.
+      </p>
+      <textarea
+        class="json-text"
+        rows="10"
+        placeholder="JSON hier einfügen …"
+        [value]="importJson()"
+        (input)="importJson.set($any($event.target).value)"
+      ></textarea>
+      @if (importError()) {
+        <p class="import-error">Die Daten sind ungültig oder unvollständig.</p>
+      }
+      <div class="import-options">
+        <button (click)="confirmImport('add')">
+          <strong>Hinzufügen</strong><small>Bestehende Einträge behalten</small>
+        </button>
+        <button (click)="confirmImport('overwrite')">
+          <strong>Hinzufügen und überschreiben</strong
+          ><small>Gleiche Namen werden aktualisiert</small>
+        </button>
+        <button (click)="confirmImport('replace')">
+          <strong>Ersetzen</strong
+          ><small>Alle bisherigen Bibliotheksdaten löschen</small>
+        </button>
+      </div>
+      <button class="import-cancel" (click)="importOpen.set(false)">
+        Abbrechen
+      </button>
+    </div>
+  </div>
+}

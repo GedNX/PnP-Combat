@@ -1,0 +1,81 @@
+.eyebrow, .role {
+  color: var(--accent);
+  font-size: .7rem;
+  font-weight: 800;
+  letter-spacing: .14em;
+  margin: 0 0 8px;
+}
+
+h1 {
+  font-size: clamp(2.3rem, 5vw, 4.5rem);
+  letter-spacing: -.06em;
+  margin: 0;
+  color: var(--text);
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--text);
+}
+
+.subtitle, .muted {
+  color: var(--muted);
+  margin: .5rem 0 0;
+}
+
+.status, .count {
+  border: 1px solid var(--badge-border);
+  border-radius: 99px;
+  padding: 8px 13px;
+  color: var(--muted);
+  font-size: .7rem;
+  letter-spacing: .08em;
+  font-weight: 700;
+}
+
+.status.active {
+  color: var(--active);
+  border-color: var(--active-border);
+}
+
+.btn {
+  border-radius: 7px;
+  padding: 10px 17px;
+  font-weight: 700;
+  border: 0;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--primary-hover);
+}
+
+.btn:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.btn-outline-secondary {
+  color: var(--soft);
+  border: 1px solid var(--outline);
+  background: transparent;
+}
+
+.btn-danger {
+  background: #8e4037;
+  color: #fff;
+}
+
+.empty {
+  border: 1px dashed var(--border);
+  padding: 40px;
+  text-align: center;
+  color: var(--muted);
+  border-radius: 12px;
+  grid-column: 1/-1;
+}

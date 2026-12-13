@@ -1,0 +1,29 @@
+@use './_deck-shared' as *;
+
+.battle-shell { max-width: 1900px; margin: 0 auto; padding: 42px 24px 60px; }
+.hero { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-start; margin-bottom: 38px; }
+.header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.participants.in-combat .section-heading { gap: 16px; max-width: 760px; margin: 0 auto 18px; }
+.section-heading { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+.heading-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; }
+.add-panel-toggle { white-space: nowrap; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 14px; }
+.preparation-groups { display: grid; grid-template-columns: 1fr; gap: 24px; }
+.participant-group { min-width: 0; padding-top: 14px; border-top: 3px solid var(--player-border); }
+.participant-group h3 { margin: 0 0 14px; color: var(--player); font-size: 1rem; }
+.participant-group.monster-group { border-top-color: var(--monster-border); }
+.participant-group.monster-group h3 { color: var(--monster); }
+.group-empty { border: 1px dashed var(--border); padding: 28px 16px; text-align: center; color: var(--muted); border-radius: 12px; }
+.cards.in-combat { display: flex; flex-direction: column; gap: 10px; max-width: 760px; margin: 0 auto; }
+.cards.in-combat app-card { display: block; width: 100%; }
+
+@media (max-width: 700px) {
+  .battle-shell { padding: 28px 16px; }
+  .hero { gap: 15px; }
+  .section-heading { gap: 10px; }
+  .count { white-space: nowrap; }
+}
+
+@media (max-width: 380px) {
+  .cards { grid-template-columns: minmax(0, 1fr); }
+}

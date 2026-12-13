@@ -1,0 +1,106 @@
+import { DOCUMENT } from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import {
+  LucideHeartPulse,
+  LucidePlay,
+  LucideRotateCwSquare,
+  LucideSkull,
+} from '@lucide/angular';
+import { Character } from '../../model/character.model';
+import {
+  BrowserStorageService,
+  STORAGE_KEYS,
+} from '../../shared/browser-storage.service';
+import {
+  compareNames,
+  monsterNumberOf,
+  resolveActiveKey,
+} from '../../shared/combat-rules';
+import { CharacterService } from '../../shared/character.service';
+import { CombatService } from '../../shared/combat.service';
+import { ThemeService } from '../../shared/theme.service';
+
+@Component({
+  selector: 'app-display-view',
+  imports: [LucideHeartPulse, LucidePlay, LucideRotateCwSquare, LucideSkull],
+  templateUrl: './display-view.component.html',
+  styleUrl: './display-view.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DisplayViewComponent {
+  protected readonly theme = inject(ThemeService);
+  private readonly characterService = inject(CharacterService);
+  private readonly combatService = inject(CombatService);
+  private readonly storage = inject(BrowserStorageService);
+  private readonly window = inject(DOCUMENT).defaultView;
+  protected readonly characters = this.characterService.characters;
+  protected readonly onFight = this.combatService.isOnCombat;
+  protected readonly round = computed(
+    () => this.combatService.turnState().round,
+  );
+  protected readonly activeKey = computed(() =>
+    resolveActiveKey(
+      this.characters(),
+      this.combatService.turnState().activeKey,
+    ),
+  );
+  protected readonly displayRotation = signal<0 | 90 | 180 | 270>(
+    this.loadDisplayRotation(),
+  );
+  private readonly storageListener = () => {
+    setTimeout(() => {
+      this.combatService.reload();
+      this.characterService.reloadCurrentState();
+    });
+  };
+
+  constructor() {
+    this.window?.addEventListener('storage', this.storageListener);
+    inject(DestroyRef).onDestroy(() =>
+      this.window?.removeEventListener('storage', this.storageListener),
+    );
+  }
+
+  protected displayCharacters() {
+    const characters = this.characters();
+    if (this.onFight()) return characters;
+    return characters
+      .filter((character) => character.isPlayer)
+      .sort((a, b) => compareNames(a.name, b.name));
+  }
+
+  protected monsterNumber(character: Character) {
+    return monsterNumberOf(character);
+  }
+
+  protected isActive(character: Character) {
+    return this.onFight() && this.activeKey() === character.key;
+  }
+
+  protected rotateDisplay() {
+    this.displayRotation.update((rotation) => {
+      const nextRotation = ((rotation + 90) % 360) as 0 | 90 | 180 | 270;
+      this.storage.writeText(
+        STORAGE_KEYS.displayRotation,
+        String(nextRotation),
+      );
+      return nextRotation;
+    });
+  }
+
+  private loadDisplayRotation(): 0 | 90 | 180 | 270 {
+    const rotation = Number(
+      this.storage.readText(STORAGE_KEYS.displayRotation),
+    );
+    return rotation === 90 || rotation === 180 || rotation === 270
+      ? rotation
+      : 0;
+  }
+}

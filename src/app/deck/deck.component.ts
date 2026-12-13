@@ -31,7 +31,7 @@ import {
 } from '@lucide/angular';
 
 @Component({
-  selector: 'app-deck',
+  selector: 'app-deck-legacy',
   imports: [
     CardComponent,
     NgTemplateOutlet,
@@ -53,7 +53,7 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(document:keydown)': 'handleKeydown($event)' },
 })
-export class DeckComponent implements OnDestroy {
+export class LegacyDeckComponent implements OnDestroy {
   protected theme = inject(ThemeService);
   protected characterService = inject(CharacterService);
   protected combatService = inject(CombatService);
@@ -486,3 +486,5 @@ export class DeckComponent implements OnDestroy {
     this.addPanelOpen.set(false);
   }
 }
+
+export { DeckShellComponent as DeckComponent } from './deck-shell.component';

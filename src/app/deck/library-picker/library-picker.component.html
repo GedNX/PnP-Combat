@@ -1,0 +1,79 @@
+<div class="saved-library">
+  <span class="library-label">Aus Bibliothek hinzufügen</span>
+  <button
+    class="library-trigger"
+    (click)="toggle()"
+    [attr.aria-expanded]="open()"
+    aria-haspopup="listbox"
+  >
+    Teilnehmer auswählen …
+    <svg lucideChevronDown [size]="16" aria-hidden="true"></svg>
+  </button>
+  @if (open()) {
+    <div class="library-backdrop" (click)="close()"></div>
+    <div class="library-menu" role="listbox">
+      <input
+        class="library-search"
+        type="search"
+        placeholder="Namen suchen …"
+        aria-label="Teilnehmer suchen"
+        [value]="search()"
+        (input)="search.set($any($event.target).value)"
+      />
+      <div class="library-sort" role="group" aria-label="Teilnehmer sortieren">
+        <span>Sortieren:</span>
+        <button [class.selected]="sort() === 'name'" (click)="setSort('name')">
+          Name {{ sortDirection("name") === "asc" ? "A–Z" : "Z–A" }}
+        </button>
+        <button
+          [class.selected]="sort() === 'hitPoints'"
+          (click)="setSort('hitPoints')"
+        >
+          TP
+          {{
+            sortDirection("hitPoints") === "asc" ? "aufsteigend" : "absteigend"
+          }}
+        </button>
+      </div>
+      <section>
+        <h3>Monster</h3>
+        @for (monster of filteredSavedMonsters(); track monster.name) {
+          <button
+            class="library-item"
+            (click)="choose('monster', monster.name)"
+          >
+            <span>{{ monster.name }}</span
+            ><small>{{ monster.maxHitPoint }} TP</small>
+          </button>
+        }
+        @if (!filteredSavedMonsters().length) {
+          <p class="library-empty">
+            {{
+              search().trim() ? "Keine Treffer." : "Keine Monster gespeichert."
+            }}
+          </p>
+        }
+      </section>
+      <section>
+        <h3>Spielerfiguren</h3>
+        @for (player of filteredSavedPlayers(); track player.name) {
+          <button class="library-item" (click)="choose('player', player.name)">
+            <span>{{ player.name }}</span>
+            @if (player.maxHitPoint !== null) {
+              <small>{{ player.maxHitPoint }} TP</small>
+            }
+          </button>
+        }
+        @if (!filteredSavedPlayers().length) {
+          <p class="library-empty">
+            {{
+              search().trim()
+                ? "Keine Treffer."
+                : "Keine verfügbaren Spielerfiguren."
+            }}
+          </p>
+        }
+      </section>
+    </div>
+  }
+</div>

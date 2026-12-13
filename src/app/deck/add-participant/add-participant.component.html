@@ -1,0 +1,194 @@
+<section
+  class="setup panel"
+  id="combat-add-panel"
+  [class.in-combat]="onFight()"
+>
+  <div>
+    <h2>Teilnehmer hinzufügen</h2>
+    <p class="muted">
+      {{
+        onFight()
+          ? "Füge Verstärkung mit Initiative oder an einer festen Position ein."
+          : "Lege zuerst alle Kreaturen und ihre Trefferpunkte fest."
+      }}
+    </p>
+  </div>
+  @if (onFight()) {
+    <section class="placement-block">
+      <span class="placement-label">Platzierung</span>
+      <div class="placement-switch" role="group" aria-label="Platzierungsart">
+        <button
+          type="button"
+          [class.selected]="placementKind() === 'initiative'"
+          [attr.aria-pressed]="placementKind() === 'initiative'"
+          (click)="setPlacementKind('initiative')"
+        >
+          Nach Initiative
+        </button>
+        <button
+          type="button"
+          [class.selected]="placementKind() === 'after'"
+          [attr.aria-pressed]="placementKind() === 'after'"
+          (click)="setPlacementKind('after')"
+        >
+          Nach Teilnehmer
+        </button>
+      </div>
+      @if (placementKind() === "initiative") {
+        <label class="placement-field">
+          <span>Initiative (erforderlich)</span>
+          <input
+            type="number"
+            min="0"
+            required
+            [value]="initiativeInput()"
+            (input)="updateInitiativeInput($any($event.target).value)"
+          />
+        </label>
+        @if (combatPlacement().ties.length > 0) {
+          <div class="tie-breakers">
+            <label class="placement-field">
+              <span>GE-Mod. neue Figur (erforderlich)</span>
+              <input
+                type="number"
+                required
+                [value]="dexInput()"
+                (input)="dexInput.set($any($event.target).value)"
+              />
+            </label>
+            @for (tied of tiedDexterityParticipants(); track tied.key) {
+              <label class="placement-field">
+                <span>GE-Mod. {{ tied.name }} (erforderlich)</span>
+                <input
+                  type="number"
+                  required
+                  [value]="tiedDexInputs()[tied.key] ?? ''"
+                  (input)="
+                    setTiedDexterity(tied.key, $any($event.target).value)
+                  "
+                />
+              </label>
+            }
+          </div>
+        }
+      } @else {
+        <label class="placement-field">
+          <span>Direkt nach (erforderlich)</span>
+          <select
+            required
+            [value]="leaderKey()"
+            (change)="leaderKey.set($any($event.target).value)"
+          >
+            <option value="">Teilnehmer auswählen …</option>
+            @for (character of characters(); track character.key) {
+              <option [value]="character.key">
+                {{ character.name }}
+                @if (monsterNumber(character) !== null) {
+                  (#{{ monsterNumber(character) }})
+                }
+              </option>
+            }
+          </select>
+        </label>
+      }
+    </section>
+  }
+  <div class="add-form">
+    <div class="type-dropdown">
+      <button
+        class="type-trigger"
+        (click)="toggleType()"
+        [attr.aria-expanded]="typeOpen()"
+        aria-haspopup="listbox"
+      >
+        {{ participantType() === "monster" ? "Monster" : "Spielerfigur" }}
+        <svg lucideChevronDown [size]="16" aria-hidden="true"></svg>
+      </button>
+      @if (typeOpen()) {
+        <div class="type-backdrop" (click)="typeOpen.set(false)"></div>
+        <div class="type-menu" role="listbox">
+          <button
+            [class.selected]="participantType() === 'monster'"
+            (click)="chooseType('monster')"
+          >
+            <svg lucideSword [size]="17" aria-hidden="true"></svg>Monster
+          </button>
+          <button
+            [class.selected]="participantType() === 'player'"
+            (click)="chooseType('player')"
+          >
+            <svg lucideUserRound [size]="17" aria-hidden="true"></svg
+            >Spielerfigur
+          </button>
+        </div>
+      }
+    </div>
+    <input
+      #name
+      placeholder="Name (erforderlich)"
+      type="text"
+      required
+      [value]="playerName()"
+      [attr.aria-label]="'Name (erforderlich)'"
+      [class.existing-name]="playerNameConflict() !== null && !pendingLibrary()"
+      [attr.aria-invalid]="playerNameConflict() !== null && !pendingLibrary()"
+      (input)="updatePlayerNameState(name.value)"
+      (keydown.enter)="
+        createCharacter(
+          playerName(),
+          maxHitPointInput(),
+          participantType() === 'player'
+        )
+      "
+    />
+    <input
+      #hitPoint
+      [placeholder]="
+        participantType() === 'monster'
+          ? 'Max. TP (erforderlich)'
+          : 'Max. TP (optional)'
+      "
+      type="number"
+      min="0"
+      [value]="maxHitPointInput()"
+      [required]="participantType() === 'monster'"
+      [attr.aria-label]="
+        participantType() === 'monster'
+          ? 'Max. TP (erforderlich)'
+          : 'Max. TP (optional)'
+      "
+      (input)="updateMaxHitPointState(hitPoint.value)"
+    />
+    <button
+      class="btn btn-primary"
+      [disabled]="!canAddCharacter()"
+      (click)="
+        createCharacter(
+          playerName(),
+          maxHitPointInput(),
+          participantType() === 'player'
+        )
+      "
+    >
+      Hinzufügen
+    </button>
+  </div>
+  @if (playerNameConflict() === "participant") {
+    <p class="duplicate-hint">
+      Diese Spielerfigur wurde bereits als Teilnehmer hinzugefügt.
+    </p>
+  } @else if (playerNameConflict() === "library" && !pendingLibrary()) {
+    <p class="duplicate-hint">
+      Diese Spielerfigur liegt bereits in der Bibliothek. Verwende „Aus
+      Bibliothek hinzufügen“.
+    </p>
+  }
+  <app-library-picker
+    [onFight]="onFight()"
+    [characters]="characters()"
+    [savedMonsters]="savedMonsters()"
+    [savedPlayers]="savedPlayers()"
+    (picked)="chooseSavedParticipant($event)"
+  />
+  <app-library-transfer />
+</section>

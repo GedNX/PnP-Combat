@@ -1,0 +1,34 @@
+<footer class="actions" [class.in-combat]="onFight()">
+  @if (onFight()) {
+    <span class="round-counter">Runde {{ round() }}</span>
+    <button
+      class="btn btn-primary next-turn"
+      (click)="nextTurn()"
+      aria-keyshortcuts="Space"
+      title="Nächster Zug (Leertaste)"
+    >
+      Nächster Zug
+      <kbd
+        class="space-key"
+        [class.apple]="keyboardPlatform === 'apple'"
+        [class.pc]="keyboardPlatform === 'pc'"
+        aria-label="Leertaste"
+      >
+        <svg lucideSpace [size]="16" aria-hidden="true"></svg>
+      </kbd>
+    </button>
+    <button class="btn btn-outline-secondary" (click)="fightEnd()">
+      Kampf beenden
+    </button>
+  } @else {
+    <button
+      class="btn btn-primary btn-start"
+      [disabled]="!canStart()"
+      (click)="fight()"
+    >
+      Kampf beginnen
+      <svg lucideArrowRight [size]="17" aria-hidden="true"></svg>
+    </button>
+    <small>Für alle Teilnehmer muss eine Initiative gesetzt sein.</small>
+  }
+</footer>
