@@ -7,6 +7,7 @@ import { CombatService } from '../shared/combat.service';
 describe('DeckComponent', () => {
   let component: DeckComponent;
   let fixture: ComponentFixture<DeckComponent>;
+  let originalSearch: string;
 
   const createComponent = async () => {
     await TestBed.configureTestingModule({
@@ -32,8 +33,14 @@ describe('DeckComponent', () => {
     return event;
   };
 
-  beforeEach(() => localStorage.clear());
-  afterEach(() => localStorage.clear());
+  beforeEach(() => {
+    localStorage.clear();
+    originalSearch = window.location.search;
+  });
+  afterEach(() => {
+    localStorage.clear();
+    window.history.replaceState({}, '', `${window.location.pathname}${originalSearch}`);
+  });
 
   it('should create', async () => {
     await createComponent();
@@ -87,6 +94,25 @@ describe('DeckComponent', () => {
 
       expect(activeKey()).toBe('player:aria');
     });
+  });
+
+  it('shows dying and dead badges in display mode', async () => {
+    localStorage.setItem('pnp-combat-active', 'true');
+    localStorage.setItem(
+      'pnp-combat-session',
+      JSON.stringify([
+        { name: 'Aria', maxHitPoint: 10, currentHitPoint: 0, isPlayer: true, initiative: 15 },
+        { name: 'Goblin', maxHitPoint: 7, currentHitPoint: 0, isPlayer: false, initiative: 10, monsterNumber: 1 },
+      ]),
+    );
+    window.history.replaceState({}, '', `${window.location.pathname}?display`);
+    await createComponent();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.display-character .state-badge.dying')?.getAttribute('aria-label')).toBe('Sterbend');
+    expect(element.querySelector('.display-character .state-badge.dying')?.getAttribute('title')).toBe('Sterbend');
+    expect(element.querySelector('.display-character .state-badge.dead')?.getAttribute('aria-label')).toBe('Tot');
+    expect(element.querySelector('.display-character .state-badge.dead')?.getAttribute('title')).toBe('Tot');
   });
 
   it('ignores space outside of combat', async () => {

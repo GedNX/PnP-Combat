@@ -9,11 +9,11 @@ import {
 import { Character } from '../../model/character.model';
 import { CharacterService } from '../../shared/character.service';
 import { CombatService } from '../../shared/combat.service';
-import { LucidePencil, LucidePlay, LucideX } from '@lucide/angular';
+import { LucideHeartPulse, LucidePencil, LucidePlay, LucideSkull, LucideX } from '@lucide/angular';
 
 @Component({
   selector: 'app-card',
-  imports: [LucidePencil, LucidePlay, LucideX],
+  imports: [LucideHeartPulse, LucidePencil, LucidePlay, LucideSkull, LucideX],
   templateUrl: './card.component.html',
   styleUrls: ['./card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -72,6 +72,10 @@ export class CardComponent {
   }
 
   toggleEditing() {
+    if (this.character().hitPoint === 0) {
+      this.cancelEditing();
+      return;
+    }
     if (this.editing()) {
       this.finishEditing();
       return;
@@ -174,17 +178,22 @@ export class CardComponent {
   }
 
   damage(value: string) {
+    const character = this.character();
+    if (character.hitPoint === 0) return;
     const amount = Number(value);
     if (Number.isFinite(amount) && amount > 0) {
-      this.character().takeDamage(amount);
+      character.takeDamage(amount);
+      if (character.hitPoint === 0) this.cancelEditing();
       this.changed.emit();
     }
   }
 
   heal(value: string) {
+    const character = this.character();
+    if (character.isDead) return;
     const amount = Number(value);
     if (Number.isFinite(amount) && amount > 0) {
-      this.character().heal(amount);
+      character.heal(amount);
       this.changed.emit();
     }
   }

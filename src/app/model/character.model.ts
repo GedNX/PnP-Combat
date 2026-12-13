@@ -31,6 +31,9 @@ export class Character {
   get hitPoint(): number | null { return this.currentHitPoint; }
   set hitPoint(value: number | null) { this.currentHitPoint = value === null ? null : Math.max(0, value); }
 
+  get isDying(): boolean { return this.isPlayer && this.currentHitPoint === 0; }
+  get isDead(): boolean { return !this.isPlayer && this.currentHitPoint === 0; }
+
   setInitiative(initiative: number) {
     this.initiative = initiative;
   }

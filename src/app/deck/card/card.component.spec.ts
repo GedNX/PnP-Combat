@@ -46,6 +46,11 @@ describe('CardComponent', () => {
     (editor()?.querySelector('.edit-done') as HTMLButtonElement).click();
     fixture.detectChanges();
   };
+  const createCombatCard = async (name: string, characters: object[]) => {
+    localStorage.setItem('pnp-combat-active', 'true');
+    localStorage.setItem('pnp-combat-session', JSON.stringify(characters));
+    await createCard(name);
+  };
 
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
@@ -138,6 +143,80 @@ describe('CardComponent', () => {
 
       expect(editor()).toBeNull();
       expect(characterService.characters.find((character) => character.name === 'Goblin')?.initiative).toBe(10);
+    });
+  });
+
+  describe('zero hit points in combat', () => {
+    it('keeps a dying player healable and shows the dying badge', async () => {
+      await createCombatCard('Aria', [
+        { name: 'Aria', maxHitPoint: 10, currentHitPoint: 0, isPlayer: true, initiative: 15 },
+      ]);
+
+      expect(element().querySelector('.state-badge.dying')?.getAttribute('aria-label')).toBe('Sterbend');
+      expect(element().querySelector('.state-badge.dying')?.getAttribute('title')).toBe('Sterbend');
+      expect((element().querySelector('.damage-row input') as HTMLInputElement).disabled).toBeFalse();
+      expect((element().querySelector('.btn-danger') as HTMLButtonElement).disabled).toBeTrue();
+      expect((element().querySelector('.btn-heal') as HTMLButtonElement).disabled).toBeFalse();
+      expect((element().querySelector('.initiative-chip') as HTMLButtonElement).disabled).toBeTrue();
+      expect((element().querySelector('.status-field textarea') as HTMLTextAreaElement).disabled).toBeFalse();
+      expect(element().querySelector('.participant-card.dying')).not.toBeNull();
+    });
+
+    it('reactivates combat controls and removes the badge after healing', async () => {
+      await createCombatCard('Aria', [
+        { name: 'Aria', maxHitPoint: 10, currentHitPoint: 0, isPlayer: true, initiative: 15 },
+      ]);
+      const input = element().querySelector('.damage-row input') as HTMLInputElement;
+      input.value = '3';
+      (element().querySelector('.btn-heal') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(characterService.characters[0].hitPoint).toBe(3);
+      expect((element().querySelector('.btn-danger') as HTMLButtonElement).disabled).toBeFalse();
+      expect((element().querySelector('.initiative-chip') as HTMLButtonElement).disabled).toBeFalse();
+      expect(element().querySelector('.state-badge.dying')).toBeNull();
+    });
+
+    it('locks a dead monster except for status notes and rejects direct healing', async () => {
+      await createCombatCard('Goblin', [
+        { name: 'Goblin', maxHitPoint: 7, currentHitPoint: 0, isPlayer: false, initiative: 10, monsterNumber: 1 },
+      ]);
+
+      expect(element().querySelector('.state-badge.dead')?.getAttribute('aria-label')).toBe('Tot');
+      expect(element().querySelector('.state-badge.dead')?.getAttribute('title')).toBe('Tot');
+      expect((element().querySelector('.damage-row input') as HTMLInputElement).disabled).toBeTrue();
+      expect((element().querySelector('.btn-danger') as HTMLButtonElement).disabled).toBeTrue();
+      expect((element().querySelector('.btn-heal') as HTMLButtonElement).disabled).toBeTrue();
+      expect((element().querySelector('.initiative-chip') as HTMLButtonElement).disabled).toBeTrue();
+      expect((element().querySelector('.status-field textarea') as HTMLTextAreaElement).disabled).toBeFalse();
+
+      component.heal('3');
+      expect(characterService.characters[0].hitPoint).toBe(0);
+    });
+
+    it('closes the initiative editor when damage reduces HP to zero', async () => {
+      await createCombatCard('Goblin', [
+        { name: 'Goblin', maxHitPoint: 7, currentHitPoint: 5, isPlayer: false, initiative: 10, monsterNumber: 1 },
+      ]);
+      openEditor();
+      const input = element().querySelector('.damage-row input') as HTMLInputElement;
+      input.value = '5';
+      (element().querySelector('.btn-danger') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(characterService.characters[0].hitPoint).toBe(0);
+      expect(editor()).toBeNull();
+    });
+
+    it('ignores Enter damage for a dying player', async () => {
+      await createCombatCard('Aria', [
+        { name: 'Aria', maxHitPoint: 10, currentHitPoint: 0, isPlayer: true, initiative: 15 },
+      ]);
+      const input = element().querySelector('.damage-row input') as HTMLInputElement;
+      input.value = '3';
+      pressEnter(input);
+
+      expect(characterService.characters[0].hitPoint).toBe(0);
     });
   });
 });

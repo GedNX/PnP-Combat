@@ -9,3 +9,7 @@
 .combat .following-hint{margin:2px 0 0}
 .combat .initiative-editor{grid-area:editor;margin:10px 0 0}
 .participant-card.active-turn{opacity:1;border-top-color:var(--turn);border-right-color:var(--turn);border-bottom-color:var(--turn);box-shadow:0 0 0 2px var(--turn),0 6px 22px var(--turn-glow)}
+
+.participant-card.combat.dying{opacity:var(--dying-opacity);border-color:var(--down-border)}
+.participant-card.combat.dead{opacity:var(--dead-opacity);border-color:var(--down-border)}
+.damage-row input:disabled,.damage-row .btn:disabled,.initiative-chip:disabled{opacity:.4;cursor:not-allowed}

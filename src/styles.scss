@@ -36,6 +36,9 @@
   --turn-text: #211a10;
   --turn-glow: rgba(212, 176, 122, .18);
   --defeated: #6b5a55;
+  --dying-opacity: .6;
+  --dead-opacity: .35;
+  --down-border: #8a8a8a;
   --error: #c9574d;
   --error-bg: #2b1b1a;
   --error-text: #e78b79;
@@ -79,6 +82,9 @@
   --turn-text: #1f1806;
   --turn-glow: rgba(176, 125, 0, .25);
   --defeated: #9c8f88;
+  --dying-opacity: .55;
+  --dead-opacity: .3;
+  --down-border: #8c8c8c;
   --error: #b63830;
   --error-bg: #ffebe7;
   --error-text: #ad3929;
@@ -171,6 +177,16 @@ body {
   border-bottom-color: var(--defeated);
 }
 
+.display-character.defeated.dying {
+  opacity: var(--dying-opacity);
+  border-color: var(--down-border);
+}
+
+.display-character.defeated.dead {
+  opacity: var(--dead-opacity);
+  border-color: var(--down-border);
+}
+
 .display-character.active {
   display: flex;
   align-items: center;
@@ -197,6 +213,22 @@ body {
 
 .turn-badge svg {
   fill: currentColor;
+}
+
+.state-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  line-height: 0;
+}
+
+.state-badge.dying {
+  color: var(--error);
+}
+
+.state-badge.dead {
+  color: var(--defeated);
 }
 
 .initiative-chip {
