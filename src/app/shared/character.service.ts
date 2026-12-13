@@ -14,7 +14,7 @@ export type CombatPlacement =
     }
   | { kind: 'after'; leaderKey: string };
 
-@Injectable()
+@Injectable({ providedIn: 'root' })
 export class CharacterService {
   characters: Character[] = [];
 

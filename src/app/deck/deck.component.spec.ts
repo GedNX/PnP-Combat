@@ -1,8 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { DeckComponent } from './deck.component';
-import { CharacterService } from '../shared/character.service';
-import { CombatService } from '../shared/combat.service';
 
 describe('DeckComponent', () => {
   let component: DeckComponent;
@@ -12,7 +10,6 @@ describe('DeckComponent', () => {
   const createComponent = async () => {
     await TestBed.configureTestingModule({
       imports: [DeckComponent],
-      providers: [CharacterService, CombatService],
     }).compileComponents();
     fixture = TestBed.createComponent(DeckComponent);
     component = fixture.componentInstance;
@@ -113,6 +110,39 @@ describe('DeckComponent', () => {
     expect(element.querySelector('.display-character .state-badge.dying')?.getAttribute('title')).toBe('Sterbend');
     expect(element.querySelector('.display-character .state-badge.dead')?.getAttribute('aria-label')).toBe('Tot');
     expect(element.querySelector('.display-character .state-badge.dead')?.getAttribute('title')).toBe('Tot');
+  });
+
+  it('allows starting combat when equal-initiative participants are a leader and follower', async () => {
+    localStorage.setItem(
+      'pnp-combat-preparation',
+      JSON.stringify([
+        { name: 'Leader', maxHitPoint: null, isPlayer: true, initiative: 12 },
+        {
+          name: 'Follower',
+          maxHitPoint: 8,
+          isPlayer: false,
+          initiative: 12,
+          monsterNumber: 1,
+          followsKey: 'player:leader',
+        },
+      ]),
+    );
+    await createComponent();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.btn-start')?.disabled).toBeFalse();
+  });
+
+  it('requires dexterity modifiers for equal-initiative independent participants', async () => {
+    localStorage.setItem(
+      'pnp-combat-preparation',
+      JSON.stringify([
+        { name: 'First', maxHitPoint: null, isPlayer: true, initiative: 12 },
+        { name: 'Second', maxHitPoint: null, isPlayer: true, initiative: 12 },
+      ]),
+    );
+    await createComponent();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.btn-start')?.disabled).toBeTrue();
   });
 
   it('ignores space outside of combat', async () => {

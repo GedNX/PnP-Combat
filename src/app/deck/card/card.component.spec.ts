@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { CardComponent } from './card.component';
 import { CharacterService } from '../../shared/character.service';
-import { CombatService } from '../../shared/combat.service';
 
 describe('CardComponent', () => {
   let component: CardComponent;
@@ -12,7 +11,6 @@ describe('CardComponent', () => {
   const createCard = async (name: string) => {
     await TestBed.configureTestingModule({
       imports: [CardComponent],
-      providers: [CharacterService, CombatService],
     }).compileComponents();
     characterService = TestBed.inject(CharacterService);
     fixture = TestBed.createComponent(CardComponent);
@@ -62,7 +60,6 @@ describe('CardComponent', () => {
     );
     await TestBed.configureTestingModule({
       imports: [CardComponent],
-      providers: [CharacterService, CombatService],
     }).compileComponents();
     fixture = TestBed.createComponent(CardComponent);
     component = fixture.componentInstance;

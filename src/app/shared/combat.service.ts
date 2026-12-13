@@ -6,7 +6,7 @@ export interface TurnState {
   activeKey: string | null;
 }
 
-@Injectable()
+@Injectable({ providedIn: 'root' })
 export class CombatService {
   private readonly combatStorageKey = 'pnp-combat-active';
   private readonly turnStorageKey = 'pnp-combat-turn';

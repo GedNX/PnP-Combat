@@ -109,13 +109,10 @@ export class DeckComponent implements OnDestroy {
     );
   }
   protected hasInitiativeTie(character: Character) {
-    return (
-      character.initiative >= 0 &&
-      this.characters().some(
-        (other) =>
-          other !== character && other.initiative === character.initiative,
-      )
-    );
+    if (character.initiative < 0) return false;
+    if (character.followsKey && this.characterService.find(character.followsKey))
+      return false;
+    return this.characterService.initiativeTies(character.initiative, character).length > 0;
   }
 
   protected createCharacter(name: string, hitPointValue: string, isPlayer: boolean) {
