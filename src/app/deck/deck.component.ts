@@ -56,7 +56,6 @@ export class DeckComponent implements OnDestroy {
   protected characterService = inject(CharacterService);
   protected combatService = inject(CombatService);
   protected characters = this.characterService.characters;
-  protected revision = signal(0);
   protected onFight = signal(this.combatService.isOnCombat());
   protected round = signal(this.combatService.turnState().round);
   protected activeKey = signal(this.combatService.turnState().activeKey);
@@ -65,20 +64,20 @@ export class DeckComponent implements OnDestroy {
       new URLSearchParams(window.location.search).has('display'),
   );
   protected displayRotation = signal<0 | 90 | 180 | 270>(this.loadDisplayRotation());
-  protected savedMonsters = signal(this.characterService.savedMonsters);
-  protected savedPlayers = signal(this.characterService.savedPlayers);
+  protected savedMonsters = this.characterService.savedMonsters;
+  protected savedPlayers = this.characterService.savedPlayers;
   protected readonly keyboardPlatform = this.detectKeyboardPlatform();
 
   private readonly storageListener = () => {
     setTimeout(() => {
       this.characterService.reloadCurrentState();
       this.onFight.set(this.combatService.isOnCombat());
-      this.refresh(false);
+      this.syncTurn();
     });
   };
 
   constructor() {
-    this.refresh(!this.displayMode());
+    if (!this.displayMode()) this.characterService.persistCurrentState();
     if (this.displayMode())
       window.addEventListener('storage', this.storageListener);
   }
@@ -86,14 +85,10 @@ export class DeckComponent implements OnDestroy {
     if (this.displayMode())
       window.removeEventListener('storage', this.storageListener);
   }
-  protected refresh(persist = true) {
-    if (persist) this.characterService.persistCurrentState();
-    this.revision.update((value) => value + 1);
+  private syncTurn() {
     const turn = this.combatService.turnState();
     this.round.set(turn.round);
     this.activeKey.set(turn.activeKey);
-    this.savedMonsters.set([...this.characterService.savedMonsters]);
-    this.savedPlayers.set([...this.characterService.savedPlayers]);
   }
   protected canStartFight() {
     return (
@@ -166,21 +161,18 @@ export class DeckComponent implements OnDestroy {
     } else {
       this.characterService.addCharacter(character);
     }
-    this.refresh();
   }
 
   protected addSavedMonster(name: string) {
     const monster = this.characterService.addSavedMonster(name);
     if (monster) {
       this.characterService.addCharacter(monster);
-      this.refresh();
     }
   }
   protected addSavedPlayer(name: string) {
     const player = this.characterService.addSavedPlayer(name);
     if (player) {
       this.characterService.addCharacter(player);
-      this.refresh();
     }
   }
   protected libraryOpen = signal(false);
@@ -342,7 +334,6 @@ export class DeckComponent implements OnDestroy {
       return;
     }
     this.importOpen.set(false);
-    this.refresh();
   }
   protected toggleLibrary() {
     this.libraryOpen.update((open) => !open);
@@ -518,12 +509,12 @@ export class DeckComponent implements OnDestroy {
     this.characterService.beginCombat();
     this.combatService.startCombat(this.characterService.characters());
     this.onFight.set(true);
-    this.refresh(false);
+    this.syncTurn();
   }
 
   nextTurn() {
     this.combatService.nextTurn(this.characters());
-    this.refresh(false);
+    this.syncTurn();
   }
 
   private detectKeyboardPlatform(): 'apple' | 'pc' {
@@ -557,7 +548,7 @@ export class DeckComponent implements OnDestroy {
     this.combatService.finishCombat();
     this.characterService.finishCombat();
     this.addPanelOpen.set(false);
-    this.refresh();
+    this.syncTurn();
     this.onFight.set(false);
   }
 }

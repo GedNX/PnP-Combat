@@ -1,9 +1,9 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
-  output,
   signal,
 } from '@angular/core';
 import { Character } from '../../model/character.model';
@@ -19,35 +19,34 @@ import { LucideHeartPulse, LucidePencil, LucidePlay, LucideSkull, LucideX } from
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CardComponent {
-  character = input.required<Character>();
+  participant = input.required<Character>({ alias: 'character' });
   monsterNumber = input<number | null>(null);
-  revision = input.required<number>();
   active = input(false);
-  changed = output<void>();
+  protected characterService = inject(CharacterService);
+  protected combatService = inject(CombatService);
+  protected character = computed(() => {
+    this.characterService.characters();
+    return this.participant();
+  }, { equal: () => false });
   protected confirmDelete = signal(false);
   protected editing = signal(false);
   protected draftInitiative = signal('');
   protected draftDexterity = signal('');
   protected draftTiedDexterity = signal<Partial<Record<string, string>>>({});
   protected showEditorConflict = signal(false);
-  protected characterService = inject(CharacterService);
-  protected combatService = inject(CombatService);
 
   setInitiative(value: string) {
     const initiative = Number(value);
     if (!Number.isFinite(initiative) || (this.isOnCombat() && initiative < 0)) return;
     this.characterService.setInitiative(this.character(), initiative);
-    this.changed.emit();
   }
 
   configureHitPoints(max: string) {
     const hp = Number(max);
     if (max.trim() === '' && this.character().isPlayer) {
       this.characterService.configureHitPoints(this.character(), null);
-      this.changed.emit();
     } else if (Number.isFinite(hp) && hp >= 0) {
       this.characterService.configureHitPoints(this.character(), hp);
-      this.changed.emit();
     }
   }
 
@@ -57,12 +56,10 @@ export class CardComponent {
       this.character(),
       value.trim() === '' || !Number.isFinite(modifier) ? null : modifier,
     );
-    this.changed.emit();
   }
 
   updateStatus(value: string) {
     this.characterService.updateStatus(this.character(), value);
-    this.changed.emit();
   }
 
   needsDexterityModifier() {
@@ -161,7 +158,6 @@ export class CardComponent {
     );
     this.editing.set(false);
     this.showEditorConflict.set(false);
-    this.changed.emit();
   }
 
   cancelEditing() {
@@ -186,7 +182,6 @@ export class CardComponent {
     if (Number.isFinite(amount) && amount > 0) {
       this.characterService.applyDamage(character, amount);
       if (character.hitPoint === 0) this.cancelEditing();
-      this.changed.emit();
     }
   }
 
@@ -196,7 +191,6 @@ export class CardComponent {
     const amount = Number(value);
     if (Number.isFinite(amount) && amount > 0) {
       this.characterService.applyHeal(character, amount);
-      this.changed.emit();
     }
   }
 
@@ -210,6 +204,5 @@ export class CardComponent {
   removeCharacter() {
     this.characterService.remove(this.character());
     this.confirmDelete.set(false);
-    this.changed.emit();
   }
 }

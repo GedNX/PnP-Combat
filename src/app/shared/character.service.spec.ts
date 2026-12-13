@@ -119,6 +119,23 @@ describe('CharacterService', () => {
     expect(JSON.parse(localStorage.getItem('pnp-combat-session') ?? '[]').length).toBe(2);
   });
 
+  it('updates saved template signals after adding a character and importing a library', () => {
+    service.addCharacter(new Character('Goblin', 7, false));
+
+    expect(service.savedMonsters()).toEqual([{ name: 'Goblin', maxHitPoint: 7 }]);
+
+    expect(service.importLibrary(JSON.stringify({
+      monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
+      players: [{ name: 'Ada' }],
+    }), 'add')).toBeTrue();
+
+    expect(service.savedMonsters()).toEqual([
+      { name: 'Goblin', maxHitPoint: 7 },
+      { name: 'Ogre', maxHitPoint: 30 },
+    ]);
+    expect(service.savedPlayers()).toEqual([{ name: 'Ada', maxHitPoint: null }]);
+  });
+
   it('adds a participant directly after its leader and links it for future sorting', () => {
     const leader = new Character('Leader', null, true);
     leader.initiative = 11;

@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { Character } from '../model/character.model';
+import { Character, MonsterTemplate, PlayerTemplate } from '../model/character.model';
 import { CharacterLibraryService, LibraryFormat, LibraryImportMode } from './character-library.service';
 import { CharacterStorageService } from './character-storage.service';
 
@@ -18,16 +18,18 @@ export type CombatPlacement =
 export class CharacterService {
   private readonly state = signal<Character[]>([]);
   readonly characters = this.state.asReadonly();
+  private readonly savedMonsterState = signal<MonsterTemplate[]>([]);
+  readonly savedMonsters = this.savedMonsterState.asReadonly();
+  private readonly savedPlayerState = signal<PlayerTemplate[]>([]);
+  readonly savedPlayers = this.savedPlayerState.asReadonly();
 
   constructor(
     private readonly storage: CharacterStorageService,
     private readonly library: CharacterLibraryService,
   ) {
     this.setCharacters(storage.loadCurrentCharacters());
+    this.syncLibrary();
   }
-
-  get savedMonsters() { return this.library.savedMonsters; }
-  get savedPlayers() { return this.library.savedPlayers; }
 
   setCharacters(characters: Character[]): void {
     this.state.set([...characters]);
@@ -150,6 +152,7 @@ export class CharacterService {
       character.monsterNumber = this.nextMonsterNumber();
     this.state.update((characters) => [...characters, character]);
     this.library.save(character);
+    this.syncLibrary();
     this.persistCurrentState();
   }
 
@@ -249,14 +252,21 @@ export class CharacterService {
   playerNameConflict(name: string): 'participant' | 'library' | null {
     const normalizedName = name.trim().toLowerCase();
     if (this.characters().some((character) => character.isPlayer && character.name.trim().toLowerCase() === normalizedName)) return 'participant';
-    if (this.savedPlayers.some((player) => player.name.trim().toLowerCase() === normalizedName)) return 'library';
+    if (this.savedPlayers().some((player) => player.name.trim().toLowerCase() === normalizedName)) return 'library';
     return null;
   }
 
   exportLibrary(format: LibraryFormat = 'yaml'): string { return this.library.export(format); }
 
   importLibrary(json: string, mode: LibraryImportMode): boolean {
-    return this.library.import(json, mode);
+    const imported = this.library.import(json, mode);
+    if (imported) this.syncLibrary();
+    return imported;
+  }
+
+  private syncLibrary(): void {
+    this.savedMonsterState.set([...this.library.savedMonsters]);
+    this.savedPlayerState.set([...this.library.savedPlayers]);
   }
 
   private nextMonsterNumber(): number {

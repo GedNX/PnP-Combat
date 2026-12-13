@@ -19,7 +19,6 @@ describe('CardComponent', () => {
       'character',
       characterService.characters().find((character) => character.name === name),
     );
-    fixture.componentRef.setInput('revision', 0);
     fixture.detectChanges();
   };
 
@@ -64,9 +63,20 @@ describe('CardComponent', () => {
     fixture = TestBed.createComponent(CardComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('character', TestBed.inject(CharacterService).characters()[0]);
-    fixture.componentRef.setInput('revision', 0);
     fixture.detectChanges();
     expect(component).toBeTruthy();
+  });
+
+  it('updates the displayed hit points after a service change outside the card', async () => {
+    await createCombatCard('Goblin', [
+      { name: 'Goblin', maxHitPoint: 7, hitPoint: 7, isPlayer: false, initiative: 10, monsterNumber: 1 },
+    ]);
+    const goblin = characterService.characters()[0];
+
+    characterService.applyDamage(goblin, 3);
+    fixture.detectChanges();
+
+    expect(element().querySelector('.hp strong')?.textContent?.trim()).toBe('4');
   });
 
   describe('initiative editor in combat', () => {

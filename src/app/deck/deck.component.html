@@ -470,9 +470,7 @@
             <app-card
               [character]="character"
               [monsterNumber]="monsterNumber(character)"
-              [revision]="revision()"
               [active]="isActive(character)"
-              (changed)="refresh()"
             />
           } @empty {
             <p class="empty">Noch keine Teilnehmer angelegt.</p>
@@ -490,8 +488,6 @@
                 <app-card
                   [character]="character"
                   [monsterNumber]="monsterNumber(character)"
-                  [revision]="revision()"
-                  (changed)="refresh()"
                 />
               } @empty {
                 <p class="group-empty">Keine Spielerfiguren hinzugefügt.</p>
@@ -508,8 +504,6 @@
                 <app-card
                   [character]="character"
                   [monsterNumber]="monsterNumber(character)"
-                  [revision]="revision()"
-                  (changed)="refresh()"
                 />
               } @empty {
                 <p class="group-empty">Keine Monster hinzugefügt.</p>
