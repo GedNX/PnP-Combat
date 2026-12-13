@@ -1,7 +1,31 @@
-@use '../_deck-shared' as *;
+@use "../_deck-shared" as *;
 
-.library-panel { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
-.library-panel-toggle { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 0; border: 0; background: transparent; color: var(--text); font-size: 1rem; font-weight: 700; text-align: left; cursor: pointer; }
-.library-panel-toggle svg { color: var(--accent); transition: transform .2s ease; }
-.library-panel-toggle[aria-expanded=true] svg { transform: rotate(180deg); }
-.library-content { margin-top: 6px; }
+.library-panel {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.library-panel-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.library-panel-toggle svg {
+  color: var(--accent);
+  transition: transform 0.2s ease;
+}
+.library-panel-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.library-content {
+  margin-top: 6px;
+}

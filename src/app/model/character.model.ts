@@ -10,11 +10,13 @@ export interface PlayerTemplate {
 
 export function createCharacterId(): string {
   const cryptoApi = globalThis.crypto;
-  if (typeof cryptoApi?.randomUUID === 'function') return cryptoApi.randomUUID();
+  if (typeof cryptoApi?.randomUUID === 'function')
+    return cryptoApi.randomUUID();
   if (typeof cryptoApi?.getRandomValues === 'function') {
     try {
-      return Array.from(cryptoApi.getRandomValues(new Uint8Array(16)), (value) =>
-        value.toString(16).padStart(2, '0'),
+      return Array.from(
+        cryptoApi.getRandomValues(new Uint8Array(16)),
+        (value) => value.toString(16).padStart(2, '0'),
       ).join('');
     } catch {
       // Fall back when cryptographic randomness is unavailable.
@@ -40,10 +42,18 @@ export class Character {
     this.currentHitPoint = maxHitPoint;
   }
 
-  get isDying(): boolean { return this.isPlayer && this.currentHitPoint === 0; }
-  get isDead(): boolean { return !this.isPlayer && this.currentHitPoint === 0; }
-  get isDefeated(): boolean { return this.currentHitPoint === 0; }
-  get canTakeTurn(): boolean { return this.isPlayer || !this.isDead; }
+  get isDying(): boolean {
+    return this.isPlayer && this.currentHitPoint === 0;
+  }
+  get isDead(): boolean {
+    return !this.isPlayer && this.currentHitPoint === 0;
+  }
+  get isDefeated(): boolean {
+    return this.currentHitPoint === 0;
+  }
+  get canTakeTurn(): boolean {
+    return this.isPlayer || !this.isDead;
+  }
 
   clone(): Character {
     const character = new Character(

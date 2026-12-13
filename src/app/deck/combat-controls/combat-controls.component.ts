@@ -22,7 +22,7 @@ export class CombatControlsComponent {
   readonly onFight = input.required<boolean>();
   readonly canStart = input.required<boolean>();
   readonly started = output<void>();
-  readonly ended = output<void>();
+  readonly fightEnded = output<void>();
 
   private readonly characterService = inject(CharacterService);
   private readonly combatService = inject(CombatService);
@@ -46,7 +46,7 @@ export class CombatControlsComponent {
   protected fightEnd() {
     this.combatService.finishCombat();
     this.characterService.finishCombat();
-    this.ended.emit();
+    this.fightEnded.emit();
   }
 
   private detectKeyboardPlatform(): 'apple' | 'pc' {

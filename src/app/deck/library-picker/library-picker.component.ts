@@ -59,7 +59,8 @@ export class LibraryPickerComponent {
         !this.characters().some(
           (character) =>
             character.isPlayer &&
-            character.name.trim().toLowerCase() === saved.name.trim().toLowerCase(),
+            character.name.trim().toLowerCase() ===
+              saved.name.trim().toLowerCase(),
         ),
     );
   }

@@ -1,15 +1,221 @@
-.participant-card{position:relative;background:var(--panel);border:1px solid var(--card-border);border-left-width:5px;border-radius:12px;padding:18px;min-height:188px;min-width:0;overflow:hidden}.participant-card.player{border-left-color:var(--player-border);background:var(--player-bg)}.participant-card:not(.player){border-left-color:var(--monster-border);background:var(--monster-bg)}.participant-card.defeated{opacity:.65;border-color:var(--defeated)}.card-top{display:flex;justify-content:flex-end;min-height:0}.participant-card:not(.combat) .card-top{position:absolute;top:9px;right:12px}.participant-card h3{color:var(--text);margin:0 0 18px;font-size:1.2rem}.participant-card.player h3{color:var(--player)}.participant-card:not(.player) h3{color:var(--monster)}.monster-number{margin-left:6px;color:var(--muted);font-size:.7em;font-weight:600;opacity:.8}.remove{background:none;border:0;color:var(--remove);font-size:1.35rem;cursor:pointer}.hp{display:flex;align-items:baseline;gap:7px;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:14px;color:var(--muted)}.hp strong{color:var(--text);font-size:1.8rem}.hp small{color:var(--dim)}.fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}.fields label,.status-field{color:var(--muted);font-size:.72rem;min-width:0;display:flex;flex-direction:column}.fields label:first-child{white-space:nowrap}.fields input,.status-field textarea{margin-top:4px;padding:8px;min-width:0;max-width:100%}.status-field{margin-top:10px}.status-field textarea{display:block;width:100%;resize:vertical}.damage-row{display:flex;gap:8px;flex-wrap:wrap}.damage-row input{min-width:0;flex:1 1 100%}.btn-heal{background:#3d8061;color:#fff}.participant-card.combat{min-height:0;padding:12px 18px;display:grid;grid-template-columns:minmax(150px,1fr) auto minmax(270px,1.6fr);grid-template-areas:"name hp damage" "status status status";align-items:center;column-gap:24px;border-width:1px 1px 1px 5px}.combat h3{grid-area:name;margin:2px 0}.combat .hp{grid-area:hp;border:0;margin:0;padding:0;white-space:nowrap}.combat .damage-row{grid-area:damage;flex-wrap:nowrap}.combat .damage-row input{flex:1}.combat .status-field{grid-area:status;margin-top:8px}.participant-card.combat.no-hp{grid-template-columns:minmax(150px,1fr) minmax(270px,1.6fr);grid-template-areas:"name damage" "status status"}.participant-card.combat.player{background:var(--player-bg);border-left-color:var(--player-border)}.participant-card.combat:not(.player){background:var(--monster-bg);border-left-color:var(--monster-border)}
+.participant-card {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--card-border);
+  border-left-width: 5px;
+  border-radius: 12px;
+  padding: 18px;
+  min-height: 188px;
+  min-width: 0;
+  overflow: hidden;
+}
+.participant-card.player {
+  border-left-color: var(--player-border);
+  background: var(--player-bg);
+}
+.participant-card:not(.player) {
+  border-left-color: var(--monster-border);
+  background: var(--monster-bg);
+}
+.participant-card.defeated {
+  opacity: 0.65;
+  border-color: var(--defeated);
+}
+.card-top {
+  display: flex;
+  justify-content: flex-end;
+  min-height: 0;
+}
+.participant-card:not(.combat) .card-top {
+  position: absolute;
+  top: 9px;
+  right: 12px;
+}
+.participant-card h3 {
+  color: var(--text);
+  margin: 0 0 18px;
+  font-size: 1.2rem;
+}
+.participant-card.player h3 {
+  color: var(--player);
+}
+.participant-card:not(.player) h3 {
+  color: var(--monster);
+}
+.monster-number {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 0.7em;
+  font-weight: 600;
+  opacity: 0.8;
+}
+.remove {
+  background: none;
+  border: 0;
+  color: var(--remove);
+  font-size: 1.35rem;
+  cursor: pointer;
+}
+.hp {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  color: var(--muted);
+}
+.hp strong {
+  color: var(--text);
+  font-size: 1.8rem;
+}
+.hp small {
+  color: var(--dim);
+}
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 9px;
+}
+.fields label,
+.status-field {
+  color: var(--muted);
+  font-size: 0.72rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.fields label:first-child {
+  white-space: nowrap;
+}
+.fields input,
+.status-field textarea {
+  margin-top: 4px;
+  padding: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.status-field {
+  margin-top: 10px;
+}
+.status-field textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+}
+.damage-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.damage-row input {
+  min-width: 0;
+  flex: 1 1 100%;
+}
+.btn-heal {
+  background: #3d8061;
+  color: #fff;
+}
+.participant-card.combat {
+  min-height: 0;
+  padding: 12px 18px;
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) auto minmax(270px, 1.6fr);
+  grid-template-areas: "name hp damage" "status status status";
+  align-items: center;
+  column-gap: 24px;
+  border-width: 1px 1px 1px 5px;
+}
+.combat h3 {
+  grid-area: name;
+  margin: 2px 0;
+}
+.combat .hp {
+  grid-area: hp;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  white-space: nowrap;
+}
+.combat .damage-row {
+  grid-area: damage;
+  flex-wrap: nowrap;
+}
+.combat .damage-row input {
+  flex: 1;
+}
+.combat .status-field {
+  grid-area: status;
+  margin-top: 8px;
+}
+.participant-card.combat.no-hp {
+  grid-template-columns: minmax(150px, 1fr) minmax(270px, 1.6fr);
+  grid-template-areas: "name damage" "status status";
+}
+.participant-card.combat.player {
+  background: var(--player-bg);
+  border-left-color: var(--player-border);
+}
+.participant-card.combat:not(.player) {
+  background: var(--monster-bg);
+  border-left-color: var(--monster-border);
+}
 
-.participant-card.combat{grid-template-areas:"name hp damage" "editor editor editor" "status status status"}
-.participant-card.combat.no-hp{grid-template-areas:"name damage" "editor editor" "status status"}
-.combat .card-head{grid-area:name;min-width:0}
-.card-title{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
-.card-title h3{min-width:0;overflow-wrap:anywhere}
-.card-meta{display:flex;flex-shrink:0;align-items:center;gap:6px}
-.combat .following-hint{margin:2px 0 0}
-.combat .initiative-editor{grid-area:editor;margin:10px 0 0}
-.participant-card.active-turn{opacity:1;border-top-color:var(--turn);border-right-color:var(--turn);border-bottom-color:var(--turn);box-shadow:0 0 0 2px var(--turn),0 6px 22px var(--turn-glow)}
+.participant-card.combat {
+  grid-template-areas: "name hp damage" "editor editor editor" "status status status";
+}
+.participant-card.combat.no-hp {
+  grid-template-areas: "name damage" "editor editor" "status status";
+}
+.combat .card-head {
+  grid-area: name;
+  min-width: 0;
+}
+.card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.card-title h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.card-meta {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+.combat .following-hint {
+  margin: 2px 0 0;
+}
+.combat .initiative-editor {
+  grid-area: editor;
+  margin: 10px 0 0;
+}
+.participant-card.active-turn {
+  opacity: 1;
+  border-top-color: var(--turn);
+  border-right-color: var(--turn);
+  border-bottom-color: var(--turn);
+  box-shadow:
+    0 0 0 2px var(--turn),
+    0 6px 22px var(--turn-glow);
+}
 
-.participant-card.combat.dying{opacity:var(--dying-opacity);border-color:var(--down-border)}
-.participant-card.combat.dead{opacity:var(--dead-opacity);border-color:var(--down-border)}
-.damage-row input:disabled,.damage-row .btn:disabled,.initiative-chip:disabled{opacity:.4;cursor:not-allowed}
+.participant-card.combat.dying {
+  opacity: var(--dying-opacity);
+  border-color: var(--down-border);
+}
+.participant-card.combat.dead {
+  opacity: var(--dead-opacity);
+  border-color: var(--down-border);
+}
+.damage-row input:disabled,
+.damage-row .btn:disabled,
+.initiative-chip:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

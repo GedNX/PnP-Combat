@@ -35,12 +35,11 @@ import {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CardComponent {
-  participant = input.required<Character>({ alias: 'character' });
+  character = input.required<Character>();
   monsterNumber = input<number | null>(null);
   active = input(false);
   protected characterService = inject(CharacterService);
   protected combatService = inject(CombatService);
-  protected character = this.participant;
   protected confirmDelete = signal(false);
   protected editing = signal(false);
   protected readonly editorModel = signal<InitiativeEditorModel>({
@@ -203,9 +202,14 @@ export class CardComponent {
 
   private restoreField(field: 'maxHitPoints' | 'initiative', event: Event) {
     const character = this.character();
-    const value = field === 'maxHitPoints'
-      ? character.maxHitPoint === null ? '' : String(character.maxHitPoint)
-      : character.initiative === -1 ? '' : String(character.initiative);
+    const value =
+      field === 'maxHitPoints'
+        ? character.maxHitPoint === null
+          ? ''
+          : String(character.maxHitPoint)
+        : character.initiative === -1
+          ? ''
+          : String(character.initiative);
     this.fieldsModel.update((fields) => ({
       ...fields,
       [field]: value,

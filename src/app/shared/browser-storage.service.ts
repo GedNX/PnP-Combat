@@ -54,7 +54,11 @@ export class BrowserStorageService {
     }
   }
 
-  writeIfUnchanged(key: string, expected: string | null, value: unknown): boolean {
+  writeIfUnchanged(
+    key: string,
+    expected: string | null,
+    value: unknown,
+  ): boolean {
     try {
       const serialized = JSON.stringify(value);
       if (serialized === undefined) return false;

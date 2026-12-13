@@ -59,7 +59,10 @@ describe('CombatService', () => {
     expect(service.turnState()).toEqual({ round: 5, activeId: 'player:aria' });
 
     localStorage.setItem('pnp-combat-active', 'yes');
-    localStorage.setItem('pnp-combat-turn', JSON.stringify({ round: 0, activeKey: 10 }));
+    localStorage.setItem(
+      'pnp-combat-turn',
+      JSON.stringify({ round: 0, activeKey: 10 }),
+    );
     service.reload();
 
     expect(service.isOnCombat()).toBeFalse();

@@ -20,17 +20,46 @@ describe('DisplayViewComponent', () => {
     localStorage.setItem(
       'pnp-combat-session',
       JSON.stringify([
-        { name: 'Aria', maxHitPoint: 10, currentHitPoint: 0, isPlayer: true, initiative: 15 },
-        { name: 'Goblin', maxHitPoint: 7, currentHitPoint: 0, isPlayer: false, initiative: 10, monsterNumber: 1 },
+        {
+          name: 'Aria',
+          maxHitPoint: 10,
+          currentHitPoint: 0,
+          isPlayer: true,
+          initiative: 15,
+        },
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          currentHitPoint: 0,
+          isPlayer: false,
+          initiative: 10,
+          monsterNumber: 1,
+        },
       ]),
     );
     await createComponent();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('.display-character .state-badge.dying')?.getAttribute('aria-label')).toBe('Sterbend');
-    expect(element.querySelector('.display-character .state-badge.dying')?.getAttribute('title')).toBe('Sterbend');
-    expect(element.querySelector('.display-character .state-badge.dead')?.getAttribute('aria-label')).toBe('Tot');
-    expect(element.querySelector('.display-character .state-badge.dead')?.getAttribute('title')).toBe('Tot');
+    expect(
+      element
+        .querySelector('.display-character .state-badge.dying')
+        ?.getAttribute('aria-label'),
+    ).toBe('Sterbend');
+    expect(
+      element
+        .querySelector('.display-character .state-badge.dying')
+        ?.getAttribute('title'),
+    ).toBe('Sterbend');
+    expect(
+      element
+        .querySelector('.display-character .state-badge.dead')
+        ?.getAttribute('aria-label'),
+    ).toBe('Tot');
+    expect(
+      element
+        .querySelector('.display-character .state-badge.dead')
+        ?.getAttribute('title'),
+    ).toBe('Tot');
   });
 
   it('shows only player characters during preparation', async () => {
@@ -38,12 +67,20 @@ describe('DisplayViewComponent', () => {
       'pnp-combat-preparation',
       JSON.stringify([
         { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: -1 },
-        { name: 'Goblin', maxHitPoint: 7, isPlayer: false, initiative: -1, monsterNumber: 1 },
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          isPlayer: false,
+          initiative: -1,
+          monsterNumber: 1,
+        },
       ]),
     );
     await createComponent();
 
-    const characters = (fixture.nativeElement as HTMLElement).querySelectorAll('.display-character');
+    const characters = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.display-character',
+    );
     expect(characters.length).toBe(1);
     expect(characters[0].textContent).toContain('Aria');
   });

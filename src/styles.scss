@@ -34,10 +34,10 @@
   --monster-border: #d2554a;
   --turn: #d4b07a;
   --turn-text: #211a10;
-  --turn-glow: rgba(212, 176, 122, .18);
+  --turn-glow: rgba(212, 176, 122, 0.18);
   --defeated: #6b5a55;
-  --dying-opacity: .6;
-  --dead-opacity: .35;
+  --dying-opacity: 0.6;
+  --dead-opacity: 0.35;
   --down-border: #8a8a8a;
   --error: #c9574d;
   --error-bg: #2b1b1a;
@@ -80,10 +80,10 @@
   --monster-border: #c2453b;
   --turn: #b07d00;
   --turn-text: #1f1806;
-  --turn-glow: rgba(176, 125, 0, .25);
+  --turn-glow: rgba(176, 125, 0, 0.25);
   --defeated: #9c8f88;
-  --dying-opacity: .55;
-  --dead-opacity: .3;
+  --dying-opacity: 0.55;
+  --dead-opacity: 0.3;
   --down-border: #8c8c8c;
   --error: #b63830;
   --error-bg: #ffebe7;
@@ -92,7 +92,8 @@
 
 /* You can add global styles to this file, and also import other style files */
 
-html, body {
+html,
+body {
   min-height: 100%;
 }
 
@@ -119,7 +120,8 @@ body {
   transform: rotate(180deg);
 }
 
-.display-shell.rotated-90, .display-shell.rotated-270 {
+.display-shell.rotated-90,
+.display-shell.rotated-270 {
   position: fixed;
   top: 50%;
   left: 50%;
@@ -171,7 +173,7 @@ body {
 }
 
 .display-character.defeated {
-  opacity: .65;
+  opacity: 0.65;
   border-top-color: var(--defeated);
   border-right-color: var(--defeated);
   border-bottom-color: var(--defeated);
@@ -195,7 +197,9 @@ body {
   border-top-color: var(--turn);
   border-right-color: var(--turn);
   border-bottom-color: var(--turn);
-  box-shadow: 0 0 0 2px var(--turn), 0 6px 22px var(--turn-glow);
+  box-shadow:
+    0 0 0 2px var(--turn),
+    0 6px 22px var(--turn-glow);
 }
 
 .display-character .turn-badge {
@@ -241,15 +245,15 @@ body {
   border-radius: 99px;
   background: var(--bg);
   color: var(--muted);
-  font-size: .68rem;
+  font-size: 0.68rem;
   font-weight: 800;
-  letter-spacing: .08em;
+  letter-spacing: 0.08em;
   cursor: pointer;
 }
 
 .initiative-chip strong {
   color: var(--text);
-  font-size: .95rem;
+  font-size: 0.95rem;
   letter-spacing: 0;
 }
 
@@ -296,7 +300,7 @@ body {
   flex: 1 1 120px;
   gap: 5px;
   color: var(--muted);
-  font-size: .82rem;
+  font-size: 0.82rem;
   font-weight: 700;
 }
 
@@ -327,14 +331,14 @@ body {
   flex-basis: 100%;
   margin: 0;
   color: var(--error-text);
-  font-size: .82rem;
+  font-size: 0.82rem;
   font-weight: 600;
 }
 
 .following-hint {
   margin: -4px 0 10px;
   color: var(--muted);
-  font-size: .8rem;
+  font-size: 0.8rem;
   font-weight: 700;
 }
 
@@ -350,9 +354,9 @@ body {
 .monster-number {
   margin-left: 6px;
   color: var(--muted);
-  font-size: .75em;
+  font-size: 0.75em;
   font-weight: 600;
-  opacity: .8;
+  opacity: 0.8;
 }
 
 .display-window-button {
@@ -384,25 +388,28 @@ body {
 .duplicate-hint {
   margin: 8px 0 0;
   color: var(--error-text);
-  font-size: .82rem;
+  font-size: 0.82rem;
 }
 
 .fields label > span {
   white-space: nowrap;
 }
 
-.fields label, .status-field {
-  font-size: .85rem !important;
+.fields label,
+.status-field {
+  font-size: 0.85rem !important;
   font-weight: 600;
 }
 
-.fields input, .status-field textarea {
-  font-size: .85rem;
+.fields input,
+.status-field textarea {
+  font-size: 0.85rem;
 }
 
-.participant-card input, .participant-card textarea {
+.participant-card input,
+.participant-card textarea {
   padding: 6px 8px !important;
-  font-size: .9rem;
+  font-size: 0.9rem;
 }
 
 .library-actions {
@@ -435,7 +442,7 @@ body {
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(10, 9, 8, .78);
+  background: rgba(10, 9, 8, 0.78);
   backdrop-filter: blur(4px);
 }
 
@@ -445,7 +452,7 @@ body {
   background: var(--raised);
   border: 1px solid var(--edge);
   border-radius: 14px;
-  box-shadow: 0 20px 70px rgba(0, 0, 0, .45);
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.45);
 }
 
 .import-dialog h2 {
@@ -517,24 +524,35 @@ body {
   vertical-align: -4px;
 }
 
-.delete-backdrop {
+.delete-layer {
   position: fixed;
   inset: 0;
   z-index: 1000;
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(10, 9, 8, .78);
+}
+
+.delete-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: rgba(10, 9, 8, 0.78);
   backdrop-filter: blur(4px);
 }
 
 .delete-dialog {
+  position: relative;
+  z-index: 1;
   width: min(100%, 400px);
   padding: 28px;
   background: var(--raised);
   border: 1px solid var(--edge);
   border-radius: 14px;
-  box-shadow: 0 20px 70px rgba(0, 0, 0, .45);
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.45);
 }
 
 .delete-dialog h2 {
@@ -563,7 +581,10 @@ body {
   color: var(--soft);
   border: 1px solid var(--border);
   border-radius: 7px;
-  font: .78rem/1.45 ui-monospace, SFMono-Regular, monospace;
+  font:
+    0.78rem/1.45 ui-monospace,
+    SFMono-Regular,
+    monospace;
 }
 
 .json-text:focus {
@@ -589,7 +610,7 @@ body {
 
 .library-section > .muted {
   margin-top: 4px;
-  font-size: .8rem;
+  font-size: 0.8rem;
 }
 
 .library-actions {
@@ -615,31 +636,40 @@ body {
   cursor: pointer;
 }
 
-.format-switch button.selected, .format-switch button:hover {
+.format-switch button.selected,
+.format-switch button:hover {
   border-color: var(--primary);
   background: var(--hover);
   color: var(--text);
 }
 
 @media (max-width: 700px) {
-  input, textarea, select {
+  input,
+  textarea,
+  select {
     font-size: 16px !important;
   }
 }
 
-input, textarea, select {
+input,
+textarea,
+select {
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
   border-radius: 7px;
 }
 
-input::placeholder, textarea::placeholder {
+input::placeholder,
+textarea::placeholder {
   color: var(--muted);
   opacity: 1;
 }
 
-button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
@@ -656,7 +686,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   white-space: nowrap;
 }
 
-input, select {
+input,
+select {
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
@@ -665,7 +696,8 @@ input, select {
   width: 100%;
 }
 
-input:focus, select:focus {
+input:focus,
+select:focus {
   outline: 2px solid var(--focus);
   border-color: transparent;
 }

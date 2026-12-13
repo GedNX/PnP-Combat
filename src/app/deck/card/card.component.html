@@ -95,6 +95,7 @@
     <div
       class="initiative-editor"
       [class.has-conflict]="showEditorConflict()"
+      tabindex="-1"
       (keydown.escape)="cancelEditing()"
     >
       <label
@@ -208,13 +209,14 @@
   }
 </article>
 @if (confirmDelete()) {
-  <div class="delete-backdrop" (click)="cancelRemove()">
-    <div
-      class="delete-dialog"
-      role="dialog"
-      aria-modal="true"
-      (click)="$event.stopPropagation()"
-    >
+  <div class="delete-layer">
+    <button
+      class="delete-backdrop"
+      type="button"
+      aria-label="Cancel participant removal"
+      (click)="cancelRemove()"
+    ></button>
+    <div class="delete-dialog" role="dialog" aria-modal="true">
       <p class="eyebrow">SPIELERFIGUR ENTFERNEN</p>
       <h2>{{ character().name }} entfernen?</h2>
       <p>Die Figur wird aus der aktuellen Vorbereitung entfernt.</p>

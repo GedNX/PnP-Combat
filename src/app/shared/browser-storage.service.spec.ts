@@ -15,7 +15,9 @@ describe('BrowserStorageService', () => {
     expect(service.read<unknown>('test-value', null)).toEqual(value);
 
     localStorage.setItem('test-value', '{broken');
-    expect(service.read('test-value', { fallback: true })).toEqual({ fallback: true });
+    expect(service.read('test-value', { fallback: true })).toEqual({
+      fallback: true,
+    });
   });
 
   it('reads and writes text and removes stored values', () => {

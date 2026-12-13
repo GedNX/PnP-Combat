@@ -90,7 +90,12 @@
         <svg lucideChevronDown [size]="16" aria-hidden="true"></svg>
       </button>
       @if (typeOpen()) {
-        <div class="type-backdrop" (click)="typeOpen.set(false)"></div>
+        <button
+          class="type-backdrop"
+          type="button"
+          aria-label="Close type selection"
+          (click)="typeOpen.set(false)"
+        ></button>
         <div class="type-menu" role="listbox">
           <button
             [class.selected]="model().type === 'monster'"

@@ -26,19 +26,27 @@ export class CombatService {
     this.activeState.set(this.storage.readText(STORAGE_KEYS.active) === 'true');
     const stored = this.storage.read<unknown>(STORAGE_KEYS.turn, null);
     this.turn.set({ round: 1, activeId: null });
-    const storedTurn = stored as Partial<TurnState> & { activeKey?: unknown } | null;
+    const storedTurn = stored as
+      | (Partial<TurnState> & { activeKey?: unknown })
+      | null;
     if (
-      storedTurn && typeof storedTurn === 'object' &&
+      storedTurn &&
+      typeof storedTurn === 'object' &&
       Number.isInteger(storedTurn.round) &&
       (storedTurn.round as number) >= 1 &&
-      (storedTurn.activeId === null || typeof storedTurn.activeId === 'string' ||
-        storedTurn.activeKey === null || typeof storedTurn.activeKey === 'string')
+      (storedTurn.activeId === null ||
+        typeof storedTurn.activeId === 'string' ||
+        storedTurn.activeKey === null ||
+        typeof storedTurn.activeKey === 'string')
     ) {
       this.turn.set({
         round: storedTurn.round as number,
-        activeId: typeof storedTurn.activeId === 'string'
-          ? storedTurn.activeId
-          : typeof storedTurn.activeKey === 'string' ? storedTurn.activeKey : null,
+        activeId:
+          typeof storedTurn.activeId === 'string'
+            ? storedTurn.activeId
+            : typeof storedTurn.activeKey === 'string'
+              ? storedTurn.activeKey
+              : null,
       });
     }
   }
@@ -55,7 +63,9 @@ export class CombatService {
     const state = this.turnState();
     const activeId = resolveActiveId(characters, state.activeId);
     if (!activeId) return;
-    const currentIndex = characters.findIndex((character) => character.id === activeId);
+    const currentIndex = characters.findIndex(
+      (character) => character.id === activeId,
+    );
 
     for (let offset = 1; offset <= characters.length; offset++) {
       const index = (currentIndex + offset) % characters.length;
@@ -74,7 +84,8 @@ export class CombatService {
     this.activeState.set(false);
     this.persistState();
     this.turn.set({ round: 1, activeId: null });
-    if (!this.storage.remove(STORAGE_KEYS.turn)) this.storageWriteFailed.set(true);
+    if (!this.storage.remove(STORAGE_KEYS.turn))
+      this.storageWriteFailed.set(true);
   }
 
   replaceActiveId(from: string, to: string): void {
@@ -84,7 +95,8 @@ export class CombatService {
 
   private saveTurn(turn: TurnState): void {
     this.turn.set(turn);
-    if (!this.storage.write(STORAGE_KEYS.turn, turn)) this.storageWriteFailed.set(true);
+    if (!this.storage.write(STORAGE_KEYS.turn, turn))
+      this.storageWriteFailed.set(true);
   }
 
   private persistState() {

@@ -167,7 +167,9 @@ describe('CardComponent', () => {
     it('keeps a cleared initiative at the unset sentinel', () => {
       characterService.setInitiative(characterService.characters()[0], 12);
       fixture.detectChanges();
-      const initiative = element().querySelectorAll('.fields input')[1] as HTMLInputElement;
+      const initiative = element().querySelectorAll(
+        '.fields input',
+      )[1] as HTMLInputElement;
       changeInto(initiative, '');
 
       expect(characterService.characters()[0].initiative).toBe(-1);

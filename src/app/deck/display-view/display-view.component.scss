@@ -1,3 +1,5 @@
-@use '../_deck-shared' as *;
+@use "../_deck-shared" as *;
 
-:host { display: block; }
+:host {
+  display: block;
+}

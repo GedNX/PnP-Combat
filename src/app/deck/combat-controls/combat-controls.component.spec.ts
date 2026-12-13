@@ -36,7 +36,13 @@ describe('CombatControlsComponent', () => {
     localStorage.setItem(
       'pnp-combat-session',
       JSON.stringify([
-        { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: 12, id: 'aria-id' },
+        {
+          name: 'Aria',
+          maxHitPoint: null,
+          isPlayer: true,
+          initiative: 12,
+          id: 'aria-id',
+        },
       ]),
     );
     await createComponent(true);
@@ -58,7 +64,13 @@ describe('CombatControlsComponent', () => {
     localStorage.setItem(
       'pnp-combat-session',
       JSON.stringify([
-        { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: 12, id: 'aria-id' },
+        {
+          name: 'Aria',
+          maxHitPoint: null,
+          isPlayer: true,
+          initiative: 12,
+          id: 'aria-id',
+        },
       ]),
     );
     localStorage.setItem(

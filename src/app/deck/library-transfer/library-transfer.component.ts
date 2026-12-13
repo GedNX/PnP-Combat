@@ -58,7 +58,10 @@ export class LibraryTransferComponent {
 
   protected confirmImport(mode: LibraryImportMode) {
     if (!this.characterService.importLibrary(this.importJson(), mode)) {
-      this.importError.set(this.characterService.persistenceError() ?? 'Die Daten sind ungültig oder unvollständig.');
+      this.importError.set(
+        this.characterService.persistenceError() ??
+          'Die Daten sind ungültig oder unvollständig.',
+      );
       return;
     }
     this.importOpen.set(false);

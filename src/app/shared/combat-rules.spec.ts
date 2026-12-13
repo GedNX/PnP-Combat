@@ -46,7 +46,10 @@ describe('combat rules', () => {
       expect(parseHitPoints('0', false)).toEqual({ valid: true, value: 0 });
       expect(parseHitPoints('8', true)).toEqual({ valid: true, value: 8 });
       expect(parseHitPoints('-1', true)).toEqual({ valid: false, value: null });
-      expect(parseHitPoints('invalid', false)).toEqual({ valid: false, value: null });
+      expect(parseHitPoints('invalid', false)).toEqual({
+        valid: false,
+        value: null,
+      });
     });
   });
 

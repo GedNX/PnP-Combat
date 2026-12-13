@@ -22,20 +22,26 @@ describe('app routes', () => {
     const harness = await createHarness();
     await harness.navigateByUrl('/');
 
-    expect(harness.routeNativeElement?.querySelector('.battle-shell')).not.toBeNull();
+    expect(
+      harness.routeNativeElement?.querySelector('.battle-shell'),
+    ).not.toBeNull();
   });
 
   it('renders the display view at /display', async () => {
     const harness = await createHarness();
     await harness.navigateByUrl('/display');
 
-    expect(harness.routeNativeElement?.querySelector('.display-shell')).not.toBeNull();
+    expect(
+      harness.routeNativeElement?.querySelector('.display-shell'),
+    ).not.toBeNull();
   });
 
   it('redirects unknown routes to the main deck', async () => {
     const harness = await createHarness();
     await harness.navigateByUrl('/unknown');
 
-    expect(harness.routeNativeElement?.querySelector('.battle-shell')).not.toBeNull();
+    expect(
+      harness.routeNativeElement?.querySelector('.battle-shell'),
+    ).not.toBeNull();
   });
 });

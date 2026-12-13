@@ -98,7 +98,12 @@ describe('CharacterService', () => {
       'Helper Two',
       'Rival',
     ]);
-    expect(service.characters().slice(1, 4).map((character) => character.initiative)).toEqual([10, 10, 10]);
+    expect(
+      service
+        .characters()
+        .slice(1, 4)
+        .map((character) => character.initiative),
+    ).toEqual([10, 10, 10]);
     expect(firstHelper.initiative).toBe(1);
     expect(chainedHelper.initiative).toBe(3);
     expect(secondHelper.initiative).toBe(2);
@@ -107,11 +112,12 @@ describe('CharacterService', () => {
     service.sortByInitiative();
 
     expect(service.characters()[0].id).toBe(leader.id);
-    expect(service.characters().slice(1, 4).map((character) => character.name)).toEqual([
-      'Helper One',
-      'Tiny Helper',
-      'Helper Two',
-    ]);
+    expect(
+      service
+        .characters()
+        .slice(1, 4)
+        .map((character) => character.name),
+    ).toEqual(['Helper One', 'Tiny Helper', 'Helper Two']);
     expect(service.find(chainedHelper.id)?.initiative).toBe(15);
   });
 
@@ -134,7 +140,9 @@ describe('CharacterService', () => {
     const follower = new Character('Follower', 4, false, null, 1);
     const rival = new Character('Rival', 6, false, 1, 2);
     const orphan = new Character('Orphan', 3, false, null, 3);
-    [leader, follower, rival, orphan].forEach((character) => character.initiative = 12);
+    [leader, follower, rival, orphan].forEach(
+      (character) => (character.initiative = 12),
+    );
     follower.followsId = leader.id;
     orphan.followsId = 'missing:leader';
     service.setCharacters([leader, follower, rival, orphan]);
@@ -156,7 +164,9 @@ describe('CharacterService', () => {
     second.initiative = 10;
     service.setCharacters([first, second]);
 
-    expect(service.validatePlacement({ initiative: '' }).error).toBe('initiative');
+    expect(service.validatePlacement({ initiative: '' }).error).toBe(
+      'initiative',
+    );
 
     const missingDexterity = service.validatePlacement({ initiative: '10' });
     expect(missingDexterity.error).toBe('dexterity');
@@ -178,7 +188,9 @@ describe('CharacterService', () => {
     const leader = new Character('Leader', null, true);
     const follower = new Character('Follower', 4, false, null, 1);
     const rival = new Character('Rival', 6, false, null, 2);
-    [leader, follower, rival].forEach((character) => character.initiative = 10);
+    [leader, follower, rival].forEach(
+      (character) => (character.initiative = 10),
+    );
     follower.followsId = leader.id;
     service.setCharacters([leader, follower, rival]);
 
@@ -208,26 +220,43 @@ describe('CharacterService', () => {
     expect(newcomer.monsterNumber).toBe(2);
     expect(service.find(tied.id)?.dexterityModifier).toBe(4);
     expect(newcomer.dexterityModifier).toBe(2);
-    expect(service.characters().map((character) => [character.name, character.dexterityModifier]))
-      .toEqual([['Tied', 4], ['Newcomer', 2]]);
-    expect(JSON.parse(localStorage.getItem('pnp-combat-session') ?? '[]').length).toBe(2);
+    expect(
+      service
+        .characters()
+        .map((character) => [character.name, character.dexterityModifier]),
+    ).toEqual([
+      ['Tied', 4],
+      ['Newcomer', 2],
+    ]);
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-session') ?? '[]').length,
+    ).toBe(2);
   });
 
   it('updates saved template signals after adding a character and importing a library', () => {
     service.addCharacter(new Character('Goblin', 7, false));
 
-    expect(service.savedMonsters()).toEqual([{ name: 'Goblin', maxHitPoint: 7 }]);
+    expect(service.savedMonsters()).toEqual([
+      { name: 'Goblin', maxHitPoint: 7 },
+    ]);
 
-    expect(service.importLibrary(JSON.stringify({
-      monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
-      players: [{ name: 'Ada' }],
-    }), 'add')).toBeTrue();
+    expect(
+      service.importLibrary(
+        JSON.stringify({
+          monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
+          players: [{ name: 'Ada' }],
+        }),
+        'add',
+      ),
+    ).toBeTrue();
 
     expect(service.savedMonsters()).toEqual([
       { name: 'Goblin', maxHitPoint: 7 },
       { name: 'Ogre', maxHitPoint: 30 },
     ]);
-    expect(service.savedPlayers()).toEqual([{ name: 'Ada', maxHitPoint: null }]);
+    expect(service.savedPlayers()).toEqual([
+      { name: 'Ada', maxHitPoint: null },
+    ]);
   });
 
   it('adds a participant directly after its leader and links it for future sorting', () => {
@@ -294,7 +323,11 @@ describe('CharacterService', () => {
 
     expect(service.characters()).toEqual([monster]);
     expect(service.characters()).not.toBe(previousCharacters);
-    expect(storage.loadCurrentCharacters(combat.isOnCombat()).map((character) => character.name)).toEqual(['Monster']);
+    expect(
+      storage
+        .loadCurrentCharacters(combat.isOnCombat())
+        .map((character) => character.name),
+    ).toEqual(['Monster']);
   });
 
   it('migrates a legacy active key to the loaded participant id', () => {
@@ -322,9 +355,15 @@ describe('CharacterService', () => {
       round: 3,
       activeId: loaded.characters()[1].id,
     });
-    const persistedSession = JSON.parse(localStorage.getItem('pnp-combat-session') ?? '[]');
-    expect(persistedSession.every((character: { id?: string }) => !!character.id)).toBeTrue();
-    expect(JSON.parse(localStorage.getItem('pnp-combat-turn') ?? 'null')).toEqual({
+    const persistedSession = JSON.parse(
+      localStorage.getItem('pnp-combat-session') ?? '[]',
+    );
+    expect(
+      persistedSession.every((character: { id?: string }) => !!character.id),
+    ).toBeTrue();
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-turn') ?? 'null'),
+    ).toEqual({
       round: 3,
       activeId: loaded.characters()[1].id,
     });
@@ -337,16 +376,29 @@ describe('CharacterService', () => {
       reloadedCombat,
     );
     expect(reloaded.characters()[1].id).toBe(loaded.characters()[1].id);
-    expect(reloadedCombat.turnState().activeId).toBe(reloaded.characters()[1].id);
+    expect(reloadedCombat.turnState().activeId).toBe(
+      reloaded.characters()[1].id,
+    );
   });
 
   it('detects an edit from another editor instead of overwriting newer damage', () => {
     localStorage.setItem('pnp-combat-active', 'true');
-    localStorage.setItem('pnp-combat-session', JSON.stringify([
-      { name: 'Goblin', maxHitPoint: 10, currentHitPoint: 10, isPlayer: false, id: 'goblin-id' },
-    ]));
+    localStorage.setItem(
+      'pnp-combat-session',
+      JSON.stringify([
+        {
+          name: 'Goblin',
+          maxHitPoint: 10,
+          currentHitPoint: 10,
+          isPlayer: false,
+          id: 'goblin-id',
+        },
+      ]),
+    );
     const makeEditor = () => {
-      const editorStorage = new CharacterStorageService(new BrowserStorageService());
+      const editorStorage = new CharacterStorageService(
+        new BrowserStorageService(),
+      );
       return new CharacterService(
         editorStorage,
         new CharacterLibraryService(editorStorage),
@@ -359,9 +411,14 @@ describe('CharacterService', () => {
     first.applyDamage(first.characters()[0], 3);
     second.applyDamage(second.characters()[0], 2);
 
-    expect(JSON.parse(localStorage.getItem('pnp-combat-session') ?? '[]')[0].currentHitPoint).toBe(7);
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-session') ?? '[]')[0]
+        .currentHitPoint,
+    ).toBe(7);
     expect(first.persistenceError()).toBeNull();
-    expect(second.persistenceError()).toContain('konnten nicht gespeichert werden');
+    expect(second.persistenceError()).toContain(
+      'konnten nicht gespeichert werden',
+    );
   });
 
   it('prevents a whitespace-variant saved player from duplicating a participant', () => {
@@ -413,19 +470,25 @@ describe('CharacterService', () => {
     expect(service.characters()[1]).toBe(other);
     expect(currentPlayer.status).toBe('');
     expect(service.characters()[0].status).toBe('Vergiftet');
-    expect(storage.loadCurrentCharacters(combat.isOnCombat())[0].status).toBe('Vergiftet');
+    expect(storage.loadCurrentCharacters(combat.isOnCombat())[0].status).toBe(
+      'Vergiftet',
+    );
 
     previousCharacters = service.characters();
     service.applyDamage(service.characters()[0], 3);
     expect(service.characters()[0].currentHitPoint).toBe(7);
     expect(service.characters()).not.toBe(previousCharacters);
-    expect(storage.loadCurrentCharacters(combat.isOnCombat())[0].currentHitPoint).toBe(7);
+    expect(
+      storage.loadCurrentCharacters(combat.isOnCombat())[0].currentHitPoint,
+    ).toBe(7);
 
     previousCharacters = service.characters();
     service.applyHeal(service.characters()[0], 2);
     expect(service.characters()[0].currentHitPoint).toBe(9);
     expect(service.characters()).not.toBe(previousCharacters);
-    expect(storage.loadCurrentCharacters(combat.isOnCombat())[0].currentHitPoint).toBe(9);
+    expect(
+      storage.loadCurrentCharacters(combat.isOnCombat())[0].currentHitPoint,
+    ).toBe(9);
   });
 
   it('clears follower placement and resorts when initiative changes during combat', () => {
@@ -441,13 +504,17 @@ describe('CharacterService', () => {
 
     service.setInitiative(follower, 15);
 
-    expect(service.characters().map((character) => character.name)).toEqual(['Follower', 'Leader', 'Other']);
-    expect(service.find(follower.id)?.followsId).toBeNull();
-    expect(follower.followsId).toBe(leader.id);
-    expect(storage.loadCurrentCharacters(combat.isOnCombat()).map((character) => character.name)).toEqual([
+    expect(service.characters().map((character) => character.name)).toEqual([
       'Follower',
       'Leader',
       'Other',
     ]);
+    expect(service.find(follower.id)?.followsId).toBeNull();
+    expect(follower.followsId).toBe(leader.id);
+    expect(
+      storage
+        .loadCurrentCharacters(combat.isOnCombat())
+        .map((character) => character.name),
+    ).toEqual(['Follower', 'Leader', 'Other']);
   });
 });

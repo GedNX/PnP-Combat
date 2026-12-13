@@ -7,7 +7,8 @@
     "buildOnline": "ng build --base-href='/dev/PnP-Combat/'",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "prettier:check": "prettier -c",
+    "lint": "eslint \"src/**/*.ts\" \"src/**/*.html\"",
+    "prettier:check": "prettier . --check",
     "prettier:fix": "prettier . --write"
   },
   "private": true,
@@ -36,7 +37,10 @@
     "@angular/build": "^22.1.5",
     "@angular/cli": "^22.1.5",
     "@angular/compiler-cli": "^22.1.5",
+    "@eslint/js": "^10.0.1",
     "@types/jasmine": "~4.3.0",
+    "angular-eslint": "^22.8.0",
+    "eslint": "^10.17.0",
     "jasmine-core": "~4.6.0",
     "karma": "~6.4.0",
     "karma-chrome-launcher": "~3.2.0",
@@ -44,6 +48,7 @@
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
     "prettier": "^3.5.2",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0"
   }
 }

@@ -49,8 +49,21 @@ describe('DeckComponent', () => {
       localStorage.setItem(
         'pnp-combat-session',
         JSON.stringify([
-          { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: 15, id: 'aria-id' },
-          { name: 'Goblin', maxHitPoint: 7, isPlayer: false, initiative: 10, monsterNumber: 1, id: 'goblin-id' },
+          {
+            name: 'Aria',
+            maxHitPoint: null,
+            isPlayer: true,
+            initiative: 15,
+            id: 'aria-id',
+          },
+          {
+            name: 'Goblin',
+            maxHitPoint: 7,
+            isPlayer: false,
+            initiative: 10,
+            monsterNumber: 1,
+            id: 'goblin-id',
+          },
         ]),
       );
       localStorage.setItem(
@@ -71,16 +84,26 @@ describe('DeckComponent', () => {
       pressSpace(document.body);
       fixture.detectChanges();
 
-      let activeCard = (fixture.nativeElement as HTMLElement).querySelector('.participant-card.active-turn h3');
+      let activeCard = (fixture.nativeElement as HTMLElement).querySelector(
+        '.participant-card.active-turn h3',
+      );
       expect(activeCard?.textContent).toContain('Goblin');
-      expect((fixture.nativeElement as HTMLElement).querySelector('.round-counter')?.textContent).toContain('Runde 1');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.round-counter')
+          ?.textContent,
+      ).toContain('Runde 1');
 
       pressSpace(document.body);
       fixture.detectChanges();
 
-      activeCard = (fixture.nativeElement as HTMLElement).querySelector('.participant-card.active-turn h3');
+      activeCard = (fixture.nativeElement as HTMLElement).querySelector(
+        '.participant-card.active-turn h3',
+      );
       expect(activeCard?.textContent).toContain('Aria');
-      expect((fixture.nativeElement as HTMLElement).querySelector('.round-counter')?.textContent).toContain('Runde 2');
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('.round-counter')
+          ?.textContent,
+      ).toContain('Runde 2');
     });
 
     it('ignores space while typing in a field or on a focused button', () => {
@@ -98,10 +121,20 @@ describe('DeckComponent', () => {
 
     it('ignores space with modifier keys or repeated key presses', () => {
       document.body.dispatchEvent(
-        new KeyboardEvent('keydown', { key: ' ', code: 'Space', shiftKey: true, bubbles: true }),
+        new KeyboardEvent('keydown', {
+          key: ' ',
+          code: 'Space',
+          shiftKey: true,
+          bubbles: true,
+        }),
       );
       document.body.dispatchEvent(
-        new KeyboardEvent('keydown', { key: ' ', code: 'Space', repeat: true, bubbles: true }),
+        new KeyboardEvent('keydown', {
+          key: ' ',
+          code: 'Space',
+          repeat: true,
+          bubbles: true,
+        }),
       );
 
       expect(activeId()).toBe('aria-id');
@@ -113,7 +146,9 @@ describe('DeckComponent', () => {
     const open = spyOn(window, 'open');
 
     (fixture.nativeElement as HTMLElement)
-      .querySelector<HTMLButtonElement>('.header-actions .display-window-button:not(.theme-toggle)')
+      .querySelector<HTMLButtonElement>(
+        '.header-actions .display-window-button:not(.theme-toggle)',
+      )
       ?.click();
 
     expect(open.calls.mostRecent().args[0]).toMatch(/#\/display$/);
@@ -124,7 +159,13 @@ describe('DeckComponent', () => {
     localStorage.setItem(
       'pnp-combat-preparation',
       JSON.stringify([
-        { name: 'Leader', maxHitPoint: null, isPlayer: true, initiative: 12, id: 'leader-id' },
+        {
+          name: 'Leader',
+          maxHitPoint: null,
+          isPlayer: true,
+          initiative: 12,
+          id: 'leader-id',
+        },
         {
           name: 'Follower',
           maxHitPoint: 8,
@@ -137,7 +178,11 @@ describe('DeckComponent', () => {
     );
     await createComponent();
 
-    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.btn-start')?.disabled).toBeFalse();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.btn-start',
+      )?.disabled,
+    ).toBeFalse();
   });
 
   it('requires dexterity modifiers for equal-initiative independent participants', async () => {
@@ -150,7 +195,11 @@ describe('DeckComponent', () => {
     );
     await createComponent();
 
-    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.btn-start')?.disabled).toBeTrue();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.btn-start',
+      )?.disabled,
+    ).toBeTrue();
   });
 
   it('does not overwrite an invalid stored roster during deck initialization', async () => {
@@ -163,23 +212,43 @@ describe('DeckComponent', () => {
     await createComponent();
 
     expect(localStorage.getItem('pnp-combat-preparation')).toBe(raw);
-    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent)
-      .toContain('wurden nicht überschrieben');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')
+        ?.textContent,
+    ).toContain('wurden nicht überschrieben');
   });
 
   it('keeps combat disabled when a participant initiative is cleared', async () => {
-    localStorage.setItem('pnp-combat-preparation', JSON.stringify([
-      { name: 'Goblin', maxHitPoint: 7, isPlayer: false, initiative: 12, id: 'goblin-id' },
-    ]));
+    localStorage.setItem(
+      'pnp-combat-preparation',
+      JSON.stringify([
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          isPlayer: false,
+          initiative: 12,
+          id: 'goblin-id',
+        },
+      ]),
+    );
     await createComponent();
-    const initiative = (fixture.nativeElement as HTMLElement).querySelectorAll('.fields input')[1] as HTMLInputElement;
+    const initiative = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '.fields input',
+    )[1] as HTMLInputElement;
     initiative.value = '';
     initiative.dispatchEvent(new Event('input'));
     initiative.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
-    expect(JSON.parse(localStorage.getItem('pnp-combat-preparation') ?? '[]')[0].initiative).toBe(-1);
-    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.btn-start')?.disabled).toBeTrue();
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-preparation') ?? '[]')[0]
+        .initiative,
+    ).toBe(-1);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '.btn-start',
+      )?.disabled,
+    ).toBeTrue();
   });
 
   it('ignores space outside of combat', async () => {
