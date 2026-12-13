@@ -30,11 +30,11 @@ describe('CharacterService', () => {
     slow.initiative = 12;
     fast.initiative = 12;
     later.initiative = 8;
-    service.characters.push(slow, later, fast);
+    service.setCharacters([slow, later, fast]);
 
     service.sortByInitiative();
 
-    expect(service.characters).toEqual([fast, slow, later]);
+    expect(service.characters()).toEqual([fast, slow, later]);
   });
 
   it('keeps followers behind their leader, including chains, and inherits initiative', () => {
@@ -51,17 +51,17 @@ describe('CharacterService', () => {
     firstHelper.followsKey = leader.key;
     secondHelper.followsKey = leader.key;
     chainedHelper.followsKey = firstHelper.key;
-    service.characters.push(
+    service.setCharacters([
       firstHelper,
       rival,
       leader,
       secondHelper,
       chainedHelper,
-    );
+    ]);
 
     service.sortByInitiative();
 
-    expect(service.characters).toEqual([
+    expect(service.characters()).toEqual([
       leader,
       firstHelper,
       chainedHelper,
@@ -75,8 +75,8 @@ describe('CharacterService', () => {
     leader.setInitiative(15);
     service.sortByInitiative();
 
-    expect(service.characters[0]).toBe(leader);
-    expect(service.characters.slice(1, 4)).toEqual([
+    expect(service.characters()[0]).toBe(leader);
+    expect(service.characters().slice(1, 4)).toEqual([
       firstHelper,
       chainedHelper,
       secondHelper,
@@ -92,7 +92,7 @@ describe('CharacterService', () => {
     second.initiative = 9;
     helper.initiative = 9;
     helper.followsKey = first.key;
-    service.characters.push(first, second, helper);
+    service.setCharacters([first, second, helper]);
 
     expect(service.find(first.key)).toBe(first);
     expect(service.initiativeTies(9, first)).toEqual([second]);
@@ -101,7 +101,7 @@ describe('CharacterService', () => {
   it('adds an initiative-placed participant and applies supplied tie breakers', () => {
     const tied = new Character('Tied', 8, false, null, 1);
     tied.initiative = 14;
-    service.characters.push(tied);
+    service.setCharacters([tied]);
     localStorage.setItem('pnp-combat-active', 'true');
     const newcomer = new Character('Newcomer', 6, false);
 
@@ -115,7 +115,7 @@ describe('CharacterService', () => {
     expect(newcomer.monsterNumber).toBe(2);
     expect(tied.dexterityModifier).toBe(4);
     expect(newcomer.dexterityModifier).toBe(2);
-    expect(service.characters).toEqual([tied, newcomer]);
+    expect(service.characters()).toEqual([tied, newcomer]);
     expect(JSON.parse(localStorage.getItem('pnp-combat-session') ?? '[]').length).toBe(2);
   });
 
@@ -125,7 +125,7 @@ describe('CharacterService', () => {
     const existingHelper = new Character('Existing Helper', 3, false, null, 1);
     existingHelper.initiative = 11;
     existingHelper.followsKey = leader.key;
-    service.characters.push(leader, existingHelper);
+    service.setCharacters([leader, existingHelper]);
     const summoned = new Character('Summoned', 4, false);
 
     service.addCharacterInCombat(summoned, {
@@ -136,7 +136,7 @@ describe('CharacterService', () => {
     expect(summoned.initiative).toBe(11);
     expect(summoned.followsKey).toBe(leader.key);
     expect(summoned.monsterNumber).toBe(2);
-    expect(service.characters).toEqual([leader, existingHelper, summoned]);
+    expect(service.characters()).toEqual([leader, existingHelper, summoned]);
   });
 
   it('clears helper links after combat and loads old sessions without the field', () => {
@@ -144,7 +144,7 @@ describe('CharacterService', () => {
     player.followsKey = 'player:other';
     const monster = new Character('Monster', 3, false, null, 1);
     monster.followsKey = player.key;
-    service.characters.push(player, monster);
+    service.setCharacters([player, monster]);
 
     service.resetAfterCombat();
     expect(player.followsKey).toBeNull();
@@ -167,6 +167,63 @@ describe('CharacterService', () => {
       new CharacterLibraryService(loadedStorage),
     );
 
-    expect(loaded.characters[0].followsKey).toBeNull();
+    expect(loaded.characters()[0].followsKey).toBeNull();
+  });
+
+  it('removes a participant, emits a new array reference, and persists the change', () => {
+    const player = new Character('Player', null, true);
+    const monster = new Character('Monster', 5, false, null, 1);
+    service.setCharacters([player, monster]);
+    const previousCharacters = service.characters();
+
+    service.remove(player);
+
+    expect(service.characters()).toEqual([monster]);
+    expect(service.characters()).not.toBe(previousCharacters);
+    expect(storage.loadCurrentCharacters().map((character) => character.name)).toEqual(['Monster']);
+  });
+
+  it('updates status, damage, and healing through persisted state changes', () => {
+    const player = new Character('Player', 10, true);
+    service.setCharacters([player]);
+
+    let previousCharacters = service.characters();
+    service.updateStatus(player, 'Vergiftet');
+    expect(service.characters()).not.toBe(previousCharacters);
+    expect(storage.loadCurrentCharacters()[0].status).toBe('Vergiftet');
+
+    previousCharacters = service.characters();
+    service.applyDamage(player, 3);
+    expect(player.hitPoint).toBe(7);
+    expect(service.characters()).not.toBe(previousCharacters);
+    expect(storage.loadCurrentCharacters()[0].hitPoint).toBe(7);
+
+    previousCharacters = service.characters();
+    service.applyHeal(player, 2);
+    expect(player.hitPoint).toBe(9);
+    expect(service.characters()).not.toBe(previousCharacters);
+    expect(storage.loadCurrentCharacters()[0].hitPoint).toBe(9);
+  });
+
+  it('clears follower placement and resorts when initiative changes during combat', () => {
+    const leader = new Character('Leader', null, true);
+    const follower = new Character('Follower', 5, false, null, 1);
+    const other = new Character('Other', 5, false, null, 2);
+    leader.initiative = 12;
+    follower.initiative = 12;
+    follower.followsKey = leader.key;
+    other.initiative = 8;
+    service.setCharacters([leader, follower, other]);
+    localStorage.setItem('pnp-combat-active', 'true');
+
+    service.setInitiative(follower, 15);
+
+    expect(follower.followsKey).toBeNull();
+    expect(service.characters()).toEqual([follower, leader, other]);
+    expect(storage.loadCurrentCharacters().map((character) => character.name)).toEqual([
+      'Follower',
+      'Leader',
+      'Other',
+    ]);
   });
 });

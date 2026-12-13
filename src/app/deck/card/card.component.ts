@@ -36,30 +36,32 @@ export class CardComponent {
   setInitiative(value: string) {
     const initiative = Number(value);
     if (!Number.isFinite(initiative) || (this.isOnCombat() && initiative < 0)) return;
-    if (this.isOnCombat() && this.character().initiative !== initiative)
-      this.character().followsKey = null;
-    this.character().setInitiative(initiative);
-    if (this.isOnCombat()) this.characterService.sortByInitiative();
+    this.characterService.setInitiative(this.character(), initiative);
     this.changed.emit();
   }
 
   configureHitPoints(max: string) {
     const hp = Number(max);
     if (max.trim() === '' && this.character().isPlayer) {
-      this.character().maxHitPoint = null;
-      this.character().hitPoint = null;
+      this.characterService.configureHitPoints(this.character(), null);
       this.changed.emit();
     } else if (Number.isFinite(hp) && hp >= 0) {
-      this.character().maxHitPoint = hp;
-      this.character().hitPoint = hp;
+      this.characterService.configureHitPoints(this.character(), hp);
       this.changed.emit();
     }
   }
 
   setDexterityModifier(value: string) {
     const modifier = Number(value);
-    this.character().dexterityModifier = value.trim() === '' || !Number.isFinite(modifier) ? null : modifier;
-    if (this.isOnCombat()) this.characterService.sortByInitiative();
+    this.characterService.setDexterityModifier(
+      this.character(),
+      value.trim() === '' || !Number.isFinite(modifier) ? null : modifier,
+    );
+    this.changed.emit();
+  }
+
+  updateStatus(value: string) {
+    this.characterService.updateStatus(this.character(), value);
     this.changed.emit();
   }
 
@@ -146,19 +148,19 @@ export class CardComponent {
     const character = this.character();
     const initiative = Number(this.draftInitiative());
     const ties = this.draftTies();
-    if (character.initiative !== initiative) {
-      character.followsKey = null;
-      character.setInitiative(initiative);
-    }
-    if (ties.length > 0) {
-      character.dexterityModifier = Number(this.draftDexterity());
+    const tiedDexterity = Object.fromEntries(
       ties
         .filter((tied) => tied.dexterityModifier === null)
-        .forEach((tied) => tied.dexterityModifier = Number(this.draftTiedDexterity()[tied.key]));
-    }
+        .map((tied) => [tied.key, Number(this.draftTiedDexterity()[tied.key])]),
+    );
+    this.characterService.applyInitiativeEdit(
+      character,
+      initiative,
+      ties.length > 0 ? Number(this.draftDexterity()) : null,
+      tiedDexterity,
+    );
     this.editing.set(false);
     this.showEditorConflict.set(false);
-    this.characterService.sortByInitiative();
     this.changed.emit();
   }
 
@@ -182,7 +184,7 @@ export class CardComponent {
     if (character.hitPoint === 0) return;
     const amount = Number(value);
     if (Number.isFinite(amount) && amount > 0) {
-      character.takeDamage(amount);
+      this.characterService.applyDamage(character, amount);
       if (character.hitPoint === 0) this.cancelEditing();
       this.changed.emit();
     }
@@ -193,7 +195,7 @@ export class CardComponent {
     if (character.isDead) return;
     const amount = Number(value);
     if (Number.isFinite(amount) && amount > 0) {
-      character.heal(amount);
+      this.characterService.applyHeal(character, amount);
       this.changed.emit();
     }
   }
@@ -206,7 +208,8 @@ export class CardComponent {
   cancelRemove() { this.confirmDelete.set(false); }
 
   removeCharacter() {
-    let indexOf = this.characterService.characters.indexOf(this.character());
-    if (indexOf >= 0) { this.characterService.characters.splice(indexOf, 1); this.confirmDelete.set(false); this.changed.emit(); }
+    this.characterService.remove(this.character());
+    this.confirmDelete.set(false);
+    this.changed.emit();
   }
 }

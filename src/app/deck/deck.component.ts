@@ -55,7 +55,7 @@ export class DeckComponent implements OnDestroy {
   protected theme = inject(ThemeService);
   protected characterService = inject(CharacterService);
   protected combatService = inject(CombatService);
-  protected characters = signal<Character[]>([]);
+  protected characters = this.characterService.characters;
   protected revision = signal(0);
   protected onFight = signal(this.combatService.isOnCombat());
   protected round = signal(this.combatService.turnState().round);
@@ -87,7 +87,6 @@ export class DeckComponent implements OnDestroy {
       window.removeEventListener('storage', this.storageListener);
   }
   protected refresh(persist = true) {
-    this.characters.set([...this.characterService.characters]);
     if (persist) this.characterService.persistCurrentState();
     this.revision.update((value) => value + 1);
     const turn = this.combatService.turnState();
@@ -517,7 +516,7 @@ export class DeckComponent implements OnDestroy {
     this.addPanelOpen.set(false);
     this.characterService.sortByInitiative();
     this.characterService.beginCombat();
-    this.combatService.startCombat(this.characterService.characters);
+    this.combatService.startCombat(this.characterService.characters());
     this.onFight.set(true);
     this.refresh(false);
   }

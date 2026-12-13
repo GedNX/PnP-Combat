@@ -17,7 +17,7 @@ describe('CardComponent', () => {
     component = fixture.componentInstance;
     fixture.componentRef.setInput(
       'character',
-      characterService.characters.find((character) => character.name === name),
+      characterService.characters().find((character) => character.name === name),
     );
     fixture.componentRef.setInput('revision', 0);
     fixture.detectChanges();
@@ -63,7 +63,7 @@ describe('CardComponent', () => {
     }).compileComponents();
     fixture = TestBed.createComponent(CardComponent);
     component = fixture.componentInstance;
-    fixture.componentRef.setInput('character', TestBed.inject(CharacterService).characters[0]);
+    fixture.componentRef.setInput('character', TestBed.inject(CharacterService).characters()[0]);
     fixture.componentRef.setInput('revision', 0);
     fixture.detectChanges();
     expect(component).toBeTruthy();
@@ -89,7 +89,7 @@ describe('CardComponent', () => {
       pressEnter(initiative);
 
       expect(editor()).toBeNull();
-      expect(characterService.characters.map((character) => character.name)).toEqual(['Goblin', 'Aria']);
+      expect(characterService.characters().map((character) => character.name)).toEqual(['Goblin', 'Aria']);
     });
 
     it('keeps the editor open on Enter and Fertig while a tie lacks dexterity values', () => {
@@ -107,7 +107,7 @@ describe('CardComponent', () => {
       typeInto(ownDexterity, '3');
       clickDone();
       expect(editor()).not.toBeNull();
-      expect(characterService.characters.find((character) => character.name === 'Goblin')?.initiative).toBe(10);
+      expect(characterService.characters().find((character) => character.name === 'Goblin')?.initiative).toBe(10);
     });
 
     it('applies the tie once all dexterity modifiers are filled in', () => {
@@ -119,7 +119,7 @@ describe('CardComponent', () => {
       clickDone();
 
       expect(editor()).toBeNull();
-      expect(characterService.characters.map((character) => [character.name, character.dexterityModifier]))
+      expect(characterService.characters().map((character) => [character.name, character.dexterityModifier]))
         .toEqual([['Goblin', 3], ['Aria', 1]]);
     });
 
@@ -139,7 +139,7 @@ describe('CardComponent', () => {
       fixture.detectChanges();
 
       expect(editor()).toBeNull();
-      expect(characterService.characters.find((character) => character.name === 'Goblin')?.initiative).toBe(10);
+      expect(characterService.characters().find((character) => character.name === 'Goblin')?.initiative).toBe(10);
     });
   });
 
@@ -168,7 +168,7 @@ describe('CardComponent', () => {
       (element().querySelector('.btn-heal') as HTMLButtonElement).click();
       fixture.detectChanges();
 
-      expect(characterService.characters[0].hitPoint).toBe(3);
+      expect(characterService.characters()[0].hitPoint).toBe(3);
       expect((element().querySelector('.btn-danger') as HTMLButtonElement).disabled).toBeFalse();
       expect((element().querySelector('.initiative-chip') as HTMLButtonElement).disabled).toBeFalse();
       expect(element().querySelector('.state-badge.dying')).toBeNull();
@@ -188,7 +188,7 @@ describe('CardComponent', () => {
       expect((element().querySelector('.status-field textarea') as HTMLTextAreaElement).disabled).toBeFalse();
 
       component.heal('3');
-      expect(characterService.characters[0].hitPoint).toBe(0);
+      expect(characterService.characters()[0].hitPoint).toBe(0);
     });
 
     it('closes the initiative editor when damage reduces HP to zero', async () => {
@@ -201,7 +201,7 @@ describe('CardComponent', () => {
       (element().querySelector('.btn-danger') as HTMLButtonElement).click();
       fixture.detectChanges();
 
-      expect(characterService.characters[0].hitPoint).toBe(0);
+      expect(characterService.characters()[0].hitPoint).toBe(0);
       expect(editor()).toBeNull();
     });
 
@@ -213,7 +213,7 @@ describe('CardComponent', () => {
       input.value = '3';
       pressEnter(input);
 
-      expect(characterService.characters[0].hitPoint).toBe(0);
+      expect(characterService.characters()[0].hitPoint).toBe(0);
     });
   });
 });

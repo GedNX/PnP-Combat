@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { Character } from '../model/character.model';
 import { CharacterLibraryService, LibraryFormat, LibraryImportMode } from './character-library.service';
 import { CharacterStorageService } from './character-storage.service';
@@ -16,20 +16,30 @@ export type CombatPlacement =
 
 @Injectable({ providedIn: 'root' })
 export class CharacterService {
-  characters: Character[] = [];
+  private readonly state = signal<Character[]>([]);
+  readonly characters = this.state.asReadonly();
 
   constructor(
     private readonly storage: CharacterStorageService,
     private readonly library: CharacterLibraryService,
   ) {
-    this.characters = storage.loadCurrentCharacters();
+    this.setCharacters(storage.loadCurrentCharacters());
   }
 
   get savedMonsters() { return this.library.savedMonsters; }
   get savedPlayers() { return this.library.savedPlayers; }
 
+  setCharacters(characters: Character[]): void {
+    this.state.set([...characters]);
+  }
+
+  private commit(): void {
+    this.state.set([...this.state()]);
+    this.persistCurrentState();
+  }
+
   sortByInitiative(): void {
-    const originalOrder = [...this.characters];
+    const originalOrder = [...this.characters()];
     const compareInitiative = (a: Character, b: Character) => {
       if (a.initiative === b.initiative) {
         return (b.dexterityModifier ?? 0) - (a.dexterityModifier ?? 0);
@@ -65,15 +75,16 @@ export class CharacterService {
       .sort(compareInitiative)
       .forEach(appendWithFollowers);
 
-    this.characters.splice(0, this.characters.length, ...ordered);
+    this.state.set(ordered);
+    this.persistCurrentState();
   }
 
   find(key: string): Character | undefined {
-    return this.characters.find((character) => character.key === key);
+    return this.characters().find((character) => character.key === key);
   }
 
   initiativeTies(initiative: number, exclude?: Character): Character[] {
-    return this.characters.filter(
+    return this.characters().filter(
       (character) =>
         character !== exclude &&
         character.initiative === initiative &&
@@ -101,52 +112,133 @@ export class CharacterService {
 
     this.addCharacter(character);
     this.sortByInitiative();
-    this.persistCurrentState();
   }
 
   resetAfterCombat(): void {
-    this.characters.forEach((character) => character.followsKey = null);
-    this.characters = this.characters
+    this.characters().forEach((character) => character.followsKey = null);
+    this.setCharacters(this.characters()
       .filter((character) => character.isPlayer)
       .map((player) => {
         player.setInitiative(-1);
         return player;
       })
-      .sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }));
+      .sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' })));
   }
 
   beginCombat(): void {
-    this.storage.saveCombatSession(this.characters);
-    this.storage.savePreparation(this.characters.filter((character) => character.isPlayer));
+    this.storage.saveCombatSession(this.characters());
+    this.storage.savePreparation(this.characters().filter((character) => character.isPlayer));
   }
 
   finishCombat(): void {
     this.resetAfterCombat();
-    this.storage.savePreparation(this.characters);
+    this.storage.savePreparation(this.characters());
     this.storage.clearCombatSession();
   }
 
   persistCurrentState(): void {
-    if (this.storage.isCombatActive()) this.storage.saveCombatSession(this.characters);
-    else this.storage.savePreparation(this.characters);
+    if (this.storage.isCombatActive()) this.storage.saveCombatSession(this.characters());
+    else this.storage.savePreparation(this.characters());
   }
 
   reloadCurrentState(): void {
-    this.characters = this.storage.loadCurrentCharacters();
+    this.setCharacters(this.storage.loadCurrentCharacters());
   }
 
   addCharacter(character: Character): void {
     if (!character.isPlayer && character.monsterNumber === null)
       character.monsterNumber = this.nextMonsterNumber();
-    this.characters.push(character);
+    this.state.update((characters) => [...characters, character]);
     this.library.save(character);
     this.persistCurrentState();
+  }
+
+  remove(character: Character): void {
+    const characters = this.characters();
+    const updated = characters.filter((participant) => participant !== character);
+    if (updated.length !== characters.length) this.commitCharacters(updated);
+  }
+
+  updateStatus(character: Character, status: string): void {
+    character.status = status;
+    this.commit();
+  }
+
+  applyDamage(character: Character, amount: number): void {
+    if (!Number.isFinite(amount) || amount <= 0 || character.hitPoint === 0) return;
+    character.takeDamage(amount);
+    this.commit();
+  }
+
+  applyHeal(character: Character, amount: number): void {
+    if (!Number.isFinite(amount) || amount <= 0 || character.isDead) return;
+    character.heal(amount);
+    this.commit();
+  }
+
+  configureHitPoints(character: Character, maxHitPoint: number | null): void {
+    if (
+      (maxHitPoint !== null && (!Number.isFinite(maxHitPoint) || maxHitPoint < 0)) ||
+      (maxHitPoint === null && !character.isPlayer)
+    )
+      return;
+    character.maxHitPoint = maxHitPoint;
+    character.hitPoint = maxHitPoint;
+    this.commit();
+  }
+
+  setInitiative(character: Character, initiative: number): void {
+    const inCombat = this.storage.isCombatActive();
+    if (!Number.isFinite(initiative) || (inCombat && initiative < 0)) return;
+    if (inCombat && character.initiative !== initiative) character.followsKey = null;
+    character.setInitiative(initiative);
+    if (inCombat) this.sortByInitiative();
+    else this.commit();
+  }
+
+  setDexterityModifier(character: Character, dexterityModifier: number | null): void {
+    if (dexterityModifier !== null && !Number.isFinite(dexterityModifier)) return;
+    character.dexterityModifier = dexterityModifier;
+    if (this.storage.isCombatActive()) this.sortByInitiative();
+    else this.commit();
+  }
+
+  applyInitiativeEdit(
+    character: Character,
+    initiative: number,
+    dexterityModifier: number | null,
+    tiedDexterity: Record<string, number>,
+  ): void {
+    if (!Number.isFinite(initiative) || initiative < 0) return;
+    const isUnchangedFollower =
+      initiative === character.initiative &&
+      character.followsKey !== null &&
+      this.find(character.followsKey) !== undefined;
+    const ties = isUnchangedFollower ? [] : this.initiativeTies(initiative, character);
+    const missingDexterity = ties.filter((tied) => tied.dexterityModifier === null);
+    if (
+      ties.length > 0 &&
+      (dexterityModifier === null ||
+        !Number.isFinite(dexterityModifier) ||
+        missingDexterity.some((tied) => !Number.isFinite(tiedDexterity[tied.key])))
+    )
+      return;
+
+    if (character.initiative !== initiative) character.followsKey = null;
+    character.setInitiative(initiative);
+    if (ties.length > 0) {
+      character.dexterityModifier = dexterityModifier;
+      missingDexterity.forEach((tied) => {
+        tied.dexterityModifier = tiedDexterity[tied.key];
+      });
+    }
+    this.sortByInitiative();
   }
 
   addSavedMonster(name: string): Character | null { return this.library.createMonster(name); }
 
   addSavedPlayer(name: string): Character | null {
-    if (this.characters.some((character) => character.isPlayer && character.name.toLowerCase() === name.toLowerCase())) return null;
+    if (this.characters().some((character) => character.isPlayer && character.name.toLowerCase() === name.toLowerCase())) return null;
     return this.library.createPlayer(name);
   }
 
@@ -156,7 +248,7 @@ export class CharacterService {
 
   playerNameConflict(name: string): 'participant' | 'library' | null {
     const normalizedName = name.trim().toLowerCase();
-    if (this.characters.some((character) => character.isPlayer && character.name.trim().toLowerCase() === normalizedName)) return 'participant';
+    if (this.characters().some((character) => character.isPlayer && character.name.trim().toLowerCase() === normalizedName)) return 'participant';
     if (this.savedPlayers.some((player) => player.name.trim().toLowerCase() === normalizedName)) return 'library';
     return null;
   }
@@ -168,9 +260,14 @@ export class CharacterService {
   }
 
   private nextMonsterNumber(): number {
-    const numbers = this.characters
+    const numbers = this.characters()
       .filter((character) => !character.isPlayer && character.monsterNumber !== null)
       .map((character) => character.monsterNumber as number);
     return numbers.length === 0 ? 1 : Math.max(...numbers) + 1;
+  }
+
+  private commitCharacters(characters: Character[]): void {
+    this.state.set([...characters]);
+    this.persistCurrentState();
   }
 }
