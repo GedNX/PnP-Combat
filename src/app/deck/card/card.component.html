@@ -140,22 +140,20 @@
     @if (character().maxHitPoint !== null) {
       <div class="damage-row">
         <input
-          #hit
           type="number"
-          min="1"
           placeholder="TP-Betrag"
-          [disabled]="character().isDead"
-          (keydown.enter)="damage(hit.value); hit.value = ''"
+          [formField]="damageForm.amount"
+          (keydown.enter)="$event.preventDefault(); damage()"
         /><button
           class="btn btn-danger"
           [disabled]="character().isDefeated"
-          (click)="damage(hit.value); hit.value = ''"
+          (click)="damage()"
         >
           Schaden</button
         ><button
           class="btn btn-heal"
           [disabled]="character().isDead"
-          (click)="heal(hit.value); hit.value = ''"
+          (click)="heal()"
         >
           Heilen
         </button>
@@ -163,11 +161,10 @@
     }
     <label class="status-field"
       >Status / Notizen<textarea
-        #combatStatus
         rows="2"
-        [value]="character().status"
+        [formField]="fieldsForm.status"
         placeholder="z. B. vergiftet, konzentriert …"
-        (change)="updateStatus(combatStatus.value)"
+        (change)="updateStatus()"
       ></textarea>
     </label>
   } @else {
@@ -179,38 +176,33 @@
             <small>(optional)</small>
           }</span
         ><input
-          #maxHp
           type="number"
-          min="0"
-          [value]="character().maxHitPoint ?? ''"
-          (change)="configureHitPoints(maxHp.value)" /></label
+          [formField]="fieldsForm.maxHitPoints"
+          (change)="configureHitPoints()" /></label
       ><label
         ><span>Initiative</span
         ><input
-          #initiative
           type="number"
-          [value]="character().initiative === -1 ? '' : character().initiative"
-          (change)="setInitiative(initiative.value)"
+          [formField]="fieldsForm.initiative"
+          (change)="setInitiative()"
       /></label>
       @if (needsDexterityModifier()) {
         <label
           ><span>GE-Mod.</span
           ><input
-            #dexMod
             type="number"
-            [value]="character().dexterityModifier ?? ''"
-            (change)="setDexterityModifier(dexMod.value)"
+            [formField]="fieldsForm.dexterity"
+            (change)="setDexterityModifier()"
         /></label>
       }
     </div>
     <label class="status-field"
       ><span>Beschreibung / Status</span
       ><textarea
-        #status
         rows="2"
-        [value]="character().status"
+        [formField]="fieldsForm.status"
         placeholder="z. B. vergiftet, konzentriert …"
-        (change)="updateStatus(status.value)"
+        (change)="updateStatus()"
       ></textarea>
     </label>
   }

@@ -4,6 +4,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { FormField, form } from '@angular/forms/signals';
 import {
   LucideChevronDown,
   LucideDownload,
@@ -17,7 +18,7 @@ import {
 
 @Component({
   selector: 'app-library-transfer',
-  imports: [LucideChevronDown, LucideDownload, LucideUpload],
+  imports: [FormField, LucideChevronDown, LucideDownload, LucideUpload],
   templateUrl: './library-transfer.component.html',
   styleUrl: './library-transfer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,6 +29,7 @@ export class LibraryTransferComponent {
   protected importOpen = signal(false);
   protected exportOpen = signal(false);
   protected importJson = signal('');
+  protected readonly importForm = form(this.importJson);
   protected exportFormat = signal<LibraryFormat>('yaml');
   protected importError = signal(false);
 

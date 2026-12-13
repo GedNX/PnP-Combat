@@ -17,8 +17,7 @@
         type="search"
         placeholder="Namen suchen …"
         aria-label="Teilnehmer suchen"
-        [value]="search()"
-        (input)="search.set($any($event.target).value)"
+        [formField]="searchForm"
       />
       <div class="library-sort" role="group" aria-label="Teilnehmer sortieren">
         <span>Sortieren:</span>

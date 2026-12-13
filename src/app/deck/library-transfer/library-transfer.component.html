@@ -76,8 +76,7 @@
         class="json-text"
         rows="10"
         placeholder="JSON hier einfügen …"
-        [value]="importJson()"
-        (input)="importJson.set($any($event.target).value)"
+        [formField]="importForm"
       ></textarea>
       @if (importError()) {
         <p class="import-error">Die Daten sind ungültig oder unvollständig.</p>

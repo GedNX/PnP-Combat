@@ -48,6 +48,15 @@ describe('CardComponent', () => {
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
   };
+  const changeInto = (
+    input: HTMLInputElement | HTMLTextAreaElement,
+    value: string,
+  ) => {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+  };
   const pressEnter = (input: HTMLInputElement) => {
     input.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
@@ -101,6 +110,67 @@ describe('CardComponent', () => {
     expect(element().querySelector('.hp strong')?.textContent?.trim()).toBe(
       '4',
     );
+  });
+
+  describe('preparation fields', () => {
+    beforeEach(async () => {
+      localStorage.setItem(
+        'pnp-combat-preparation',
+        JSON.stringify([
+          {
+            name: 'Goblin',
+            maxHitPoint: 7,
+            currentHitPoint: 5,
+            isPlayer: false,
+            initiative: -1,
+            monsterNumber: 1,
+          },
+        ]),
+      );
+      await createCard('Goblin');
+    });
+
+    it('saves max hit points, initiative, and status on change', () => {
+      const maxHitPoints = element().querySelector(
+        '.fields input',
+      ) as HTMLInputElement;
+      changeInto(maxHitPoints, '12');
+
+      const initiative = element().querySelectorAll(
+        '.fields input',
+      )[1] as HTMLInputElement;
+      changeInto(initiative, '9');
+
+      const status = element().querySelector(
+        '.status-field textarea',
+      ) as HTMLTextAreaElement;
+      changeInto(status, 'Vergiftet');
+
+      const goblin = characterService.characters()[0];
+      expect(goblin.maxHitPoint).toBe(12);
+      expect(goblin.currentHitPoint).toBe(12);
+      expect(goblin.initiative).toBe(9);
+      expect(goblin.status).toBe('Vergiftet');
+    });
+
+    it('does not save an invalid empty monster hit point value', () => {
+      const maxHitPoints = element().querySelector(
+        '.fields input',
+      ) as HTMLInputElement;
+      changeInto(maxHitPoints, '');
+
+      expect(characterService.characters()[0].maxHitPoint).toBe(7);
+      expect(characterService.characters()[0].currentHitPoint).toBe(5);
+    });
+
+    it('refreshes field values when the participant changes externally', () => {
+      characterService.configureHitPoints(characterService.characters()[0], 14);
+      fixture.detectChanges();
+
+      expect(
+        (element().querySelector('.fields input') as HTMLInputElement).value,
+      ).toBe('14');
+    });
   });
 
   describe('initiative editor in combat', () => {
@@ -278,7 +348,7 @@ describe('CardComponent', () => {
       const input = element().querySelector(
         '.damage-row input',
       ) as HTMLInputElement;
-      input.value = '3';
+      typeInto(input, '3');
       (element().querySelector('.btn-heal') as HTMLButtonElement).click();
       fixture.detectChanges();
 
@@ -335,7 +405,11 @@ describe('CardComponent', () => {
         ).disabled,
       ).toBeFalse();
 
-      component.heal('3');
+      const input = element().querySelector(
+        '.damage-row input',
+      ) as HTMLInputElement;
+      typeInto(input, '3');
+      component.heal();
       expect(characterService.characters()[0].currentHitPoint).toBe(0);
     });
 
@@ -354,12 +428,13 @@ describe('CardComponent', () => {
       const input = element().querySelector(
         '.damage-row input',
       ) as HTMLInputElement;
-      input.value = '5';
+      typeInto(input, '5');
       (element().querySelector('.btn-danger') as HTMLButtonElement).click();
       fixture.detectChanges();
 
       expect(characterService.characters()[0].currentHitPoint).toBe(0);
       expect(editor()).toBeNull();
+      expect(input.value).toBe('');
     });
 
     it('ignores Enter damage for a dying player', async () => {
@@ -375,7 +450,7 @@ describe('CardComponent', () => {
       const input = element().querySelector(
         '.damage-row input',
       ) as HTMLInputElement;
-      input.value = '3';
+      typeInto(input, '3');
       pressEnter(input);
 
       expect(characterService.characters()[0].currentHitPoint).toBe(0);

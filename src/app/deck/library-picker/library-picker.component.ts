@@ -5,6 +5,7 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { FormField, form } from '@angular/forms/signals';
 import { LucideChevronDown } from '@lucide/angular';
 import {
   Character,
@@ -20,7 +21,7 @@ export interface SavedParticipantSelection {
 
 @Component({
   selector: 'app-library-picker',
-  imports: [LucideChevronDown],
+  imports: [FormField, LucideChevronDown],
   templateUrl: './library-picker.component.html',
   styleUrl: './library-picker.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -34,6 +35,7 @@ export class LibraryPickerComponent {
 
   protected open = signal(false);
   protected search = signal('');
+  protected readonly searchForm = form(this.search);
   protected sort = signal<'name' | 'hitPoints'>('name');
   protected sortDirections = signal<
     Record<'name' | 'hitPoints', 'asc' | 'desc'>

@@ -4,9 +4,10 @@ import {
   computed,
   inject,
   input,
+  linkedSignal,
   signal,
 } from '@angular/core';
-import { FormField, form, required } from '@angular/forms/signals';
+import { FormField, disabled, form, required } from '@angular/forms/signals';
 import { Character } from '../../model/character.model';
 import { CharacterService } from '../../shared/character.service';
 import { CombatService } from '../../shared/combat.service';
@@ -47,6 +48,25 @@ export class CardComponent {
     dexterity: '',
     tiedDexterity: {},
   });
+  protected readonly fieldsModel = linkedSignal(() => {
+    const character = this.character();
+    return {
+      maxHitPoints:
+        character.maxHitPoint === null ? '' : String(character.maxHitPoint),
+      initiative:
+        character.initiative === -1 ? '' : String(character.initiative),
+      dexterity:
+        character.dexterityModifier === null
+          ? ''
+          : String(character.dexterityModifier),
+      status: character.status,
+    };
+  });
+  protected readonly fieldsForm = form(this.fieldsModel);
+  protected readonly damageModel = signal({ amount: '' });
+  protected readonly damageForm = form(this.damageModel, (path) => {
+    disabled(path.amount, { when: () => this.character().isDead });
+  });
   protected readonly editorForm = form(this.editorModel, (path) => {
     required(path.initiative);
     required(path.dexterity, { when: () => this.placement().ties.length > 0 });
@@ -61,15 +81,19 @@ export class CardComponent {
     }),
   );
 
-  setInitiative(value: string) {
+  setInitiative() {
+    const value = this.fieldsModel().initiative;
     const initiative = Number(value);
     if (!Number.isFinite(initiative) || (this.isOnCombat() && initiative < 0))
       return;
     this.characterService.setInitiative(this.character(), initiative);
   }
 
-  configureHitPoints(max: string) {
-    const hitPoints = parseHitPoints(max, this.character().isPlayer);
+  configureHitPoints() {
+    const hitPoints = parseHitPoints(
+      this.fieldsModel().maxHitPoints,
+      this.character().isPlayer,
+    );
     if (hitPoints.valid)
       this.characterService.configureHitPoints(
         this.character(),
@@ -77,15 +101,18 @@ export class CardComponent {
       );
   }
 
-  setDexterityModifier(value: string) {
+  setDexterityModifier() {
     this.characterService.setDexterityModifier(
       this.character(),
-      parseOptionalNumber(value),
+      parseOptionalNumber(this.fieldsModel().dexterity),
     );
   }
 
-  updateStatus(value: string) {
-    this.characterService.updateStatus(this.character(), value);
+  updateStatus() {
+    this.characterService.updateStatus(
+      this.character(),
+      this.fieldsModel().status,
+    );
   }
 
   needsDexterityModifier() {
@@ -171,23 +198,25 @@ export class CardComponent {
     return this.combatService.isOnCombat();
   }
 
-  damage(value: string) {
+  damage() {
     const character = this.character();
-    if (character.isDefeated) return;
-    const amount = Number(value);
+    const amount = Number(this.damageModel().amount);
     if (Number.isFinite(amount) && amount > 0) {
-      const updated = this.characterService.applyDamage(character, amount);
-      if (updated?.isDefeated) this.cancelEditing();
+      if (!character.isDefeated) {
+        const updated = this.characterService.applyDamage(character, amount);
+        if (updated?.isDefeated) this.cancelEditing();
+      }
     }
+    this.damageModel.set({ amount: '' });
   }
 
-  heal(value: string) {
+  heal() {
     const character = this.character();
-    if (character.isDead) return;
-    const amount = Number(value);
-    if (Number.isFinite(amount) && amount > 0) {
+    const amount = Number(this.damageModel().amount);
+    if (!character.isDead && Number.isFinite(amount) && amount > 0) {
       this.characterService.applyHeal(character, amount);
     }
+    this.damageModel.set({ amount: '' });
   }
 
   requestRemove() {
