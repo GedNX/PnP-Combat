@@ -1,7 +1,7 @@
 import { ApplicationConfig, isDevMode } from '@angular/core';
 import { provideServiceWorker } from '@angular/service-worker';
 import { provideCore } from './core/core';
-import { routes } from './app-routing.module';
+import { routes } from './app.routes';
 
 export const appConfig: ApplicationConfig = {
   providers: [

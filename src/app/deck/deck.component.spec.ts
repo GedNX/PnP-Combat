@@ -1,15 +1,16 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, withHashLocation } from '@angular/router';
 
 import { DeckComponent } from './deck.component';
 
 describe('DeckComponent', () => {
   let component: DeckComponent;
   let fixture: ComponentFixture<DeckComponent>;
-  let originalSearch: string;
 
   const createComponent = async () => {
     await TestBed.configureTestingModule({
       imports: [DeckComponent],
+      providers: [provideRouter([], withHashLocation())],
     }).compileComponents();
     fixture = TestBed.createComponent(DeckComponent);
     component = fixture.componentInstance;
@@ -32,11 +33,9 @@ describe('DeckComponent', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    originalSearch = window.location.search;
   });
   afterEach(() => {
     localStorage.clear();
-    window.history.replaceState({}, '', `${window.location.pathname}${originalSearch}`);
   });
 
   it('should create', async () => {
@@ -109,23 +108,16 @@ describe('DeckComponent', () => {
     });
   });
 
-  it('shows dying and dead badges in display mode', async () => {
-    localStorage.setItem('pnp-combat-active', 'true');
-    localStorage.setItem(
-      'pnp-combat-session',
-      JSON.stringify([
-        { name: 'Aria', maxHitPoint: 10, currentHitPoint: 0, isPlayer: true, initiative: 15 },
-        { name: 'Goblin', maxHitPoint: 7, currentHitPoint: 0, isPlayer: false, initiative: 10, monsterNumber: 1 },
-      ]),
-    );
-    window.history.replaceState({}, '', `${window.location.pathname}?display`);
+  it('opens the display route in a popup', async () => {
     await createComponent();
+    const open = spyOn(window, 'open');
 
-    const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('.display-character .state-badge.dying')?.getAttribute('aria-label')).toBe('Sterbend');
-    expect(element.querySelector('.display-character .state-badge.dying')?.getAttribute('title')).toBe('Sterbend');
-    expect(element.querySelector('.display-character .state-badge.dead')?.getAttribute('aria-label')).toBe('Tot');
-    expect(element.querySelector('.display-character .state-badge.dead')?.getAttribute('title')).toBe('Tot');
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('.header-actions .display-window-button:not(.theme-toggle)')
+      ?.click();
+
+    expect(open.calls.mostRecent().args[0]).toMatch(/#\/display$/);
+    expect(open.calls.mostRecent().args[0]).not.toContain('?display');
   });
 
   it('allows starting combat when equal-initiative participants are a leader and follower', async () => {

@@ -5,6 +5,8 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { Location } from '@angular/common';
+import { Router } from '@angular/router';
 import { Character } from '../model/character.model';
 import { CharacterService } from '../shared/character.service';
 import { CombatService } from '../shared/combat.service';
@@ -17,7 +19,6 @@ import { ThemeService } from '../shared/theme.service';
 import { AddParticipantComponent } from './add-participant/add-participant.component';
 import { CardComponent } from './card/card.component';
 import { CombatControlsComponent } from './combat-controls/combat-controls.component';
-import { DisplayViewComponent } from './display-view/display-view.component';
 import { LucideExternalLink } from '@lucide/angular';
 
 @Component({
@@ -26,7 +27,6 @@ import { LucideExternalLink } from '@lucide/angular';
     AddParticipantComponent,
     CardComponent,
     CombatControlsComponent,
-    DisplayViewComponent,
     LucideExternalLink,
   ],
   templateUrl: './deck.component.html',
@@ -37,12 +37,10 @@ export class DeckComponent {
   protected readonly theme = inject(ThemeService);
   private readonly characterService = inject(CharacterService);
   private readonly combatService = inject(CombatService);
+  private readonly location = inject(Location);
+  private readonly router = inject(Router);
   protected readonly characters = this.characterService.characters;
   protected readonly onFight = this.combatService.isOnCombat;
-  protected readonly displayMode = signal(
-    typeof window !== 'undefined' &&
-      new URLSearchParams(window.location.search).has('display'),
-  );
   protected readonly addPanelOpen = signal(false);
   private readonly activeParticipantKey = computed(() =>
     resolveActiveKey(
@@ -52,7 +50,7 @@ export class DeckComponent {
   );
 
   constructor() {
-    if (!this.displayMode()) this.characterService.persistCurrentState();
+    this.characterService.persistCurrentState();
   }
 
   protected canStartFight() {
@@ -88,8 +86,11 @@ export class DeckComponent {
 
   protected openDisplayWindow() {
     if (typeof window === 'undefined') return;
+    const externalUrl = this.location.prepareExternalUrl(
+      this.router.serializeUrl(this.router.createUrlTree(['/display'])),
+    );
     window.open(
-      `${window.location.href.split('?')[0]}?display=1`,
+      new URL(externalUrl, window.location.href).href,
       'pnp-combat-display',
       'popup,width=420,height=720',
     );
