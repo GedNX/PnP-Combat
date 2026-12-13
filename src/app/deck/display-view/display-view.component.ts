@@ -25,17 +25,22 @@ import {
 } from '../../shared/combat-rules';
 import { CharacterService } from '../../shared/character.service';
 import { CombatService } from '../../shared/combat.service';
-import { ThemeService } from '../../shared/theme.service';
+import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle.component';
 
 @Component({
   selector: 'app-display-view',
-  imports: [LucideHeartPulse, LucidePlay, LucideRotateCwSquare, LucideSkull],
+  imports: [
+    LucideHeartPulse,
+    LucidePlay,
+    LucideRotateCwSquare,
+    LucideSkull,
+    ThemeToggleComponent,
+  ],
   templateUrl: './display-view.component.html',
   styleUrl: './display-view.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DisplayViewComponent {
-  protected readonly theme = inject(ThemeService);
   private readonly characterService = inject(CharacterService);
   private readonly combatService = inject(CombatService);
   private readonly storage = inject(BrowserStorageService);
@@ -46,10 +51,7 @@ export class DisplayViewComponent {
     () => this.combatService.turnState().round,
   );
   protected readonly activeId = computed(() =>
-    resolveActiveId(
-      this.characters(),
-      this.combatService.turnState().activeId,
-    ),
+    resolveActiveId(this.characters(), this.combatService.turnState().activeId),
   );
   protected readonly displayRotation = signal<0 | 90 | 180 | 270>(
     this.loadDisplayRotation(),

@@ -16,20 +16,7 @@
       <span class="display-round">Runde {{ round() }}</span>
     }
     <div class="header-actions">
-      <button
-        type="button"
-        class="display-window-button theme-toggle"
-        (click)="theme.toggle()"
-        [attr.aria-pressed]="theme.mode() === 'light'"
-        aria-label="Hellen Modus aktivieren"
-        [title]="
-          theme.mode() === 'dark'
-            ? 'Zum hellen Modus wechseln'
-            : 'Zum dunklen Modus wechseln'
-        "
-      >
-        {{ theme.mode() === "dark" ? "☀ Hell" : "☾ Dunkel" }}
-      </button>
+      <app-theme-toggle />
       <button
         class="display-window-button display-rotate-button"
         (click)="rotateDisplay()"

@@ -15,7 +15,7 @@ import {
   monsterNumberOf,
   resolveActiveId,
 } from '../shared/combat-rules';
-import { ThemeService } from '../shared/theme.service';
+import { ThemeToggleComponent } from '../shared/theme-toggle/theme-toggle.component';
 import { AddParticipantComponent } from './add-participant/add-participant.component';
 import { CardComponent } from './card/card.component';
 import { CombatControlsComponent } from './combat-controls/combat-controls.component';
@@ -28,13 +28,13 @@ import { LucideExternalLink } from '@lucide/angular';
     CardComponent,
     CombatControlsComponent,
     LucideExternalLink,
+    ThemeToggleComponent,
   ],
   templateUrl: './deck.component.html',
   styleUrl: './deck.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DeckComponent {
-  protected readonly theme = inject(ThemeService);
   private readonly characterService = inject(CharacterService);
   private readonly combatService = inject(CombatService);
   private readonly location = inject(Location);
@@ -43,10 +43,7 @@ export class DeckComponent {
   protected readonly onFight = this.combatService.isOnCombat;
   protected readonly addPanelOpen = signal(false);
   private readonly activeParticipantId = computed(() =>
-    resolveActiveId(
-      this.characters(),
-      this.combatService.turnState().activeId,
-    ),
+    resolveActiveId(this.characters(), this.combatService.turnState().activeId),
   );
 
   constructor() {
