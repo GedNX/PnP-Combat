@@ -37,50 +37,8 @@ export class CharacterService {
     this.state.set([...characters]);
   }
 
-  private commit(): void {
-    this.state.set([...this.state()]);
-    this.persistCurrentState();
-  }
-
   sortByInitiative(): void {
-    const originalOrder = [...this.characters()];
-    const compareInitiative = (a: Character, b: Character) => {
-      if (a.initiative === b.initiative) {
-        return (b.dexterityModifier ?? 0) - (a.dexterityModifier ?? 0);
-      }
-      return b.initiative - a.initiative;
-    };
-    const ordered: Character[] = [];
-    const placed = new Set<Character>();
-
-    const appendWithFollowers = (leader: Character) => {
-      if (placed.has(leader)) return;
-      placed.add(leader);
-      ordered.push(leader);
-      originalOrder
-        .filter((character) => character.followsKey === leader.key)
-        .forEach((follower) => {
-          follower.initiative = leader.initiative;
-          appendWithFollowers(follower);
-        });
-    };
-
-    const roots = originalOrder
-      .filter((character) =>
-        !character.followsKey ||
-        !originalOrder.some((other) => other.key === character.followsKey) ||
-        character.key === character.followsKey,
-      )
-      .sort(compareInitiative);
-    roots.forEach(appendWithFollowers);
-
-    originalOrder
-      .filter((character) => !placed.has(character))
-      .sort(compareInitiative)
-      .forEach(appendWithFollowers);
-
-    this.state.set(ordered);
-    this.persistCurrentState();
+    this.commitCharacters(this.sorted(this.characters()));
   }
 
   find(key: string): Character | undefined {
@@ -97,6 +55,7 @@ export class CharacterService {
   }
 
   addCharacterInCombat(character: Character, placement: CombatPlacement): void {
+    const changes: Array<[Character, (participant: Character) => void]> = [];
     if (placement.kind === 'initiative') {
       if (!Number.isFinite(placement.initiative) || placement.initiative < 0) return;
       character.setInitiative(placement.initiative);
@@ -104,7 +63,7 @@ export class CharacterService {
       this.initiativeTies(placement.initiative).forEach((tiedCharacter) => {
         const dexterityModifier = placement.tiedDexterity?.[tiedCharacter.key];
         if (typeof dexterityModifier === 'number' && Number.isFinite(dexterityModifier))
-          tiedCharacter.dexterityModifier = dexterityModifier;
+          changes.push([tiedCharacter, (participant) => participant.dexterityModifier = dexterityModifier]);
       });
     } else {
       const leader = this.find(placement.leaderKey);
@@ -114,18 +73,24 @@ export class CharacterService {
       }
     }
 
-    this.addCharacter(character);
-    this.sortByInitiative();
+    if (!character.isPlayer && character.monsterNumber === null)
+      character.monsterNumber = this.nextMonsterNumber();
+    const characters = this.patch(this.characters(), changes);
+    this.library.save(character);
+    this.syncLibrary();
+    this.commitCharacters(this.sorted([...characters, character]));
   }
 
   resetAfterCombat(): void {
-    this.characters().forEach((character) => character.followsKey = null);
-    this.setCharacters(this.characters()
+    const characters = this.patch(
+      this.characters(),
+      this.characters().map((character) => [character, (participant: Character) => {
+        participant.followsKey = null;
+        if (participant.isPlayer) participant.setInitiative(-1);
+      }]),
+    );
+    this.state.set(characters
       .filter((character) => character.isPlayer)
-      .map((player) => {
-        player.setInitiative(-1);
-        return player;
-      })
       .sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base' })));
   }
 
@@ -165,20 +130,28 @@ export class CharacterService {
   }
 
   updateStatus(character: Character, status: string): void {
-    character.status = status;
-    this.commit();
+    this.commitCharacters(this.patch(this.characters(), [
+      [character, (participant) => participant.status = status],
+    ]));
   }
 
-  applyDamage(character: Character, amount: number): void {
-    if (!Number.isFinite(amount) || amount <= 0 || character.hitPoint === 0) return;
-    character.takeDamage(amount);
-    this.commit();
+  applyDamage(character: Character, amount: number): Character | undefined {
+    if (!Number.isFinite(amount) || amount <= 0 || character.isDefeated) return undefined;
+    const characters = this.characters();
+    const index = characters.indexOf(character);
+    if (index < 0) return undefined;
+    const updated = this.patch(characters, [
+      [character, (participant) => participant.takeDamage(amount)],
+    ]);
+    this.commitCharacters(updated);
+    return updated[index];
   }
 
   applyHeal(character: Character, amount: number): void {
     if (!Number.isFinite(amount) || amount <= 0 || character.isDead) return;
-    character.heal(amount);
-    this.commit();
+    this.commitCharacters(this.patch(this.characters(), [
+      [character, (participant) => participant.heal(amount)],
+    ]));
   }
 
   configureHitPoints(character: Character, maxHitPoint: number | null): void {
@@ -187,25 +160,32 @@ export class CharacterService {
       (maxHitPoint === null && !character.isPlayer)
     )
       return;
-    character.maxHitPoint = maxHitPoint;
-    character.hitPoint = maxHitPoint;
-    this.commit();
+    this.commitCharacters(this.patch(this.characters(), [
+      [character, (participant) => {
+        participant.maxHitPoint = maxHitPoint;
+        participant.hitPoint = maxHitPoint;
+      }],
+    ]));
   }
 
   setInitiative(character: Character, initiative: number): void {
     const inCombat = this.combat.isOnCombat();
     if (!Number.isFinite(initiative) || (inCombat && initiative < 0)) return;
-    if (inCombat && character.initiative !== initiative) character.followsKey = null;
-    character.setInitiative(initiative);
-    if (inCombat) this.sortByInitiative();
-    else this.commit();
+    const updated = this.patch(this.characters(), [
+      [character, (participant) => {
+        if (inCombat && participant.initiative !== initiative) participant.followsKey = null;
+        participant.setInitiative(initiative);
+      }],
+    ]);
+    this.commitCharacters(inCombat ? this.sorted(updated) : updated);
   }
 
   setDexterityModifier(character: Character, dexterityModifier: number | null): void {
     if (dexterityModifier !== null && !Number.isFinite(dexterityModifier)) return;
-    character.dexterityModifier = dexterityModifier;
-    if (this.combat.isOnCombat()) this.sortByInitiative();
-    else this.commit();
+    const updated = this.patch(this.characters(), [
+      [character, (participant) => participant.dexterityModifier = dexterityModifier],
+    ]);
+    this.commitCharacters(this.combat.isOnCombat() ? this.sorted(updated) : updated);
   }
 
   applyInitiativeEdit(
@@ -229,15 +209,19 @@ export class CharacterService {
     )
       return;
 
-    if (character.initiative !== initiative) character.followsKey = null;
-    character.setInitiative(initiative);
+    const changes: Array<[Character, (participant: Character) => void]> = [
+      [character, (participant) => {
+        if (participant.initiative !== initiative) participant.followsKey = null;
+        participant.setInitiative(initiative);
+        if (ties.length > 0) participant.dexterityModifier = dexterityModifier;
+      }],
+    ];
     if (ties.length > 0) {
-      character.dexterityModifier = dexterityModifier;
       missingDexterity.forEach((tied) => {
-        tied.dexterityModifier = tiedDexterity[tied.key];
+        changes.push([tied, (participant) => participant.dexterityModifier = tiedDexterity[tied.key]]);
       });
     }
-    this.sortByInitiative();
+    this.commitCharacters(this.sorted(this.patch(this.characters(), changes)));
   }
 
   addSavedMonster(name: string): Character | null { return this.library.createMonster(name); }
@@ -276,6 +260,70 @@ export class CharacterService {
       .filter((character) => !character.isPlayer && character.monsterNumber !== null)
       .map((character) => character.monsterNumber as number);
     return numbers.length === 0 ? 1 : Math.max(...numbers) + 1;
+  }
+
+  private sorted(characters: Character[]): Character[] {
+    const originalOrder = [...characters];
+    const replacements = new Map<Character, Character>();
+    const current = (character: Character) => replacements.get(character) ?? character;
+    const compareInitiative = (a: Character, b: Character) => {
+      const currentA = current(a);
+      const currentB = current(b);
+      if (currentA.initiative === currentB.initiative)
+        return (currentB.dexterityModifier ?? 0) - (currentA.dexterityModifier ?? 0);
+      return currentB.initiative - currentA.initiative;
+    };
+    const ordered: Character[] = [];
+    const placed = new Set<Character>();
+
+    const appendWithFollowers = (leaderOriginal: Character) => {
+      if (placed.has(leaderOriginal)) return;
+      placed.add(leaderOriginal);
+      const leader = current(leaderOriginal);
+      ordered.push(leader);
+      originalOrder
+        .filter((character) => character.followsKey === leader.key)
+        .forEach((follower) => {
+          const currentFollower = current(follower);
+          if (currentFollower.initiative !== leader.initiative) {
+            const updatedFollower = currentFollower.clone();
+            updatedFollower.initiative = leader.initiative;
+            replacements.set(follower, updatedFollower);
+          }
+          appendWithFollowers(follower);
+        });
+    };
+
+    const roots = originalOrder
+      .filter((character) =>
+        !character.followsKey ||
+        !originalOrder.some((other) => other.key === character.followsKey) ||
+        character.key === character.followsKey,
+      )
+      .sort(compareInitiative);
+    roots.forEach(appendWithFollowers);
+    originalOrder
+      .filter((character) => !placed.has(character))
+      .sort(compareInitiative)
+      .forEach(appendWithFollowers);
+    return ordered;
+  }
+
+  private patch(
+    characters: Character[],
+    changes: Array<[Character, (participant: Character) => void]>,
+  ): Character[] {
+    const replacements = new Map<Character, Character>();
+    changes.forEach(([original, update]) => {
+      if (!characters.includes(original)) return;
+      let updated = replacements.get(original);
+      if (!updated) {
+        updated = original.clone();
+        replacements.set(original, updated);
+      }
+      update(updated);
+    });
+    return characters.map((character) => replacements.get(character) ?? character);
   }
 
   private commitCharacters(characters: Character[]): void {

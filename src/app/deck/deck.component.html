@@ -50,7 +50,7 @@
         <div
           class="display-character"
           [class.monster]="!character.isPlayer"
-          [class.defeated]="character.hitPoint === 0"
+          [class.defeated]="character.isDefeated"
           [class.dying]="character.isDying"
           [class.dead]="character.isDead"
           [class.active]="isActive(character)"

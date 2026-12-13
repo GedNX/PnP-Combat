@@ -1,25 +1,37 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Component, computed, inject, input } from '@angular/core';
+import { By } from '@angular/platform-browser';
 
 import { CardComponent } from './card.component';
 import { CharacterService } from '../../shared/character.service';
 
+@Component({
+  standalone: true,
+  imports: [CardComponent],
+  template: '@if (character(); as participant) { <app-card [character]="participant" /> }',
+})
+class CardTestHostComponent {
+  readonly name = input.required<string>();
+  private readonly characterService = inject(CharacterService);
+  readonly character = computed(() =>
+    this.characterService.characters().find((character) => character.name === this.name()),
+  );
+}
+
 describe('CardComponent', () => {
   let component: CardComponent;
-  let fixture: ComponentFixture<CardComponent>;
+  let fixture: ComponentFixture<CardTestHostComponent>;
   let characterService: CharacterService;
 
   const createCard = async (name: string) => {
     await TestBed.configureTestingModule({
-      imports: [CardComponent],
+      imports: [CardTestHostComponent],
     }).compileComponents();
     characterService = TestBed.inject(CharacterService);
-    fixture = TestBed.createComponent(CardComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput(
-      'character',
-      characterService.characters().find((character) => character.name === name),
-    );
+    fixture = TestBed.createComponent(CardTestHostComponent);
+    fixture.componentRef.setInput('name', name);
     fixture.detectChanges();
+    component = fixture.debugElement.query(By.directive(CardComponent)).componentInstance;
   };
 
   const element = () => fixture.nativeElement as HTMLElement;
@@ -57,13 +69,7 @@ describe('CardComponent', () => {
       'pnp-combat-preparation',
       JSON.stringify([{ name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: -1 }]),
     );
-    await TestBed.configureTestingModule({
-      imports: [CardComponent],
-    }).compileComponents();
-    fixture = TestBed.createComponent(CardComponent);
-    component = fixture.componentInstance;
-    fixture.componentRef.setInput('character', TestBed.inject(CharacterService).characters()[0]);
-    fixture.detectChanges();
+    await createCard('Aria');
     expect(component).toBeTruthy();
   });
 

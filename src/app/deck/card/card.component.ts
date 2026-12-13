@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   inject,
   input,
   signal,
@@ -24,10 +23,7 @@ export class CardComponent {
   active = input(false);
   protected characterService = inject(CharacterService);
   protected combatService = inject(CombatService);
-  protected character = computed(() => {
-    this.characterService.characters();
-    return this.participant();
-  }, { equal: () => false });
+  protected character = this.participant;
   protected confirmDelete = signal(false);
   protected editing = signal(false);
   protected draftInitiative = signal('');
@@ -71,7 +67,7 @@ export class CardComponent {
   }
 
   toggleEditing() {
-    if (this.character().hitPoint === 0) {
+    if (this.character().isDefeated) {
       this.cancelEditing();
       return;
     }
@@ -177,11 +173,11 @@ export class CardComponent {
 
   damage(value: string) {
     const character = this.character();
-    if (character.hitPoint === 0) return;
+    if (character.isDefeated) return;
     const amount = Number(value);
     if (Number.isFinite(amount) && amount > 0) {
-      this.characterService.applyDamage(character, amount);
-      if (character.hitPoint === 0) this.cancelEditing();
+      const updated = this.characterService.applyDamage(character, amount);
+      if (updated?.isDefeated) this.cancelEditing();
     }
   }
 

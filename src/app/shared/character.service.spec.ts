@@ -29,6 +29,25 @@ describe('CharacterService', () => {
     expect(monster.key).toBe('monster:3');
   });
 
+  it('clones participant state and exposes defeated and turn eligibility', () => {
+    const player = new Character('Player', 10, true, 2, null);
+    player.currentHitPoint = 0;
+    player.initiative = 12;
+    player.status = 'Vergiftet';
+    player.followsKey = 'player:leader';
+    const clone = player.clone();
+
+    expect(player.isDefeated).toBeTrue();
+    expect(player.canTakeTurn).toBeTrue();
+    expect(clone).not.toBe(player);
+    expect(clone).toEqual(player);
+
+    const monster = new Character('Monster', 5, false, null, 1);
+    monster.currentHitPoint = 0;
+    expect(monster.isDefeated).toBeTrue();
+    expect(monster.canTakeTurn).toBeFalse();
+  });
+
   it('sorts by initiative and uses dexterity to break ties', () => {
     const slow = new Character('Slow', 10, false, 1, 1);
     const fast = new Character('Fast', 10, false, 3, 2);
@@ -67,27 +86,28 @@ describe('CharacterService', () => {
 
     service.sortByInitiative();
 
-    expect(service.characters()).toEqual([
-      leader,
-      firstHelper,
-      chainedHelper,
-      secondHelper,
-      rival,
+    expect(service.characters().map((character) => character.name)).toEqual([
+      'Aria',
+      'Helper One',
+      'Tiny Helper',
+      'Helper Two',
+      'Rival',
     ]);
-    expect(firstHelper.initiative).toBe(10);
-    expect(chainedHelper.initiative).toBe(10);
-    expect(secondHelper.initiative).toBe(10);
+    expect(service.characters().slice(1, 4).map((character) => character.initiative)).toEqual([10, 10, 10]);
+    expect(firstHelper.initiative).toBe(1);
+    expect(chainedHelper.initiative).toBe(3);
+    expect(secondHelper.initiative).toBe(2);
 
-    leader.setInitiative(15);
+    service.setInitiative(service.find(leader.key)!, 15);
     service.sortByInitiative();
 
-    expect(service.characters()[0]).toBe(leader);
-    expect(service.characters().slice(1, 4)).toEqual([
-      firstHelper,
-      chainedHelper,
-      secondHelper,
+    expect(service.characters()[0].key).toBe(leader.key);
+    expect(service.characters().slice(1, 4).map((character) => character.name)).toEqual([
+      'Helper One',
+      'Tiny Helper',
+      'Helper Two',
     ]);
-    expect(chainedHelper.initiative).toBe(15);
+    expect(service.find(chainedHelper.key)?.initiative).toBe(15);
   });
 
   it('finds participants and initiative ties', () => {
@@ -119,9 +139,10 @@ describe('CharacterService', () => {
     });
 
     expect(newcomer.monsterNumber).toBe(2);
-    expect(tied.dexterityModifier).toBe(4);
+    expect(service.find(tied.key)?.dexterityModifier).toBe(4);
     expect(newcomer.dexterityModifier).toBe(2);
-    expect(service.characters()).toEqual([tied, newcomer]);
+    expect(service.characters().map((character) => [character.name, character.dexterityModifier]))
+      .toEqual([['Tied', 4], ['Newcomer', 2]]);
     expect(JSON.parse(localStorage.getItem('pnp-combat-session') ?? '[]').length).toBe(2);
   });
 
@@ -170,7 +191,8 @@ describe('CharacterService', () => {
     service.setCharacters([player, monster]);
 
     service.resetAfterCombat();
-    expect(player.followsKey).toBeNull();
+    expect(service.find(player.key)?.followsKey).toBeNull();
+    expect(service.find(player.key)?.initiative).toBe(-1);
 
     combat.startCombat([]);
     localStorage.setItem(
@@ -208,24 +230,30 @@ describe('CharacterService', () => {
     expect(storage.loadCurrentCharacters(combat.isOnCombat()).map((character) => character.name)).toEqual(['Monster']);
   });
 
-  it('updates status, damage, and healing through persisted state changes', () => {
+  it('updates status, damage, and healing immutably through persisted state changes', () => {
     const player = new Character('Player', 10, true);
-    service.setCharacters([player]);
+    const other = new Character('Other', 8, true);
+    service.setCharacters([player, other]);
 
     let previousCharacters = service.characters();
-    service.updateStatus(player, 'Vergiftet');
+    const currentPlayer = service.characters()[0];
+    service.updateStatus(currentPlayer, 'Vergiftet');
     expect(service.characters()).not.toBe(previousCharacters);
+    expect(service.characters()[0]).not.toBe(currentPlayer);
+    expect(service.characters()[1]).toBe(other);
+    expect(currentPlayer.status).toBe('');
+    expect(service.characters()[0].status).toBe('Vergiftet');
     expect(storage.loadCurrentCharacters(combat.isOnCombat())[0].status).toBe('Vergiftet');
 
     previousCharacters = service.characters();
-    service.applyDamage(player, 3);
-    expect(player.hitPoint).toBe(7);
+    service.applyDamage(service.characters()[0], 3);
+    expect(service.characters()[0].hitPoint).toBe(7);
     expect(service.characters()).not.toBe(previousCharacters);
     expect(storage.loadCurrentCharacters(combat.isOnCombat())[0].hitPoint).toBe(7);
 
     previousCharacters = service.characters();
-    service.applyHeal(player, 2);
-    expect(player.hitPoint).toBe(9);
+    service.applyHeal(service.characters()[0], 2);
+    expect(service.characters()[0].hitPoint).toBe(9);
     expect(service.characters()).not.toBe(previousCharacters);
     expect(storage.loadCurrentCharacters(combat.isOnCombat())[0].hitPoint).toBe(9);
   });
@@ -243,8 +271,9 @@ describe('CharacterService', () => {
 
     service.setInitiative(follower, 15);
 
-    expect(follower.followsKey).toBeNull();
-    expect(service.characters()).toEqual([follower, leader, other]);
+    expect(service.characters().map((character) => character.name)).toEqual(['Follower', 'Leader', 'Other']);
+    expect(service.find(follower.key)?.followsKey).toBeNull();
+    expect(follower.followsKey).toBe(leader.key);
     expect(storage.loadCurrentCharacters(combat.isOnCombat()).map((character) => character.name)).toEqual([
       'Follower',
       'Leader',

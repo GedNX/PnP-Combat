@@ -33,6 +33,23 @@ export class Character {
 
   get isDying(): boolean { return this.isPlayer && this.currentHitPoint === 0; }
   get isDead(): boolean { return !this.isPlayer && this.currentHitPoint === 0; }
+  get isDefeated(): boolean { return this.currentHitPoint === 0; }
+  get canTakeTurn(): boolean { return this.isPlayer || !this.isDead; }
+
+  clone(): Character {
+    const character = new Character(
+      this.name,
+      this.maxHitPoint,
+      this.isPlayer,
+      this.dexterityModifier,
+      this.monsterNumber,
+    );
+    character.initiative = this.initiative;
+    character.currentHitPoint = this.currentHitPoint;
+    character.status = this.status;
+    character.followsKey = this.followsKey;
+    return character;
+  }
 
   setInitiative(initiative: number) {
     this.initiative = initiative;

@@ -75,7 +75,7 @@ export class CombatService {
   }
 
   private canTakeTurn(character: Character): boolean {
-    return character.isPlayer || character.hitPoint !== 0;
+    return character.canTakeTurn;
   }
 
   private saveTurn(turn: TurnState): void {

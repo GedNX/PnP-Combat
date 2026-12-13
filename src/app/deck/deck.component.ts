@@ -458,7 +458,7 @@ export class DeckComponent implements OnDestroy {
     if (activeKey && this.characters().some((participant) => participant.key === activeKey))
       return activeKey === character.key;
     return this.characters().find(
-      (participant) => participant.isPlayer || participant.hitPoint !== 0,
+      (participant) => participant.canTakeTurn,
     )?.key === character.key;
   }
   protected preparationPlayers() {
