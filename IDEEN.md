@@ -1,0 +1,86 @@
+# Ideen für die Zukunft
+
+Hier sammeln wir Ideen, die wir später gemeinsam besprechen und umsetzen können.
+
+## Ideensammlung
+
+Für jede neue Idee können die folgenden Angaben ergänzt werden:
+
+### Titel der Idee
+
+- **Beschreibung:** Was soll entstehen oder verbessert werden?
+- **Nutzen:** Welches Problem löst die Idee?
+- **Offene Fragen:** Was müssen wir noch klären?
+- **Status:** Idee
+
+### Spielerfiguren ohne Trefferpunkte verwalten
+
+- **Beschreibung:** Für Spielerfiguren entfallen Trefferpunkte vollständig. Schaden und Heilung verwalten die Spieler selbst. Während des Kampfes lässt sich der Zustand einer Spielerfigur manuell zwischen normal, sterbend, stabilisiert und tot umschalten. Sterbende und stabilisierte Figuren bleiben in der Zugreihenfolge; tote Figuren nicht. Der Zustand tot ist endgültig: Tote Figuren können nicht wiederbelebt werden.
+- **Bestätigung:** Das Setzen einer Spielerfigur auf «tot» muss bestätigt werden.
+- **Sichtbarkeit:** Tote Spielerfiguren bleiben bis zum Kampfende sichtbar.
+- **Zugwechsel:** Wird die aktuell aktive Spielerfigur auf «tot» gesetzt, ist automatisch die nächste Figur am Zug. Ist keine zugfähige Figur mehr übrig, endet der Kampf automatisch und die Kampfteilnehmer werden entfernt. Eine Meldung nennt den Namen der verstorbenen Spielerfigur, erklärt, weshalb der Kampf endet, und weist darauf hin, dass die Kampfteilnehmer entfernt wurden.
+- **Bibliothek und Kampfende:** Verstorbene Spielerfiguren bleiben als tote, sichtbare und nicht auswählbare Einträge in der Bibliothek erhalten. Ihre Todesmarkierung kann innerhalb der Anwendung nicht rückgängig gemacht werden; eine direkte Neuanlage mit demselben normalisierten Namen ist ebenfalls gesperrt. Beim normalen manuellen Kampfende werden tote Spielerfiguren aus der Vorbereitung entfernt und überlebende Spielerfiguren vorbereitet beibehalten, aber auf «normal» zurückgesetzt. Endet der Kampf automatisch mangels zugfähiger Figuren, werden alle Kampfteilnehmer sowie die gespeicherte Vorbereitung und Sitzung entfernt.
+- **Daten und Import:** Spielerfiguren haben keine Trefferpunkte. Alte vorbereitete Figuren und laufende Kämpfe starten unabhängig von früheren Spieler-Trefferpunkten als «normal»; Monster-Trefferpunkte bleiben unverändert. JSON-/YAML-Import und -Export erhalten die Lebensmarkierung `isAlive`. «Neue hinzufügen» behält bestehende Einträge; bei «überschreiben» und «ersetzen» darf der importierte Stand eine lokale Todesmarkierung ersetzen, sodass ein älteres Backup den Tod rückgängig machen kann.
+- **Nutzen:** Spielerfiguren lassen sich im Kampf verwalten, ohne ihre Trefferpunkte zusätzlich nachzuführen.
+- **Offene Fragen:** Keine festgehalten.
+- **Status:** Idee
+
+### Geflüchtete Figuren
+
+- **Beschreibung:** Sowohl Spielerfiguren als auch Monster können den Zustand «geflüchtet» erhalten. Solange sie geflüchtet sind, kommen sie in der Zugreihenfolge nicht mehr dran. Sie können jedoch wieder in den Kampf einsteigen.
+- **Rückkehr:** Die Figur behält ihre ursprüngliche Position in der Zugreihenfolge. Kehrt sie zurück, bevor diese Position in der laufenden Runde erreicht ist, kommt sie dort in derselben Runde zum Zug; andernfalls in der nächsten Runde an derselben Position.
+- **Zugwechsel:** Flieht die aktuell aktive Figur, ist automatisch die nächste zugfähige Figur am Zug.
+- **Pause:** Ist durch Flucht keine zugfähige Figur mehr übrig, pausiert der Kampf, damit geflüchtete Figuren zurückkehren können. Sobald eine Figur zurückkehrt, wird der Kampf automatisch fortgesetzt und die zurückgekehrte Figur ist sofort am Zug.
+- **Nutzen:** Eine vorübergehende Flucht lässt sich im Kampf abbilden, ohne die Figur endgültig auszuschliessen.
+- **Offene Fragen:** Keine festgehalten.
+- **Status:** Idee
+
+### Gedenken an verstorbene Spielerfiguren
+
+- **Beschreibung:** Wenn während eines Kampfes eine Spielerfigur stirbt, erscheint am Ende des Kampfes ein lustiges, animiertes Easteregg, das um sie trauert. Es wird auch im Zusatzfenster angezeigt, selbst wenn dieses erst nach Kampfende geöffnet wird.
+- **Animation:** Für jede verstorbene Spielerfigur erscheint ein Grabstein mit ihrem Namen. Danach steigen die jeweiligen Geister von ihren Gräbern auf, schweben davon und winken. Bei mehreren verstorbenen Spielerfiguren erscheinen zuerst alle Grabsteine nacheinander; anschliessend steigen die Geister nacheinander auf. Beide erscheinen jeweils in der Reihenfolge, in der die Figuren gestorben sind. Nach allen Geistern rollt ein Würfel mit einer Eins.
+- **Schliessen:** Das Easteregg wird manuell geschlossen. Wird es im Haupt- oder Zusatzfenster geschlossen, verschwindet es auch im jeweils anderen Fenster. Wird das Zusatzfenster nach Kampfende erstmals geöffnet, erscheint das Easteregg dort auch dann, wenn es zuvor im Hauptfenster geschlossen wurde, solange der Kampf noch nicht manuell geschlossen wurde. Im Hauptfenster erscheint es dabei nicht erneut. Wird das Zusatzfenster erneut geöffnet, erscheint das Easteregg dort nicht mehr.
+- **Nutzen:** Der Tod einer Spielerfigur erhält einen besonderen Abschied.
+- **Offene Fragen:** Keine festgehalten.
+- **Status:** Idee
+
+### Tod von Monstern bestätigen
+
+- **Beschreibung:** Verliert ein Monster so viele Trefferpunkte, dass es stirbt, muss sein Tod zuerst bestätigt werden. Wird die Bestätigung abgebrochen, wird der gesamte Schaden verworfen. Der Tod eines Monsters ist endgültig.
+- **Sichtbarkeit:** Tote Monster bleiben bis zum Kampfende sichtbar.
+- **Zugwechsel:** Stirbt das aktuell aktive Monster, ist automatisch die nächste Figur am Zug.
+- **Alle Monster tot:** Sind alle Monster tot, erscheint eine entsprechende Mitteilung; allein deswegen endet der Kampf nicht automatisch. Ist nach dem Tod des letzten Monsters keine zugfähige Figur mehr übrig, endet der Kampf automatisch und die Kampfteilnehmer werden entfernt. Eine gemeinsame Meldung informiert darüber, dass alle Monster tot sind, der Kampf mangels zugfähiger Figuren endet und die Kampfteilnehmer entfernt wurden. Die Meldung muss den Namen des zuletzt verstorbenen Monsters nicht nennen.
+- **Nutzen:** Ein endgültiger Tod wird nicht versehentlich ausgelöst.
+- **Offene Fragen:** Keine festgehalten.
+- **Status:** Idee
+
+### Vorlagen für zukünftige Kämpfe
+
+- **Beschreibung:** Vorlagen haben einen klaren Namen, der unabhängig von Gross- und Kleinschreibung eindeutig sein muss, und können bearbeitet werden. Sie sollen ausschliesslich Monster enthalten und deren allfällige Beschreibungen und Stati speichern. Mehrere Exemplare desselben Monsters sind möglich; jedes Exemplar kann eigene Beschreibungen und Stati haben. Spielerfiguren sind nicht Teil der Vorlagen. Beim Laden einer Vorlage werden vorhandene Kampfteilnehmer ersetzt. Vor dem Ersetzen wird angezeigt, was sich ändert, und eine Bestätigung verlangt. Gespeicherte Monster übernehmen ihre hinterlegten maximalen Trefferpunkte; die Initiative wird erst vor dem Kampf festgelegt. Änderungen während eines Kampfes lassen die Vorlage unverändert.
+- **Monster:** Eine Kampfvorlage muss mindestens ein Monster enthalten, um gespeichert werden zu können. Der Import wird abgelehnt, wenn eine enthaltene Kampfvorlage kein Monster enthält.
+- **Vorlagenname:** Leerzeichen am Anfang und Ende werden vor dem Speichern sowie beim Import entfernt. Namen, die danach leer sind, werden abgelehnt. Bei ungültigen Kampfvorlagen ohne Namen nennt die Fehlermeldung ihre Zeilennummern in der Importdatei; Spaltennummern sind auch bei mehreren Vorlagen in derselben Zeile nicht erforderlich. Enthält eine Importdatei mehrere Kampfvorlagen mit demselben Namen, wird der Import unabhängig vom Importmodus abgelehnt; beim Namensvergleich wird die Gross- und Kleinschreibung ignoriert. Die Fehlermeldung nennt die betroffenen Namen.
+- **Laden:** Während eines laufenden Kampfes können keine Kampfvorlagen geladen werden.
+- **Löschen:** Kampfvorlagen können nach einer Bestätigung gelöscht werden.
+- **Import- und Exportsperre:** Während eines laufenden Kampfes sind Import und Export gesperrt. Der Grund für die Sperre muss in der Oberfläche nicht angezeigt werden.
+- **Import und Export:** Kampfvorlagen können sowohl im JSON- als auch im YAML-Format exportiert und importiert werden. Die drei bestehenden Importmodi gelten auch für namensgleiche Kampfvorlagen: «neue hinzufügen» behält bestehende Vorlagen, «hinzufügen und überschreiben» ersetzt namensgleiche Vorlagen und «ersetzen» ersetzt die vorhandenen Vorlagen durch die importierten. Bei jedem abgelehnten Import bleiben alle vorhandenen Daten unverändert. Die Fehlermeldung erläutert alle Gründe gleichzeitig und nennt gegebenenfalls fehlende Monster sowie die betroffenen Kampfvorlagen.
+- **Nutzen:** Zukünftige Kämpfe lassen sich vorbereiten, ohne die Initiative bereits festlegen zu müssen; gespeicherte maximale Trefferpunkte können übernommen werden.
+- **Offene Fragen:** Keine festgehalten.
+- **Status:** Idee
+
+### Bibliothek direkt bearbeiten
+
+- **Namen:** Namen von Monstern und Spielerfiguren können in der Bibliothek nicht bearbeitet werden.
+- **Beschreibung:** Monster und Spielerfiguren sollen direkt in der Bibliothek der Anwendung bearbeitet werden können, statt sie zuerst als YAML zu exportieren, zu bearbeiten und wieder zu importieren. Während eines Kampfes kann die Bibliothek nicht bearbeitet werden; während der Bibliotheksbearbeitung kann kein Kampf stattfinden. Änderungen an Bibliothekseinträgen wirken sich auch auf bereits vorbereitete Kampfteilnehmer aus. Vor dem Speichern werden die Änderungen an vorbereiteten Kampfteilnehmern jeweils mit dem alten und dem neuen Wert angezeigt und eine Bestätigung verlangt, auch wenn nur vorbereitete Kampfteilnehmer betroffen sind. Wird die Bestätigung abgebrochen, wird auch die Änderung am Bibliothekseintrag verworfen. Individuelle Anpassungen an diesen Teilnehmern bleiben dabei erhalten. Änderungen an Bibliothekseinträgen aktualisieren auch bereits gespeicherte Kampfvorlagen. Vor der Aktualisierung von Kampfvorlagen durch Änderungen an Bibliotheksmonstern wird eine Bestätigung verlangt und angezeigt, welche Vorlagen betroffen sind und welche konkreten Änderungen pro Kampfvorlage vorgenommen werden. Für jede Änderung werden der alte und der neue Wert angezeigt. Sind sowohl vorbereitete Kampfteilnehmer als auch Kampfvorlagen betroffen, werden ihre Änderungen gemeinsam bestätigt. Wird die Bestätigung abgebrochen, wird auch die Änderung am Bibliotheksmonster verworfen. Individuelle Anpassungen an Monstern in diesen Vorlagen bleiben dabei erhalten. Wenn dies geschieht, wird mitgeteilt, welche Kampfvorlagen aktualisiert wurden.
+- **Löschen:** Wird eine Spielerfigur aus der Bibliothek gelöscht, werden auch ihre zugehörigen vorbereiteten Kampfteilnehmer entfernt. Vor dem Löschen wird angezeigt, welche vorbereiteten Spielerfiguren entfernt werden; eine zusätzliche Bestätigung ist nicht erforderlich. Wird ein Monster aus der Bibliothek gelöscht, werden auch seine zugehörigen vorbereiteten Kampfteilnehmer entfernt. Vor dem Löschen wird angezeigt, welche vorbereiteten Monster entfernt werden; eine zusätzliche Bestätigung ist nicht erforderlich. Ein Monster kann nicht aus der Bibliothek gelöscht werden, solange es in einer Kampfvorlage vorkommt. Die betroffenen Kampfvorlagen werden namentlich mitgeteilt. Beim Import, der Bibliothek und Kampfvorlagen vollständig ersetzt, gilt diese Sperre nicht; der Export soll zusammengehörige Daten enthalten. Ein Import wird abgelehnt, wenn eine Kampfvorlage auf ein fehlendes Monster verweist.
+- **Bestätigung:** Sind weder vorbereitete Kampfteilnehmer noch Kampfvorlagen von einer Änderung am Bibliothekseintrag betroffen, ist keine Bestätigung erforderlich. Änderungen an Bibliothekseinträgen durch einen Import aktualisieren ebenfalls vorbereitete Kampfteilnehmer und Kampfvorlagen. Dafür ist keine Bestätigung mit Änderungsvorschau erforderlich. Nach dem Import wird angezeigt, welche vorbereiteten Kampfteilnehmer und Kampfvorlagen aktualisiert wurden; für jede Änderung werden der alte und der neue Wert angezeigt. Auch neu hinzugefügte, entfernte und aktualisierte Bibliothekseinträge sowie neu hinzugefügte und entfernte Kampfvorlagen werden nach dem Import angezeigt. Für Änderungen an aktualisierten Bibliothekseinträgen werden ebenfalls der alte und der neue Wert angezeigt.
+- **Import im Modus «ersetzen»:** Werden Bibliothekseinträge beim Import entfernt, werden auch die zugehörigen vorbereiteten Kampfteilnehmer entfernt. Nach dem Import wird angezeigt, welche Teilnehmer entfernt wurden. Bei einem abgelehnten Import bleiben alle Daten unverändert.
+- **Nutzen:** Bibliothekseinträge lassen sich einfacher und schneller ändern.
+- **Offene Fragen:** Keine festgehalten.
+- **Status:** Idee
+
+### Exportumfang auswählen
+
+- **Beschreibung:** Beim Export soll ausgewählt werden können, ob nur Spielerfiguren, nur Monster, Monster und Kampfvorlagen oder alles exportiert werden. Beim Import einer Teildatei bleiben nicht enthaltene Daten unverändert. Für die enthaltenen Daten stehen weiterhin die Importmodi «neue hinzufügen», «hinzufügen und überschreiben» und «ersetzen» zur Auswahl. Ein Teilimport im Modus «ersetzen» wird abgelehnt, wenn dadurch Monster fehlen würden, die bestehende Kampfvorlagen benötigen. Die Fehlermeldung erläutert den Grund und nennt die fehlenden Monster sowie die betroffenen Kampfvorlagen.
+- **Nutzen:** Es werden nur die benötigten Daten exportiert.
+- **Offene Fragen:** Keine festgehalten.
+- **Status:** Idee
