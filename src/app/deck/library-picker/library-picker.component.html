@@ -46,8 +46,9 @@
             class="library-item"
             (click)="choose('monster', monster.name)"
           >
-            <span>{{ monster.name }}</span
-            ><small>{{ monster.maxHitPoint }} TP</small>
+            <span>{{ monster.name }}</span><small
+              >{{ monster.maxHitPoint }} TP</small
+            >
           </button>
         }
         @if (!filteredSavedMonsters().length) {

@@ -27,8 +27,7 @@ export class CombatService {
     const stored = this.storage.read<unknown>(STORAGE_KEYS.turn, null);
     this.turn.set({ round: 1, activeId: null });
     const storedTurn = stored as
-      | (Partial<TurnState> & { activeKey?: unknown })
-      | null;
+      (Partial<TurnState> & { activeKey?: unknown }) | null;
     if (
       storedTurn &&
       typeof storedTurn === 'object' &&
