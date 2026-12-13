@@ -3,92 +3,58 @@ import {
   Component,
   computed,
   inject,
-  OnDestroy,
   signal,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
-import { ThemeService } from '../shared/theme.service';
 import { Character } from '../model/character.model';
 import { CharacterService } from '../shared/character.service';
 import { CombatService } from '../shared/combat.service';
-import { BrowserStorageService, STORAGE_KEYS } from '../shared/browser-storage.service';
-import { parseHitPoints, resolveActiveKey } from '../shared/combat-rules';
-import { LibraryFormat, LibraryImportMode } from '../shared/character.service';
-import { CardComponent } from './card/card.component';
 import {
-  LucideArrowRight,
-  LucideChevronDown,
-  LucideDownload,
-  LucideExternalLink,
-  LucideHeartPulse,
-  LucidePlay,
-  LucideRotateCwSquare,
-  LucideSkull,
-  LucideSpace,
-  LucideSword,
-  LucideUpload,
-  LucideUserRound,
-} from '@lucide/angular';
+  compareNames,
+  monsterNumberOf,
+  resolveActiveKey,
+} from '../shared/combat-rules';
+import { ThemeService } from '../shared/theme.service';
+import { AddParticipantComponent } from './add-participant/add-participant.component';
+import { CardComponent } from './card/card.component';
+import { CombatControlsComponent } from './combat-controls/combat-controls.component';
+import { DisplayViewComponent } from './display-view/display-view.component';
+import { LucideExternalLink } from '@lucide/angular';
 
 @Component({
-  selector: 'app-deck-legacy',
+  selector: 'app-deck',
   imports: [
+    AddParticipantComponent,
     CardComponent,
-    NgTemplateOutlet,
-    LucideArrowRight,
-    LucideChevronDown,
-    LucideDownload,
+    CombatControlsComponent,
+    DisplayViewComponent,
     LucideExternalLink,
-    LucideHeartPulse,
-    LucidePlay,
-    LucideRotateCwSquare,
-    LucideSkull,
-    LucideSpace,
-    LucideSword,
-    LucideUpload,
-    LucideUserRound,
   ],
   templateUrl: './deck.component.html',
-  styleUrls: ['./deck.component.scss'],
+  styleUrl: './deck.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown)': 'handleKeydown($event)' },
 })
-export class LegacyDeckComponent implements OnDestroy {
-  protected theme = inject(ThemeService);
-  protected characterService = inject(CharacterService);
-  protected combatService = inject(CombatService);
-  private readonly storage = inject(BrowserStorageService);
-  protected characters = this.characterService.characters;
-  protected onFight = this.combatService.isOnCombat;
-  protected round = computed(() => this.combatService.turnState().round);
-  protected activeParticipantKey = computed(() =>
-    resolveActiveKey(this.characters(), this.combatService.turnState().activeKey),
-  );
-  protected displayMode = signal(
+export class DeckComponent {
+  protected readonly theme = inject(ThemeService);
+  private readonly characterService = inject(CharacterService);
+  private readonly combatService = inject(CombatService);
+  protected readonly characters = this.characterService.characters;
+  protected readonly onFight = this.combatService.isOnCombat;
+  protected readonly displayMode = signal(
     typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).has('display'),
   );
-  protected displayRotation = signal<0 | 90 | 180 | 270>(this.loadDisplayRotation());
-  protected savedMonsters = this.characterService.savedMonsters;
-  protected savedPlayers = this.characterService.savedPlayers;
-  protected readonly keyboardPlatform = this.detectKeyboardPlatform();
-
-  private readonly storageListener = () => {
-    setTimeout(() => {
-      this.combatService.reload();
-      this.characterService.reloadCurrentState();
-    });
-  };
+  protected readonly addPanelOpen = signal(false);
+  private readonly activeParticipantKey = computed(() =>
+    resolveActiveKey(
+      this.characters(),
+      this.combatService.turnState().activeKey,
+    ),
+  );
 
   constructor() {
     if (!this.displayMode()) this.characterService.persistCurrentState();
-    if (this.displayMode())
-      window.addEventListener('storage', this.storageListener);
   }
-  ngOnDestroy() {
-    if (this.displayMode())
-      window.removeEventListener('storage', this.storageListener);
-  }
+
   protected canStartFight() {
     return (
       this.characters().length > 0 &&
@@ -102,322 +68,24 @@ export class LegacyDeckComponent implements OnDestroy {
     );
   }
 
-  protected createCharacter(name: string, hitPointValue: string, isPlayer: boolean) {
-    if (!name.trim()) return;
-    const playerConflict = isPlayer
-      ? this.characterService.playerNameConflict(name)
-      : null;
-    if (
-      playerConflict === 'participant' ||
-      (playerConflict === 'library' && !this.pendingLibrary())
-    ) {
-      this.playerName.set(name);
-      this.playerNameConflict.set(playerConflict);
-      return;
-    }
-    const hitPoints = parseHitPoints(hitPointValue, isPlayer);
-    if (!hitPoints.valid) return;
-    if (this.onFight() && !this.canAddCharacter()) return;
-    const character = new Character(name.trim(), hitPoints.value, isPlayer);
-    if (this.onFight()) {
-      if (this.placementKind() === 'initiative') {
-        const placement = this.combatPlacement();
-        if (placement.error || placement.initiative === null) return;
-        this.characterService.addCharacterInCombat(character, {
-          kind: 'initiative',
-          initiative: placement.initiative,
-          dexterityModifier: placement.dexterityModifier,
-          tiedDexterity: placement.tiedDexterity,
-        });
-      } else {
-        this.characterService.addCharacterInCombat(character, {
-          kind: 'after',
-          leaderKey: this.leaderKey(),
-        });
-      }
-      this.resetCombatAddForm();
-    } else {
-      this.characterService.addCharacter(character);
-    }
-  }
-
-  protected addSavedMonster(name: string) {
-    const monster = this.characterService.addSavedMonster(name);
-    if (monster) {
-      this.characterService.addCharacter(monster);
-    }
-  }
-  protected addSavedPlayer(name: string) {
-    const player = this.characterService.addSavedPlayer(name);
-    if (player) {
-      this.characterService.addCharacter(player);
-    }
-  }
-  protected libraryOpen = signal(false);
-  protected addPanelOpen = signal(false);
-  protected librarySearch = signal('');
-  protected librarySort = signal<'name' | 'hitPoints'>('name');
-  protected librarySortDirections = signal<
-    Record<'name' | 'hitPoints', 'asc' | 'desc'>
-  >({
-    name: 'asc',
-    hitPoints: 'asc',
-  });
-  protected participantType = signal<'monster' | 'player'>('monster');
-  protected playerNameConflict = signal<'participant' | 'library' | null>(null);
-  protected playerName = signal('');
-  protected maxHitPointInput = signal('');
-  protected placementKind = signal<'initiative' | 'after'>('initiative');
-  protected initiativeInput = signal('');
-  protected dexInput = signal('');
-  protected tiedDexInputs = signal<Partial<Record<string, string>>>({});
-  protected combatPlacement = computed(() => this.characterService.validatePlacement({
-    initiative: this.initiativeInput(),
-    dexterity: this.dexInput(),
-    tiedDexterity: this.tiedDexInputs(),
-  }));
-  protected leaderKey = signal('');
-  protected pendingLibrary = signal(false);
-  protected typeOpen = signal(false);
-  protected importOpen = signal(false);
-  protected exportOpen = signal(false);
-  protected importJson = signal('');
-  protected exportFormat = signal<LibraryFormat>('yaml');
-  protected importError = signal(false);
-  protected libraryExpanded = signal(false);
-  protected toggleType() {
-    this.typeOpen.update((open) => !open);
-  }
-  protected chooseType(type: 'monster' | 'player') {
-    this.participantType.set(type);
-    this.typeOpen.set(false);
-    this.pendingLibrary.set(false);
-    this.updatePlayerNameState();
-  }
-  protected updatePlayerNameState(name?: string) {
-    if (name !== undefined) {
-      this.playerName.set(name);
-      this.pendingLibrary.set(false);
-    }
-    this.playerNameConflict.set(
-      this.participantType() === 'player'
-        ? this.characterService.playerNameConflict(this.playerName())
-        : null,
-    );
-  }
-  protected updateMaxHitPointState(value: string) {
-    this.maxHitPointInput.set(value);
-  }
-  protected setPlacementKind(kind: 'initiative' | 'after') {
-    this.placementKind.set(kind);
-    this.initiativeInput.set('');
-    this.dexInput.set('');
-    this.tiedDexInputs.set({});
-    this.leaderKey.set('');
-  }
-  protected updateInitiativeInput(value: string) {
-    this.initiativeInput.set(value);
-    this.dexInput.set('');
-    this.tiedDexInputs.set({});
-  }
-  protected combatInitiativeTies() {
-    return this.combatPlacement().ties;
-  }
-  protected canAddCharacter() {
-    const nameValid = this.playerName().trim().length > 0;
-    if (!nameValid) return false;
-    const isPlayer = this.participantType() === 'player';
-    if (
-      isPlayer &&
-      (this.playerNameConflict() === 'participant' ||
-        (this.playerNameConflict() === 'library' && !this.pendingLibrary()))
-    )
-      return false;
-
-    if (!parseHitPoints(this.maxHitPointInput(), isPlayer).valid) return false;
-
-    if (!this.onFight()) return true;
-    if (this.placementKind() === 'after')
-      return this.characterService.find(this.leaderKey()) !== undefined;
-
-    return this.combatPlacement().error === null;
-  }
-  protected tiedDexterityParticipants() {
-    return this.combatPlacement().tiedWithoutDexterity;
-  }
-  protected setTiedDexterity(key: string, value: string) {
-    this.tiedDexInputs.update((inputs) => ({ ...inputs, [key]: value }));
-  }
-  private resetCombatAddForm() {
-    this.playerName.set('');
-    this.maxHitPointInput.set('');
-    this.playerNameConflict.set(null);
-    this.pendingLibrary.set(false);
-    this.initiativeInput.set('');
-    this.dexInput.set('');
-    this.tiedDexInputs.set({});
-    this.leaderKey.set('');
-  }
-  protected exportLibrary() {
-    this.importJson.set(
-      this.characterService.exportLibrary(this.exportFormat()),
-    );
-    this.exportOpen.set(true);
-  }
-  protected setExportFormat(format: LibraryFormat) {
-    this.exportFormat.set(format);
-    if (this.exportOpen())
-      this.importJson.set(this.characterService.exportLibrary(format));
-  }
-  protected openImport() {
-    this.importJson.set('');
-    this.importError.set(false);
-    this.importOpen.set(true);
-  }
-  protected confirmImport(mode: LibraryImportMode) {
-    if (!this.characterService.importLibrary(this.importJson(), mode)) {
-      this.importError.set(true);
-      return;
-    }
-    this.importOpen.set(false);
-  }
-  protected toggleLibrary() {
-    this.libraryOpen.update((open) => !open);
-    this.librarySearch.set('');
-  }
-  protected toggleLibraryPanel() {
-    this.libraryExpanded.update((expanded) => !expanded);
-  }
-  protected closeLibrary() {
-    this.libraryOpen.set(false);
-    this.librarySearch.set('');
-  }
-  protected chooseSavedParticipant(type: string, name: string) {
-    if (this.onFight()) {
-      if (type === 'monster') {
-        const monster = this.savedMonsters().find((saved) => saved.name === name);
-        if (!monster) return;
-        this.participantType.set('monster');
-        this.playerName.set(monster.name);
-        this.maxHitPointInput.set(String(monster.maxHitPoint));
-        this.playerNameConflict.set(null);
-      } else {
-        const player = this.savedPlayers().find((saved) => saved.name === name);
-        if (!player) return;
-        this.participantType.set('player');
-        this.playerName.set(player.name);
-        this.maxHitPointInput.set(player.maxHitPoint === null ? '' : String(player.maxHitPoint));
-        this.playerNameConflict.set(
-          this.characterService.playerNameConflict(player.name),
-        );
-      }
-      this.pendingLibrary.set(true);
-      this.addPanelOpen.set(true);
-    } else if (type === 'monster') {
-      this.addSavedMonster(name);
-    } else {
-      this.addSavedPlayer(name);
-    }
-    this.closeLibrary();
-  }
-  protected availableSavedPlayers() {
-    return this.savedPlayers().filter(
-      (saved) =>
-        !this.characters().some(
-          (character) =>
-            character.isPlayer &&
-            character.name.toLowerCase() === saved.name.toLowerCase(),
-        ),
-    );
-  }
-  protected filteredSavedMonsters() {
-    const search = this.librarySearch().trim().toLowerCase();
-    return this.savedMonsters()
-      .filter((monster) => monster.name.toLowerCase().includes(search))
-      .sort((a, b) =>
-        this.compareLibraryEntries(
-          a.name,
-          a.maxHitPoint,
-          b.name,
-          b.maxHitPoint,
-        ),
-      );
-  }
-  protected filteredSavedPlayers() {
-    const search = this.librarySearch().trim().toLowerCase();
-    return this.availableSavedPlayers()
-      .filter((player) => player.name.toLowerCase().includes(search))
-      .sort((a, b) =>
-        this.compareLibraryEntries(
-          a.name,
-          a.maxHitPoint,
-          b.name,
-          b.maxHitPoint,
-        ),
-      );
-  }
-  protected setLibrarySort(sort: 'name' | 'hitPoints') {
-    if (this.librarySort() === sort) {
-      this.librarySortDirections.update((directions) => ({
-        ...directions,
-        [sort]: directions[sort] === 'asc' ? 'desc' : 'asc',
-      }));
-    } else {
-      this.librarySort.set(sort);
-    }
-  }
-  protected librarySortDirection(sort: 'name' | 'hitPoints') {
-    return this.librarySortDirections()[sort];
-  }
-  private compareLibraryEntries(
-    nameA: string,
-    hitPointsA: number | null,
-    nameB: string,
-    hitPointsB: number | null,
-  ) {
-    let result: number;
-    if (this.librarySort() === 'hitPoints') {
-      if (hitPointsA === null)
-        result = hitPointsB === null ? this.compareNames(nameA, nameB) : 1;
-      else if (hitPointsB === null) result = -1;
-      else
-        result =
-          hitPointsA !== hitPointsB
-            ? hitPointsA - hitPointsB
-            : this.compareNames(nameA, nameB);
-    } else {
-      result = this.compareNames(nameA, nameB);
-    }
-    return this.librarySortDirections()[this.librarySort()] === 'asc'
-      ? result
-      : -result;
-  }
-  private compareNames(nameA: string, nameB: string) {
-    return nameA.localeCompare(nameB, 'de', { sensitivity: 'base' });
-  }
-  protected displayCharacters() {
-    const characters = this.characters();
-    if (this.onFight()) return characters;
-    return characters
-      .filter((character) => character.isPlayer === true)
-      .sort((a, b) => this.compareNames(a.name, b.name));
-  }
   protected isActive(character: Character) {
-    if (!this.onFight()) return false;
-    return this.activeParticipantKey() === character.key;
+    return this.onFight() && this.activeParticipantKey() === character.key;
   }
+
   protected preparationPlayers() {
     return this.characters()
       .filter((character) => character.isPlayer)
-      .sort((a, b) => this.compareNames(a.name, b.name));
+      .sort((a, b) => compareNames(a.name, b.name));
   }
+
   protected preparationMonsters() {
     return this.characters().filter((character) => !character.isPlayer);
   }
+
   protected monsterNumber(character: Character) {
-    if (character.isPlayer) return null;
-    return character.monsterNumber;
+    return monsterNumberOf(character);
   }
+
   protected openDisplayWindow() {
     if (typeof window === 'undefined') return;
     window.open(
@@ -426,65 +94,4 @@ export class LegacyDeckComponent implements OnDestroy {
       'popup,width=420,height=720',
     );
   }
-
-  protected rotateDisplay() {
-    this.displayRotation.update((rotation) => {
-      const nextRotation = ((rotation + 90) % 360) as 0 | 90 | 180 | 270;
-      this.storage.writeText(STORAGE_KEYS.displayRotation, String(nextRotation));
-      return nextRotation;
-    });
-  }
-
-  private loadDisplayRotation(): 0 | 90 | 180 | 270 {
-    const rotation = Number(this.storage.readText(STORAGE_KEYS.displayRotation));
-    return rotation === 90 || rotation === 180 || rotation === 270 ? rotation : 0;
-  }
-
-  protected readonly Number = Number;
-  fight() {
-    if (!this.canStartFight()) return;
-    this.addPanelOpen.set(false);
-    this.characterService.sortByInitiative();
-    this.characterService.beginCombat();
-    this.combatService.startCombat(this.characterService.characters());
-  }
-
-  nextTurn() {
-    this.combatService.nextTurn(this.characters());
-  }
-
-  private detectKeyboardPlatform(): 'apple' | 'pc' {
-    if (typeof navigator === 'undefined') return 'pc';
-    const platform =
-      (navigator as Navigator & { userAgentData?: { platform?: string } })
-        .userAgentData?.platform ||
-      navigator.platform ||
-      navigator.userAgent;
-    return /mac|iphone|ipad|ipod/i.test(platform) ? 'apple' : 'pc';
-  }
-
-  protected handleKeydown(event: KeyboardEvent) {
-    if (event.code !== 'Space' && event.key !== ' ') return;
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-    if (
-      this.displayMode() || !this.onFight() || this.importOpen() ||
-      this.exportOpen() || this.libraryOpen() || this.typeOpen()
-    )
-      return;
-    const target = event.target as HTMLElement | null;
-    if (
-      target?.closest('input, textarea, select, button, a, [contenteditable="true"], [role="dialog"]')
-    )
-      return;
-    event.preventDefault();
-    this.nextTurn();
-  }
-
-  fightEnd() {
-    this.combatService.finishCombat();
-    this.characterService.finishCombat();
-    this.addPanelOpen.set(false);
-  }
 }
-
-export { DeckShellComponent as DeckComponent } from './deck-shell.component';
