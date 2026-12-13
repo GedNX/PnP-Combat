@@ -10,55 +10,125 @@ import { BrowserStorageService, STORAGE_KEYS } from './browser-storage.service';
 
 @Injectable({ providedIn: 'root' })
 export class CharacterStorageService {
+  private readonly snapshots = new Map<string, string | null>();
+  private invalidCurrentState = false;
+  private invalidLibraryRecord = false;
+
   constructor(private readonly storage: BrowserStorageService) {}
 
-  loadMonsters(): MonsterTemplate[] {
-    const stored = this.storage.read<unknown>(STORAGE_KEYS.monsters, []);
-    return Array.isArray(stored) ? stored.filter(this.isMonsterTemplate) : [];
+  get hasInvalidCurrentState(): boolean {
+    return this.invalidCurrentState;
   }
 
-  saveMonsters(monsters: MonsterTemplate[]): void {
-    this.storage.write(STORAGE_KEYS.monsters, monsters);
+  loadLibrary(): { monsters: MonsterTemplate[]; players: PlayerTemplate[] } {
+    const raw = this.storage.readText(STORAGE_KEYS.library);
+    if (!this.snapshots.has(STORAGE_KEYS.library))
+      this.snapshots.set(STORAGE_KEYS.library, raw);
+    if (raw !== null) {
+      try {
+        const stored = JSON.parse(raw) as { monsters?: unknown; players?: unknown };
+        if (!Array.isArray(stored?.monsters) || !Array.isArray(stored?.players))
+          throw new Error('Invalid library record');
+        this.invalidLibraryRecord = false;
+        return {
+          monsters: stored.monsters.filter(this.isMonsterTemplate).map(({ name, maxHitPoint }) => ({ name: name.trim(), maxHitPoint })),
+          players: stored.players.filter(this.isPlayerTemplate).map(({ name, maxHitPoint }) => ({ name: name.trim(), maxHitPoint })),
+        };
+      } catch {
+        this.invalidLibraryRecord = true;
+        return { monsters: [], players: [] };
+      }
+    }
+    this.invalidLibraryRecord = false;
+    return {
+      monsters: this.readLegacyTemplates(STORAGE_KEYS.monsters, this.isMonsterTemplate)
+        .map(({ name, maxHitPoint }) => ({ name: name.trim(), maxHitPoint })),
+      players: this.readLegacyTemplates(STORAGE_KEYS.players, this.isPlayerTemplate)
+        .map(({ name, maxHitPoint }) => ({ name: name.trim(), maxHitPoint })),
+    };
+  }
+
+  loadMonsters(): MonsterTemplate[] {
+    return this.loadLibrary().monsters;
+  }
+
+  saveMonsters(monsters: MonsterTemplate[]): boolean {
+    return this.saveLibrary(monsters, this.loadLibrary().players);
   }
 
   loadPlayers(): PlayerTemplate[] {
-    const stored = this.storage.read<unknown>(STORAGE_KEYS.players, []);
-    return Array.isArray(stored) ? stored.filter(this.isPlayerTemplate) : [];
+    return this.loadLibrary().players;
   }
 
-  savePlayers(players: PlayerTemplate[]): void {
-    this.storage.write(STORAGE_KEYS.players, players);
+  savePlayers(players: PlayerTemplate[]): boolean {
+    return this.saveLibrary(this.loadLibrary().monsters, players);
+  }
+
+  saveLibrary(monsters: MonsterTemplate[], players: PlayerTemplate[]): boolean {
+    if (this.invalidLibraryRecord) return false;
+    const key = STORAGE_KEYS.library;
+    const expected = this.snapshots.has(key) ? this.snapshots.get(key)! : this.storage.readText(key);
+    const value = {
+      monsters: monsters.map(({ name, maxHitPoint }) => ({ name: name.trim(), maxHitPoint })),
+      players: players.map(({ name, maxHitPoint }) => ({ name: name.trim(), maxHitPoint })),
+    };
+    if (!this.storage.writeIfUnchanged(key, expected, value)) return false;
+    this.snapshots.set(key, JSON.stringify(value));
+    return true;
   }
 
   loadCurrentCharacters(combatActive: boolean): Character[] {
-    const combatCharacters = combatActive
-      ? this.loadCharacters(STORAGE_KEYS.session)
-      : null;
-    return combatCharacters ?? this.loadCharacters(STORAGE_KEYS.preparation) ?? [];
+    this.invalidCurrentState = false;
+    if (combatActive) {
+      const session = this.loadCharacters(STORAGE_KEYS.session);
+      if (session.status === 'valid') return session.characters;
+      if (session.status === 'invalid') {
+        this.invalidCurrentState = true;
+        return [];
+      }
+    }
+    const preparation = this.loadCharacters(STORAGE_KEYS.preparation);
+    if (preparation.status === 'invalid') {
+      this.invalidCurrentState = true;
+      return [];
+    }
+    return preparation.status === 'valid' ? preparation.characters : [];
   }
 
-  savePreparation(characters: Character[]): void {
-    this.storage.write(STORAGE_KEYS.preparation, characters);
+  savePreparation(characters: Character[]): boolean {
+    return this.saveSnapshot(STORAGE_KEYS.preparation, characters);
   }
 
-  saveCombatSession(characters: Character[]): void {
-    this.storage.write(STORAGE_KEYS.session, characters);
+  saveCombatSession(characters: Character[]): boolean {
+    return this.saveSnapshot(STORAGE_KEYS.session, characters);
   }
 
-  clearCombatSession(): void {
-    this.storage.remove(STORAGE_KEYS.session);
+  clearCombatSession(): boolean {
+    const key = STORAGE_KEYS.session;
+    const expected = this.snapshots.has(key) ? this.snapshots.get(key)! : this.storage.readText(key);
+    if (this.storage.readText(key) !== expected || !this.storage.remove(key)) return false;
+    this.snapshots.set(key, null);
+    return true;
   }
 
-  private loadCharacters(storageKey: string): Character[] | null {
-    const stored = this.storage.read<unknown>(storageKey, null);
-    if (!Array.isArray(stored) || stored.length === 0) return null;
+  private loadCharacters(storageKey: string): { status: 'valid'; characters: Character[] } | { status: 'missing' | 'invalid'; characters: [] } {
+    const raw = this.storage.readText(storageKey);
+    this.snapshots.set(storageKey, raw);
+    if (raw === null) return { status: 'missing', characters: [] };
+    let stored: unknown;
+    try {
+      stored = JSON.parse(raw);
+    } catch {
+      return { status: 'invalid', characters: [] };
+    }
+    if (!Array.isArray(stored)) return { status: 'invalid', characters: [] };
 
-    const valid = stored.every((item) =>
+    const valid = stored.every((item) => item !== null && typeof item === 'object' &&
       typeof item?.name === 'string' && item.name.trim().length > 0 &&
       typeof item.isPlayer === 'boolean' &&
       (item.maxHitPoint === null || (Number.isFinite(item.maxHitPoint) && item.maxHitPoint >= 0)),
     );
-    if (!valid) return null;
+    if (!valid) return { status: 'invalid', characters: [] };
 
     const usedMonsterNumbers = new Set<number>();
     const usedIds = new Set<string>();
@@ -100,7 +170,7 @@ export class CharacterStorageService {
       const legacyKey = legacyCharacterKey(character);
       if (!idsByLegacyKey.has(legacyKey)) idsByLegacyKey.set(legacyKey, character.id);
     });
-    return characters.map((character, index) => {
+    const normalized = characters.map((character, index) => {
       const item = stored[index];
       character.followsId = typeof item.followsId === 'string' && item.followsId.trim().length > 0
         ? item.followsId
@@ -109,6 +179,25 @@ export class CharacterStorageService {
           : null;
       return character;
     });
+    return { status: 'valid', characters: normalized };
+  }
+
+  private saveSnapshot(key: string, value: unknown): boolean {
+    const expected = this.snapshots.has(key) ? this.snapshots.get(key)! : this.storage.readText(key);
+    if (!this.storage.writeIfUnchanged(key, expected, value)) return false;
+    this.snapshots.set(key, JSON.stringify(value));
+    return true;
+  }
+
+  private readLegacyTemplates<T>(key: string, isTemplate: (value: unknown) => value is T): T[] {
+    const raw = this.storage.readText(key);
+    if (raw === null) return [];
+    try {
+      const stored: unknown = JSON.parse(raw);
+      return Array.isArray(stored) ? stored.filter(isTemplate) : [];
+    } catch {
+      return [];
+    }
   }
 
   private isMonsterTemplate(value: unknown): value is MonsterTemplate {

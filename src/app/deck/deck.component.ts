@@ -41,6 +41,7 @@ export class DeckComponent {
   private readonly router = inject(Router);
   protected readonly characters = this.characterService.characters;
   protected readonly onFight = this.combatService.isOnCombat;
+  protected readonly persistenceError = this.characterService.persistenceError;
   protected readonly addPanelOpen = signal(false);
   private readonly activeParticipantId = computed(() =>
     resolveActiveId(this.characters(), this.combatService.turnState().activeId),

@@ -153,6 +153,35 @@ describe('DeckComponent', () => {
     expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.btn-start')?.disabled).toBeTrue();
   });
 
+  it('does not overwrite an invalid stored roster during deck initialization', async () => {
+    const raw = JSON.stringify([
+      { name: 'Valid', maxHitPoint: 10, isPlayer: false },
+      { name: 'Invalid', isPlayer: false },
+    ]);
+    localStorage.setItem('pnp-combat-preparation', raw);
+
+    await createComponent();
+
+    expect(localStorage.getItem('pnp-combat-preparation')).toBe(raw);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent)
+      .toContain('wurden nicht überschrieben');
+  });
+
+  it('keeps combat disabled when a participant initiative is cleared', async () => {
+    localStorage.setItem('pnp-combat-preparation', JSON.stringify([
+      { name: 'Goblin', maxHitPoint: 7, isPlayer: false, initiative: 12, id: 'goblin-id' },
+    ]));
+    await createComponent();
+    const initiative = (fixture.nativeElement as HTMLElement).querySelectorAll('.fields input')[1] as HTMLInputElement;
+    initiative.value = '';
+    initiative.dispatchEvent(new Event('input'));
+    initiative.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(JSON.parse(localStorage.getItem('pnp-combat-preparation') ?? '[]')[0].initiative).toBe(-1);
+    expect((fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.btn-start')?.disabled).toBeTrue();
+  });
+
   it('ignores space outside of combat', async () => {
     await createComponent();
 

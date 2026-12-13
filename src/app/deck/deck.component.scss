@@ -1,6 +1,7 @@
 @use './_deck-shared' as *;
 
 .battle-shell { max-width: 1900px; margin: 0 auto; padding: 42px 24px 60px; }
+.storage-warning { margin: 0 0 20px; padding: 12px 16px; border: 1px solid var(--monster-border); border-radius: 10px; color: var(--text); background: var(--surface); }
 .hero { display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: flex-start; margin-bottom: 38px; }
 .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .participants.in-combat .section-heading { gap: 16px; max-width: 760px; margin: 0 auto 18px; }

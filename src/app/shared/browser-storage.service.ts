@@ -7,6 +7,7 @@ export const STORAGE_KEYS = {
   active: 'pnp-combat-active',
   turn: 'pnp-combat-turn',
   players: 'pnp-combat-players',
+  library: 'pnp-combat-library',
   theme: 'pnp-combat-theme',
   displayRotation: 'pnp-combat-display-rotation',
 } as const;
@@ -23,11 +24,14 @@ export class BrowserStorageService {
     }
   }
 
-  write(key: string, value: unknown): void {
+  write(key: string, value: unknown): boolean {
     try {
-      this.storage()?.setItem(key, JSON.stringify(value));
+      const storage = this.storage();
+      if (!storage) return false;
+      storage.setItem(key, JSON.stringify(value));
+      return true;
     } catch {
-      // Storage can be unavailable or full.
+      return false;
     }
   }
 
@@ -39,19 +43,38 @@ export class BrowserStorageService {
     }
   }
 
-  writeText(key: string, value: string): void {
+  writeText(key: string, value: string): boolean {
     try {
-      this.storage()?.setItem(key, value);
+      const storage = this.storage();
+      if (!storage) return false;
+      storage.setItem(key, value);
+      return true;
     } catch {
-      // Storage can be unavailable or full.
+      return false;
     }
   }
 
-  remove(key: string): void {
+  writeIfUnchanged(key: string, expected: string | null, value: unknown): boolean {
     try {
-      this.storage()?.removeItem(key);
+      const serialized = JSON.stringify(value);
+      if (serialized === undefined) return false;
+      const storage = this.storage();
+      if (!storage || storage.getItem(key) !== expected) return false;
+      storage.setItem(key, serialized);
+      return true;
     } catch {
-      // Storage can be unavailable.
+      return false;
+    }
+  }
+
+  remove(key: string): boolean {
+    try {
+      const storage = this.storage();
+      if (!storage) return false;
+      storage.removeItem(key);
+      return true;
+    } catch {
+      return false;
     }
   }
 

@@ -66,7 +66,7 @@ describe('CombatService', () => {
     expect(service.turnState()).toEqual({ round: 1, activeId: null });
   });
 
-  it('falls back to the first eligible participant when the active key is invalid', () => {
+  it('advances from the displayed fallback participant when the active key is invalid', () => {
     const player = new Character('Player', null, true);
     const monster = new Character('Monster', 8, false, null, 1);
     service.startCombat([player, monster]);
@@ -78,7 +78,19 @@ describe('CombatService', () => {
 
     service.nextTurn([player, monster]);
 
-    expect(service.turnState()).toEqual({ round: 4, activeId: player.id });
+    expect(service.turnState()).toEqual({ round: 4, activeId: monster.id });
+  });
+
+  it('advances from the displayed fallback participant when eligible reinforcements arrive', () => {
+    const defeated = new Character('Defeated', 0, false, null, 1);
+    const first = new Character('First reinforcement', 5, false, null, 2);
+    const second = new Character('Second reinforcement', 5, false, null, 3);
+    const participants = [defeated, first, second];
+    service.startCombat([defeated]);
+
+    service.nextTurn(participants);
+
+    expect(service.turnState()).toEqual({ round: 1, activeId: second.id });
   });
 
   it('leaves turn state unchanged when no participant can take a turn', () => {

@@ -59,7 +59,7 @@ export class LibraryPickerComponent {
         !this.characters().some(
           (character) =>
             character.isPlayer &&
-            character.name.toLowerCase() === saved.name.toLowerCase(),
+            character.name.trim().toLowerCase() === saved.name.trim().toLowerCase(),
         ),
     );
   }
@@ -67,7 +67,7 @@ export class LibraryPickerComponent {
   protected filteredSavedMonsters() {
     const search = this.search().trim().toLowerCase();
     return this.savedMonsters()
-      .filter((monster) => monster.name.toLowerCase().includes(search))
+      .filter((monster) => monster.name.trim().toLowerCase().includes(search))
       .sort((a, b) =>
         this.compareEntries(a.name, a.maxHitPoint, b.name, b.maxHitPoint),
       );
@@ -76,7 +76,7 @@ export class LibraryPickerComponent {
   protected filteredSavedPlayers() {
     const search = this.search().trim().toLowerCase();
     return this.availableSavedPlayers()
-      .filter((player) => player.name.toLowerCase().includes(search))
+      .filter((player) => player.name.trim().toLowerCase().includes(search))
       .sort((a, b) =>
         this.compareEntries(a.name, a.maxHitPoint, b.name, b.maxHitPoint),
       );

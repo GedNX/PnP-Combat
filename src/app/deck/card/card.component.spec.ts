@@ -161,6 +161,17 @@ describe('CardComponent', () => {
 
       expect(characterService.characters()[0].maxHitPoint).toBe(7);
       expect(characterService.characters()[0].currentHitPoint).toBe(5);
+      expect(maxHitPoints.value).toBe('7');
+    });
+
+    it('keeps a cleared initiative at the unset sentinel', () => {
+      characterService.setInitiative(characterService.characters()[0], 12);
+      fixture.detectChanges();
+      const initiative = element().querySelectorAll('.fields input')[1] as HTMLInputElement;
+      changeInto(initiative, '');
+
+      expect(characterService.characters()[0].initiative).toBe(-1);
+      expect(initiative.value).toBe('');
     });
 
     it('refreshes field values when the participant changes externally', () => {

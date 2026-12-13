@@ -10,19 +10,25 @@ export type LibraryFormat = 'json' | 'yaml';
 export class CharacterLibraryService {
   readonly savedMonsters: MonsterTemplate[];
   readonly savedPlayers: PlayerTemplate[];
+  private writeError = false;
 
   constructor(private readonly storage: CharacterStorageService) {
-    this.savedMonsters = storage.loadMonsters();
-    this.savedPlayers = storage.loadPlayers();
+    const library = storage.loadLibrary();
+    this.savedMonsters = library.monsters;
+    this.savedPlayers = library.players;
+  }
+
+  get hasWriteError(): boolean {
+    return this.writeError;
   }
 
   createMonster(name: string): Character | null {
-    const monster = this.savedMonsters.find((saved) => saved.name === name);
+    const monster = this.savedMonsters.find((saved) => this.normalizeName(saved.name) === this.normalizeName(name));
     return monster ? new Character(monster.name, monster.maxHitPoint, false) : null;
   }
 
   createPlayer(name: string): Character | null {
-    const player = this.savedPlayers.find((saved) => saved.name === name);
+    const player = this.savedPlayers.find((saved) => this.normalizeName(saved.name) === this.normalizeName(name));
     return player ? new Character(player.name, player.maxHitPoint, true) : null;
   }
 
@@ -32,10 +38,11 @@ export class CharacterLibraryService {
   }
 
   export(format: LibraryFormat = 'yaml'): string {
+    const monsters = this.savedMonsters.map(({ name, maxHitPoint }) => ({ name, maxHitPoint }));
     const players = this.savedPlayers.map((player) => player.maxHitPoint === null
       ? { name: player.name }
       : { name: player.name, maxHitPoint: player.maxHitPoint });
-    const data = { version: 1, monsters: this.savedMonsters, players };
+    const data = { version: 1, monsters, players };
     return format === 'json' ? JSON.stringify(data, null, 2) : stringifyYaml(data);
   }
 
@@ -43,31 +50,44 @@ export class CharacterLibraryService {
     const data = this.parse(json);
     if (!data) return false;
 
-    if (mode === 'replace') {
-      this.savedMonsters.splice(0, this.savedMonsters.length, ...data.monsters);
-      this.savedPlayers.splice(0, this.savedPlayers.length, ...data.players);
-    } else {
-      this.merge(this.savedMonsters, data.monsters, mode);
-      this.merge(this.savedPlayers, data.players, mode);
+    const monsters = mode === 'replace'
+      ? data.monsters
+      : this.merge(this.savedMonsters, data.monsters, mode);
+    const players = mode === 'replace'
+      ? data.players
+      : this.merge(this.savedPlayers, data.players, mode);
+    return this.commit(monsters, players);
+  }
+
+  private saveMonster(character: Character): boolean {
+    const monsters = [...this.savedMonsters];
+    const normalizedName = this.normalizeName(character.name);
+    const existing = monsters.findIndex((monster) => this.normalizeName(monster.name) === normalizedName);
+    if (existing >= 0) monsters[existing] = { ...monsters[existing], maxHitPoint: character.maxHitPoint as number };
+    else monsters.push({ name: character.name.trim(), maxHitPoint: character.maxHitPoint as number });
+    return this.commit(monsters, this.savedPlayers);
+  }
+
+  private savePlayer(character: Character): boolean {
+    const players = [...this.savedPlayers];
+    const normalizedName = this.normalizeName(character.name);
+    const existing = players.findIndex((player) => this.normalizeName(player.name) === normalizedName);
+    if (existing >= 0) players[existing] = { ...players[existing], maxHitPoint: character.maxHitPoint };
+    else players.push({ name: character.name.trim(), maxHitPoint: character.maxHitPoint });
+    return this.commit(this.savedMonsters, players);
+  }
+
+  private commit(monsters: MonsterTemplate[], players: PlayerTemplate[]): boolean {
+    if (!this.storage.saveLibrary(monsters, players)) {
+      this.writeError = true;
+      return false;
     }
-
-    this.storage.saveMonsters(this.savedMonsters);
-    this.storage.savePlayers(this.savedPlayers);
+    this.savedMonsters.length = 0;
+    monsters.forEach((monster) => this.savedMonsters.push(monster));
+    this.savedPlayers.length = 0;
+    players.forEach((player) => this.savedPlayers.push(player));
+    this.writeError = false;
     return true;
-  }
-
-  private saveMonster(character: Character): void {
-    const existing = this.savedMonsters.find((monster) => monster.name.toLowerCase() === character.name.toLowerCase());
-    if (existing) existing.maxHitPoint = character.maxHitPoint as number;
-    else this.savedMonsters.push({ name: character.name, maxHitPoint: character.maxHitPoint as number });
-    this.storage.saveMonsters(this.savedMonsters);
-  }
-
-  private savePlayer(character: Character): void {
-    const existing = this.savedPlayers.find((player) => player.name.toLowerCase() === character.name.toLowerCase());
-    if (existing) existing.maxHitPoint = character.maxHitPoint;
-    else this.savedPlayers.push({ name: character.name, maxHitPoint: character.maxHitPoint });
-    this.storage.savePlayers(this.savedPlayers);
   }
 
   private parse(json: string): { monsters: MonsterTemplate[]; players: PlayerTemplate[] } | null {
@@ -79,9 +99,13 @@ export class CharacterLibraryService {
       const players = parsed.players.filter(this.isPlayerTemplate);
       if (monsters.length !== parsed.monsters.length || players.length !== parsed.players.length) return null;
 
+      const normalizedMonsters = monsters.map(({ name, maxHitPoint }) => ({ name: name.trim(), maxHitPoint }));
+      const normalizedPlayers = players.map(({ name, maxHitPoint }) => ({ name: name.trim(), maxHitPoint: maxHitPoint ?? null }));
+      if (this.hasDuplicateNames(normalizedMonsters) || this.hasDuplicateNames(normalizedPlayers)) return null;
+
       return {
-        monsters,
-        players: players.map((player: PlayerTemplate) => ({ ...player, maxHitPoint: player.maxHitPoint ?? null })),
+        monsters: normalizedMonsters,
+        players: normalizedPlayers,
       };
     } catch {
       return null;
@@ -96,12 +120,32 @@ export class CharacterLibraryService {
     }
   }
 
-  private merge<T extends { name: string }>(current: T[], incoming: T[], mode: LibraryImportMode): void {
+  private merge<T extends { name: string }>(current: T[], incoming: T[], mode: LibraryImportMode): T[] {
+    const result = current.map((item) => ({ ...item }));
+    const indices = new Map(result.map((item, index) => [this.normalizeName(item.name), index]));
     incoming.forEach((item) => {
-      const index = current.findIndex((entry) => entry.name.toLowerCase() === item.name.toLowerCase());
-      if (index < 0) current.push(item);
-      else if (mode === 'overwrite') current[index] = item;
+      const key = this.normalizeName(item.name);
+      const index = indices.get(key);
+      if (index === undefined) {
+        indices.set(key, result.length);
+        result.push(item);
+      } else if (mode === 'overwrite') result[index] = item;
     });
+    return result;
+  }
+
+  private hasDuplicateNames<T extends { name: string }>(entries: T[]): boolean {
+    const names = new Set<string>();
+    for (const entry of entries) {
+      const key = this.normalizeName(entry.name);
+      if (names.has(key)) return true;
+      names.add(key);
+    }
+    return false;
+  }
+
+  private normalizeName(name: string): string {
+    return name.trim().toLowerCase();
   }
 
   private isMonsterTemplate(value: unknown): value is MonsterTemplate {

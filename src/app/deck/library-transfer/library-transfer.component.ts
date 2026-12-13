@@ -31,7 +31,7 @@ export class LibraryTransferComponent {
   protected importJson = signal('');
   protected readonly importForm = form(this.importJson);
   protected exportFormat = signal<LibraryFormat>('yaml');
-  protected importError = signal(false);
+  protected importError = signal<string | null>(null);
 
   protected toggle() {
     this.expanded.update((expanded) => !expanded);
@@ -52,13 +52,13 @@ export class LibraryTransferComponent {
 
   protected openImport() {
     this.importJson.set('');
-    this.importError.set(false);
+    this.importError.set(null);
     this.importOpen.set(true);
   }
 
   protected confirmImport(mode: LibraryImportMode) {
     if (!this.characterService.importLibrary(this.importJson(), mode)) {
-      this.importError.set(true);
+      this.importError.set(this.characterService.persistenceError() ?? 'Die Daten sind ungültig oder unvollständig.');
       return;
     }
     this.importOpen.set(false);

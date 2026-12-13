@@ -78,8 +78,8 @@
         placeholder="JSON hier einfügen …"
         [formField]="importForm"
       ></textarea>
-      @if (importError()) {
-        <p class="import-error">Die Daten sind ungültig oder unvollständig.</p>
+      @if (importError(); as error) {
+        <p class="import-error" role="alert">{{ error }}</p>
       }
       <div class="import-options">
         <button (click)="confirmImport('add')">

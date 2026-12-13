@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { computed, Injectable, signal } from '@angular/core';
 import {
   Character,
   legacyCharacterKey,
@@ -34,6 +34,18 @@ export interface PlacementValidation {
 export class CharacterService {
   private readonly state = signal<Character[]>([]);
   readonly characters = this.state.asReadonly();
+  private readonly invalidStoredState = signal(false);
+  private readonly rosterWriteError = signal(false);
+  private readonly libraryWriteError = signal(false);
+  readonly persistenceError = computed(() => {
+    if (this.invalidStoredState())
+      return 'Gespeicherte Teilnehmerdaten sind ungültig und wurden nicht überschrieben. Sichere oder repariere die gespeicherten Daten vor weiteren Änderungen.';
+    if (this.rosterWriteError() || this.combat.hasWriteError())
+      return 'Änderungen an Teilnehmern oder dem Kampfstatus konnten nicht gespeichert werden. Eine andere Registerkarte kann neuere Daten enthalten; lade die Anwendung nach der Sicherung neu.';
+    if (this.libraryWriteError())
+      return 'Bibliotheksänderungen konnten nicht gespeichert werden. Eine andere Registerkarte kann neuere Daten enthalten; lade die Anwendung nach der Sicherung neu.';
+    return null;
+  });
   private readonly savedMonsterState = signal<MonsterTemplate[]>([]);
   readonly savedMonsters = this.savedMonsterState.asReadonly();
   private readonly savedPlayerState = signal<PlayerTemplate[]>([]);
@@ -45,12 +57,16 @@ export class CharacterService {
     private readonly combat: CombatService,
   ) {
     this.setCharacters(storage.loadCurrentCharacters(combat.isOnCombat()));
+    this.invalidStoredState.set(storage.hasInvalidCurrentState);
     const activeId = combat.turnState().activeId;
     const legacyActiveCharacter = activeId && !this.find(activeId)
       ? this.characters().find((character) => legacyCharacterKey(character) === activeId)
       : undefined;
-    if (activeId && legacyActiveCharacter)
-      combat.replaceActiveId(activeId, legacyActiveCharacter.id);
+    if (activeId && legacyActiveCharacter) {
+      if (storage.saveCombatSession(this.characters()))
+        combat.replaceActiveId(activeId, legacyActiveCharacter.id);
+      else this.rosterWriteError.set(true);
+    }
     this.syncLibrary();
   }
 
@@ -173,23 +189,33 @@ export class CharacterService {
   }
 
   beginCombat(): void {
-    this.storage.saveCombatSession(this.characters());
-    this.storage.savePreparation(this.characters().filter((character) => character.isPlayer));
+    if (this.invalidStoredState()) return;
+    const sessionSaved = this.storage.saveCombatSession(this.characters());
+    const preparationSaved = this.storage.savePreparation(this.characters().filter((character) => character.isPlayer));
+    this.rosterWriteError.set(!sessionSaved || !preparationSaved);
   }
 
   finishCombat(): void {
+    if (this.invalidStoredState()) return;
     this.resetAfterCombat();
-    this.storage.savePreparation(this.characters());
-    this.storage.clearCombatSession();
+    const preparationSaved = this.storage.savePreparation(this.characters());
+    const sessionCleared = preparationSaved && this.storage.clearCombatSession();
+    this.rosterWriteError.set(!preparationSaved || !sessionCleared);
   }
 
-  persistCurrentState(): void {
-    if (this.combat.isOnCombat()) this.storage.saveCombatSession(this.characters());
-    else this.storage.savePreparation(this.characters());
+  persistCurrentState(): boolean {
+    if (this.invalidStoredState()) return false;
+    const saved = this.combat.isOnCombat()
+      ? this.storage.saveCombatSession(this.characters())
+      : this.storage.savePreparation(this.characters());
+    this.rosterWriteError.set(!saved);
+    return saved;
   }
 
   reloadCurrentState(): void {
     this.setCharacters(this.storage.loadCurrentCharacters(this.combat.isOnCombat()));
+    this.invalidStoredState.set(this.storage.hasInvalidCurrentState);
+    this.rosterWriteError.set(false);
   }
 
   addCharacter(character: Character): void {
@@ -303,8 +329,9 @@ export class CharacterService {
   addSavedMonster(name: string): Character | null { return this.library.createMonster(name); }
 
   addSavedPlayer(name: string): Character | null {
-    if (this.characters().some((character) => character.isPlayer && character.name.toLowerCase() === name.toLowerCase())) return null;
-    return this.library.createPlayer(name);
+    const normalizedName = name.trim().toLowerCase();
+    if (this.characters().some((character) => character.isPlayer && character.name.trim().toLowerCase() === normalizedName)) return null;
+    return this.library.createPlayer(normalizedName);
   }
 
   hasPlayer(name: string): boolean {
@@ -322,13 +349,14 @@ export class CharacterService {
 
   importLibrary(json: string, mode: LibraryImportMode): boolean {
     const imported = this.library.import(json, mode);
-    if (imported) this.syncLibrary();
+    this.syncLibrary();
     return imported;
   }
 
   private syncLibrary(): void {
     this.savedMonsterState.set([...this.library.savedMonsters]);
     this.savedPlayerState.set([...this.library.savedPlayers]);
+    this.libraryWriteError.set(this.library.hasWriteError);
   }
 
   private nextMonsterNumber(): number {

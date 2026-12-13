@@ -81,15 +81,17 @@ export class CardComponent {
     }),
   );
 
-  setInitiative() {
+  setInitiative(event: Event) {
     const value = this.fieldsModel().initiative;
-    const initiative = Number(value);
-    if (!Number.isFinite(initiative) || (this.isOnCombat() && initiative < 0))
+    const initiative = value.trim() === '' ? -1 : Number(value);
+    if (!Number.isFinite(initiative) || (this.isOnCombat() && initiative < 0)) {
+      this.restoreField('initiative', event);
       return;
+    }
     this.characterService.setInitiative(this.character(), initiative);
   }
 
-  configureHitPoints() {
+  configureHitPoints(event: Event) {
     const hitPoints = parseHitPoints(
       this.fieldsModel().maxHitPoints,
       this.character().isPlayer,
@@ -99,6 +101,7 @@ export class CardComponent {
         this.character(),
         hitPoints.value,
       );
+    else this.restoreField('maxHitPoints', event);
   }
 
   setDexterityModifier() {
@@ -196,6 +199,18 @@ export class CardComponent {
 
   isOnCombat(): boolean {
     return this.combatService.isOnCombat();
+  }
+
+  private restoreField(field: 'maxHitPoints' | 'initiative', event: Event) {
+    const character = this.character();
+    const value = field === 'maxHitPoints'
+      ? character.maxHitPoint === null ? '' : String(character.maxHitPoint)
+      : character.initiative === -1 ? '' : String(character.initiative);
+    this.fieldsModel.update((fields) => ({
+      ...fields,
+      [field]: value,
+    }));
+    (event.target as HTMLInputElement).value = value;
   }
 
   damage() {

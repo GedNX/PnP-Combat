@@ -22,6 +22,9 @@
       </button>
     </div>
   </header>
+  @if (persistenceError(); as error) {
+    <p class="storage-warning" role="alert">{{ error }}</p>
+  }
   @if (!onFight() || addPanelOpen()) {
     <app-add-participant [onFight]="onFight()" />
   }

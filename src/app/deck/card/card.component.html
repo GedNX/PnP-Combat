@@ -178,13 +178,13 @@
         ><input
           type="number"
           [formField]="fieldsForm.maxHitPoints"
-          (change)="configureHitPoints()" /></label
+          (change)="configureHitPoints($event)" /></label
       ><label
         ><span>Initiative</span
         ><input
           type="number"
           [formField]="fieldsForm.initiative"
-          (change)="setInitiative()"
+          (change)="setInitiative($event)"
       /></label>
       @if (needsDexterityModifier()) {
         <label

@@ -106,23 +106,34 @@ describe('CharacterStorageService', () => {
     expect(service.loadCurrentCharacters(true).map((character) => character.name)).toEqual(['Session']);
   });
 
-  it('falls back to preparation when the active combat session is empty or invalid', () => {
+  it('keeps an explicitly empty active session instead of restoring preparation', () => {
     localStorage.setItem('pnp-combat-active', 'true');
     store('pnp-combat-preparation', [{ name: 'Prep', maxHitPoint: 10, isPlayer: false }]);
 
     store('pnp-combat-session', []);
-    expect(service.loadCurrentCharacters(true).map((character) => character.name)).toEqual(['Prep']);
-
-    store('pnp-combat-session', [{ name: 'Invalid', isPlayer: false }]);
-    expect(service.loadCurrentCharacters(true).map((character) => character.name)).toEqual(['Prep']);
+    expect(service.loadCurrentCharacters(true)).toEqual([]);
+    expect(service.hasInvalidCurrentState).toBeFalse();
   });
 
-  it('falls back to preparation when the active combat session contains malformed JSON', () => {
+  it('does not fall back or classify the active session as absent when it is invalid', () => {
+    localStorage.setItem('pnp-combat-active', 'true');
+    store('pnp-combat-preparation', [{ name: 'Prep', maxHitPoint: 10, isPlayer: false }]);
+    store('pnp-combat-session', [{ name: 'Invalid', isPlayer: false }]);
+    const raw = localStorage.getItem('pnp-combat-session');
+
+    expect(service.loadCurrentCharacters(true)).toEqual([]);
+    expect(service.hasInvalidCurrentState).toBeTrue();
+    expect(localStorage.getItem('pnp-combat-session')).toBe(raw);
+  });
+
+  it('preserves malformed active combat data instead of falling back to preparation', () => {
     localStorage.setItem('pnp-combat-active', 'true');
     store('pnp-combat-preparation', [{ name: 'Prep', maxHitPoint: 10, isPlayer: false }]);
     localStorage.setItem('pnp-combat-session', '{broken');
 
-    expect(service.loadCurrentCharacters(true).map((character) => character.name)).toEqual(['Prep']);
+    expect(service.loadCurrentCharacters(true)).toEqual([]);
+    expect(service.hasInvalidCurrentState).toBeTrue();
+    expect(localStorage.getItem('pnp-combat-session')).toBe('{broken');
   });
 
   it('uses preparation data even when a combat session exists but combat is inactive', () => {
@@ -179,6 +190,18 @@ describe('CharacterStorageService', () => {
     expect(ids[0]).toBe('shared-id');
     expect(new Set(ids).size).toBe(3);
     expect(ids.every((id) => id.trim().length > 0)).toBeTrue();
+  });
+
+  it('rejects stale participant snapshots instead of overwriting a newer write', () => {
+    store('pnp-combat-preparation', [{ name: 'Original', maxHitPoint: 10, isPlayer: false }]);
+    const first = new CharacterStorageService(new BrowserStorageService());
+    const second = new CharacterStorageService(new BrowserStorageService());
+    first.loadCurrentCharacters(false);
+    second.loadCurrentCharacters(false);
+
+    expect(first.savePreparation([new Character('First edit', 10, false)])).toBeTrue();
+    expect(second.savePreparation([new Character('Stale edit', 10, false)])).toBeFalse();
+    expect(service.loadCurrentCharacters(false).map((character) => character.name)).toEqual(['First edit']);
   });
 
   it('clears the combat session', () => {

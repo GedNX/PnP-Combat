@@ -303,11 +303,12 @@ describe('CharacterService', () => {
       'pnp-combat-session',
       JSON.stringify([
         { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: 12 },
+        { name: 'Borin', maxHitPoint: null, isPlayer: true, initiative: 10 },
       ]),
     );
     localStorage.setItem(
       'pnp-combat-turn',
-      JSON.stringify({ round: 3, activeKey: 'player:aria' }),
+      JSON.stringify({ round: 3, activeKey: 'player:borin' }),
     );
     const loadedCombat = new CombatService(browserStorage);
     const loadedStorage = new CharacterStorageService(browserStorage);
@@ -319,12 +320,55 @@ describe('CharacterService', () => {
 
     expect(loadedCombat.turnState()).toEqual({
       round: 3,
-      activeId: loaded.characters()[0].id,
+      activeId: loaded.characters()[1].id,
     });
+    const persistedSession = JSON.parse(localStorage.getItem('pnp-combat-session') ?? '[]');
+    expect(persistedSession.every((character: { id?: string }) => !!character.id)).toBeTrue();
     expect(JSON.parse(localStorage.getItem('pnp-combat-turn') ?? 'null')).toEqual({
       round: 3,
-      activeId: loaded.characters()[0].id,
+      activeId: loaded.characters()[1].id,
     });
+
+    const reloadedStorage = new CharacterStorageService(browserStorage);
+    const reloadedCombat = new CombatService(browserStorage);
+    const reloaded = new CharacterService(
+      reloadedStorage,
+      new CharacterLibraryService(reloadedStorage),
+      reloadedCombat,
+    );
+    expect(reloaded.characters()[1].id).toBe(loaded.characters()[1].id);
+    expect(reloadedCombat.turnState().activeId).toBe(reloaded.characters()[1].id);
+  });
+
+  it('detects an edit from another editor instead of overwriting newer damage', () => {
+    localStorage.setItem('pnp-combat-active', 'true');
+    localStorage.setItem('pnp-combat-session', JSON.stringify([
+      { name: 'Goblin', maxHitPoint: 10, currentHitPoint: 10, isPlayer: false, id: 'goblin-id' },
+    ]));
+    const makeEditor = () => {
+      const editorStorage = new CharacterStorageService(new BrowserStorageService());
+      return new CharacterService(
+        editorStorage,
+        new CharacterLibraryService(editorStorage),
+        new CombatService(new BrowserStorageService()),
+      );
+    };
+    const first = makeEditor();
+    const second = makeEditor();
+
+    first.applyDamage(first.characters()[0], 3);
+    second.applyDamage(second.characters()[0], 2);
+
+    expect(JSON.parse(localStorage.getItem('pnp-combat-session') ?? '[]')[0].currentHitPoint).toBe(7);
+    expect(first.persistenceError()).toBeNull();
+    expect(second.persistenceError()).toContain('konnten nicht gespeichert werden');
+  });
+
+  it('prevents a whitespace-variant saved player from duplicating a participant', () => {
+    service.setCharacters([new Character('Ada', null, true)]);
+    library.savedPlayers.push({ name: 'Ada ', maxHitPoint: null });
+
+    expect(service.addSavedPlayer('Ada ')).toBeNull();
   });
 
   it('advances to the next participant before removing the active one', () => {
