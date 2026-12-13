@@ -36,6 +36,15 @@ Für jede neue Idee können die folgenden Angaben ergänzt werden:
 - **Offene Fragen:** Keine festgehalten.
 - **Status:** 💡 Idee
 
+### Tags für Beschreibungen und Status
+
+- **Beschreibung:** Zustände können als Tags angelegt und in Beschreibung oder Status ausgewählt werden. Neue Tags werden im Browser gespeichert; es werden keine Tags mitgeliefert. Eingesetzte Tags werden gezielt hervorgehoben, während weiterhin normaler Freitext möglich bleibt.
+- **Verwaltung:** Tags können bearbeitet und gelöscht werden. Änderungen an einem Tag erscheinen überall dort, wo er bereits verwendet wird. Ein verwendeter Tag kann nicht gelöscht werden; eine Meldung zeigt alle Fundstellen gleichzeitig an.
+- **Import und Export:** Tags werden beim Export mitgesichert und beim Import wiederhergestellt. Für Tags gelten ebenfalls die drei Importmodi «neue hinzufügen», «hinzufügen und überschreiben» und «ersetzen». Würden beim Ersetzen noch verwendete Tags fehlen, werden diese mit ihren bisherigen Eigenschaften erstellt, statt den Import abzulehnen. Nach dem Import werden die automatisch erstellten sowie die hinzugefügten, geänderten und entfernten Tags angezeigt. Bei geänderten Tags müssen der alte und der neue Wert nicht angezeigt werden.
+- **Nutzen:** Wiederkehrende Zustände lassen sich einfach auswählen und erkennen.
+- **Offene Fragen:** Keine festgehalten.
+- **Status:** 💡 Idee
+
 ### Gedenken an verstorbene Spielerfiguren
 
 - **Beschreibung:** Wenn während eines Kampfes eine Spielerfigur stirbt, erscheint am Ende des Kampfes ein lustiges, animiertes Easteregg, das um sie trauert. Es wird auch im Zusatzfenster angezeigt, selbst wenn dieses erst nach Kampfende geöffnet wird.
