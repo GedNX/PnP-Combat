@@ -25,6 +25,40 @@
   @if (persistenceError(); as error) {
     <p class="storage-warning" role="alert">{{ error }}</p>
   }
+  @if (canRetryAutomaticCombatEnd()) {
+    <aside class="combat-end-retry" role="alert">
+      <p>Der automatische Kampfabschluss konnte nicht gespeichert werden.</p>
+      <button
+        class="btn btn-outline-secondary"
+        type="button"
+        (click)="retryAutomaticCombatEnd()"
+      >
+        Erneut versuchen
+      </button>
+    </aside>
+  }
+  @if (automaticCombatEndNotice(); as notice) {
+    <aside class="combat-end-notice" role="status" aria-live="polite">
+      <p>
+        Der Kampf endet automatisch. <strong>{{ notice.name }}</strong> ist tot.
+        {{ notice.reason }}
+        @if (notice.removedParticipantCount === 1) {
+          Der Kampfteilnehmer wurde entfernt.
+        } @else {
+          Alle {{ notice.removedParticipantCount }} Kampfteilnehmer wurden
+          entfernt.
+        }
+      </p>
+      <button
+        class="btn btn-outline-secondary"
+        type="button"
+        aria-label="Kampfendmeldung schliessen"
+        (click)="dismissAutomaticCombatEndNotice()"
+      >
+        Schliessen
+      </button>
+    </aside>
+  }
   @if (!onFight() || addPanelOpen()) {
     <app-add-participant [onFight]="onFight()" />
   }

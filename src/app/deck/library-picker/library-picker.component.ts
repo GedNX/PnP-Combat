@@ -53,16 +53,13 @@ export class LibraryPickerComponent {
     this.search.set('');
   }
 
-  protected availableSavedPlayers() {
-    return this.savedPlayers().filter(
-      (saved) =>
-        !this.characters().some(
-          (character) =>
-            character.isPlayer &&
-            character.name.trim().toLowerCase() ===
-              saved.name.trim().toLowerCase(),
-        ),
-    );
+  protected isParticipatingPlayer(saved: PlayerTemplate) {
+    return this.characters().some(
+      (character) =>
+        character.isPlayer &&
+        character.name.trim().toLowerCase() ===
+          saved.name.trim().toLowerCase(),
+      );
   }
 
   protected filteredSavedMonsters() {
@@ -76,10 +73,10 @@ export class LibraryPickerComponent {
 
   protected filteredSavedPlayers() {
     const search = this.search().trim().toLowerCase();
-    return this.availableSavedPlayers()
+    return this.savedPlayers()
       .filter((player) => player.name.trim().toLowerCase().includes(search))
       .sort((a, b) =>
-        this.compareEntries(a.name, a.maxHitPoint, b.name, b.maxHitPoint),
+        this.compareEntries(a.name, null, b.name, null),
       );
   }
 
@@ -99,6 +96,18 @@ export class LibraryPickerComponent {
   }
 
   protected choose(type: 'monster' | 'player', name: string) {
+    if (type === 'player') {
+      const player = this.savedPlayers().find(
+        (saved) =>
+          saved.name.trim().toLowerCase() === name.trim().toLowerCase(),
+      );
+      if (
+        !player ||
+        !player.isAlive ||
+        this.isParticipatingPlayer(player)
+      )
+        return;
+    }
     this.picked.emit({ type, name });
     this.close();
   }

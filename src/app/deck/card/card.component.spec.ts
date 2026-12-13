@@ -40,6 +40,22 @@ describe('CardComponent', () => {
   };
 
   const element = () => fixture.nativeElement as HTMLElement;
+  const confirmationDialog = () =>
+    element().querySelector(
+      'app-confirmation-dialog dialog',
+    ) as HTMLDialogElement;
+  const confirmationMessage = () =>
+    element()
+      .querySelector('.confirmation-message')
+      ?.textContent?.replace(/\s+/g, ' ')
+      .trim();
+  const confirmationCharacter = () =>
+    element().querySelector('.confirmation-character');
+  const confirmationDescription = () =>
+    (confirmationDialog().getAttribute('aria-describedby') ?? '')
+      .split(/\s+/)
+      .map((id) => document.getElementById(id)?.textContent?.trim())
+      .join(' ');
   const editor = () => element().querySelector('.initiative-editor');
   const editorInputs = () =>
     Array.from(editor()?.querySelectorAll('input') ?? []) as HTMLInputElement[];
@@ -77,8 +93,63 @@ describe('CardComponent', () => {
     await createCard(name);
   };
 
-  beforeEach(() => localStorage.clear());
-  afterEach(() => localStorage.clear());
+  const answerDialog = async (returnValue: string) => {
+    confirmationDialog().close(returnValue);
+    await Promise.resolve();
+    fixture.detectChanges();
+  };
+
+  const escapeDialog = async () => {
+    confirmationDialog().dispatchEvent(
+      new Event('cancel', { cancelable: true }),
+    );
+    await answerDialog('');
+  };
+
+  const originalShowModal = Object.getOwnPropertyDescriptor(
+    HTMLDialogElement.prototype,
+    'showModal',
+  );
+  const originalClose = Object.getOwnPropertyDescriptor(
+    HTMLDialogElement.prototype,
+    'close',
+  );
+
+  beforeEach(() => {
+    localStorage.clear();
+    Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
+      configurable: true,
+      value: function (this: HTMLDialogElement) {
+        this.setAttribute('open', '');
+      },
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', {
+      configurable: true,
+      value: function (this: HTMLDialogElement, returnValue = '') {
+        this.returnValue = returnValue;
+        this.removeAttribute('open');
+        this.dispatchEvent(new Event('close'));
+      },
+    });
+  });
+
+  afterEach(() => {
+    if (originalShowModal)
+      Object.defineProperty(
+        HTMLDialogElement.prototype,
+        'showModal',
+        originalShowModal,
+      );
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+    if (originalClose)
+      Object.defineProperty(
+        HTMLDialogElement.prototype,
+        'close',
+        originalClose,
+      );
+    else Reflect.deleteProperty(HTMLDialogElement.prototype, 'close');
+    localStorage.clear();
+  });
 
   it('should create', async () => {
     localStorage.setItem(
@@ -162,6 +233,42 @@ describe('CardComponent', () => {
       expect(characterService.characters()[0].maxHitPoint).toBe(7);
       expect(characterService.characters()[0].currentHitPoint).toBe(5);
       expect(maxHitPoints.value).toBe('7');
+    });
+
+    it('restores max hit points when the zero-TP death confirmation is canceled', async () => {
+      const maxHitPoints = element().querySelector(
+        '.fields input',
+      ) as HTMLInputElement;
+      changeInto(maxHitPoints, '0');
+
+      expect(confirmationDialog().open).toBe(true);
+      expect(confirmationMessage()).toBe(
+        'Soll Goblin mit 0 maximalen Trefferpunkten als tot markiert werden?',
+      );
+      expect(confirmationCharacter()?.tagName).toBe('STRONG');
+      expect(confirmationCharacter()?.textContent?.trim()).toBe('Goblin');
+      expect(confirmationDescription()).toBe(confirmationMessage());
+      expect(characterService.characters()[0].maxHitPoint).toBe(7);
+      expect(characterService.characters()[0].currentHitPoint).toBe(5);
+      expect(maxHitPoints.value).toBe('7');
+
+      await answerDialog('cancel');
+
+      expect(characterService.characters()[0].maxHitPoint).toBe(7);
+      expect(characterService.characters()[0].currentHitPoint).toBe(5);
+      expect(maxHitPoints.value).toBe('7');
+    });
+
+    it('sets max and current hit points to zero after confirmation', async () => {
+      const maxHitPoints = element().querySelector(
+        '.fields input',
+      ) as HTMLInputElement;
+      changeInto(maxHitPoints, '0');
+      await answerDialog('confirm');
+
+      expect(characterService.characters()[0].maxHitPoint).toBe(0);
+      expect(characterService.characters()[0].currentHitPoint).toBe(0);
+      expect(maxHitPoints.value).toBe('0');
     });
 
     it('keeps a cleared initiative at the unset sentinel', () => {
@@ -304,8 +411,30 @@ describe('CardComponent', () => {
     });
   });
 
-  describe('zero hit points in combat', () => {
-    it('keeps a dying player healable and shows the dying badge', async () => {
+  describe('combat card header', () => {
+    it('places the monster title before its initiative metadata', async () => {
+      await createCombatCard('Goblin', [
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          currentHitPoint: 7,
+          isPlayer: false,
+          initiative: 10,
+          monsterNumber: 1,
+        },
+      ]);
+
+      const cardTitle = element().querySelector('.card-title')!;
+      const cardMeta = cardTitle.querySelector('.card-meta')!;
+      expect(cardTitle.firstElementChild?.tagName).toBe('H3');
+      expect(cardTitle.lastElementChild).toBe(cardMeta);
+      expect(cardMeta.querySelector('.initiative-chip')).not.toBeNull();
+      expect(cardMeta.querySelector('.player-state-control')).toBeNull();
+    });
+  });
+
+  describe('player state in combat', () => {
+    it('shows player state controls without hit point fields', async () => {
       await createCombatCard('Aria', [
         {
           name: 'Aria',
@@ -313,6 +442,7 @@ describe('CardComponent', () => {
           currentHitPoint: 0,
           isPlayer: true,
           initiative: 15,
+          playerState: 'dying',
         },
       ]);
 
@@ -324,20 +454,27 @@ describe('CardComponent', () => {
       expect(
         element().querySelector('.state-badge.dying')?.getAttribute('title'),
       ).toBe('Sterbend');
+      expect(element().querySelector('.player-state-label')).toBeNull();
+      expect(element().querySelector('.player-state-control select')).not.toBeNull();
       expect(
-        (element().querySelector('.damage-row input') as HTMLInputElement)
-          .disabled,
-      ).toBe(false);
+        element().querySelector('.player-state-control')?.parentElement,
+      ).toBe(element().querySelector('.initiative-chip')?.parentElement);
+      const cardMeta = element().querySelector('.card-meta')!;
       expect(
-        (element().querySelector('.btn-danger') as HTMLButtonElement).disabled,
-      ).toBe(true);
-      expect(
-        (element().querySelector('.btn-heal') as HTMLButtonElement).disabled,
-      ).toBe(false);
+        Array.from(cardMeta.children).indexOf(
+          cardMeta.querySelector('.initiative-chip')!,
+        ),
+      ).toBeLessThan(
+        Array.from(cardMeta.children).indexOf(
+          cardMeta.querySelector('.player-state-control')!,
+        ),
+      );
+      expect(element().querySelector('.hp')).toBeNull();
+      expect(element().querySelector('.damage-row')).toBeNull();
       expect(
         (element().querySelector('.initiative-chip') as HTMLButtonElement)
           .disabled,
-      ).toBe(true);
+      ).toBe(false);
       expect(
         (
           element().querySelector(
@@ -346,34 +483,131 @@ describe('CardComponent', () => {
         ).disabled,
       ).toBe(false);
       expect(element().querySelector('.participant-card.dying')).not.toBeNull();
+      expect(characterService.characters()[0].maxHitPoint).toBeNull();
     });
 
-    it('reactivates combat controls and removes the badge after healing', async () => {
+    it('restores player state when modal death confirmation is canceled', async () => {
       await createCombatCard('Aria', [
         {
           name: 'Aria',
-          maxHitPoint: 10,
-          currentHitPoint: 0,
           isPlayer: true,
           initiative: 15,
+          playerState: 'dying',
+        },
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          currentHitPoint: 7,
+          isPlayer: false,
+          initiative: 10,
+          monsterNumber: 1,
         },
       ]);
-      const input = element().querySelector(
-        '.damage-row input',
-      ) as HTMLInputElement;
-      typeInto(input, '3');
-      (element().querySelector('.btn-heal') as HTMLButtonElement).click();
-      fixture.detectChanges();
+      const select = element().querySelector(
+        '.player-state-control select',
+      ) as HTMLSelectElement;
 
-      expect(characterService.characters()[0].currentHitPoint).toBe(3);
+      select.value = 'stable';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
       expect(
-        (element().querySelector('.btn-danger') as HTMLButtonElement).disabled,
-      ).toBe(false);
+        characterService
+          .characters()
+          .find((character) => character.name === 'Aria')?.playerState,
+      ).toBe('stable');
+      expect(element().querySelector('.player-state-label')).toBeNull();
+      expect(select.value).toBe('stable');
+
+      select.value = 'dead';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(confirmationDialog().open).toBe(true);
+      expect(confirmationMessage()).toBe(
+        'Soll Aria endgültig als tot markiert werden? Dieser Schritt kann in der Anwendung nicht rückgängig gemacht werden.',
+      );
+      expect(confirmationCharacter()?.tagName).toBe('STRONG');
+      expect(confirmationCharacter()?.textContent?.trim()).toBe('Aria');
+      expect(confirmationDescription()).toBe(confirmationMessage());
+      expect(select.value).toBe('stable');
       expect(
-        (element().querySelector('.initiative-chip') as HTMLButtonElement)
-          .disabled,
-      ).toBe(false);
-      expect(element().querySelector('.state-badge.dying')).toBeNull();
+        characterService
+          .characters()
+          .find((character) => character.name === 'Aria')?.playerState,
+      ).toBe('stable');
+
+      await escapeDialog();
+      expect(select.value).toBe('stable');
+      expect(
+        characterService
+          .characters()
+          .find((character) => character.name === 'Aria')?.playerState,
+      ).toBe('stable');
+    });
+
+    it('marks a player dead after modal confirmation and prevents reactivation', async () => {
+      await createCombatCard('Aria', [
+        {
+          name: 'Aria',
+          isPlayer: true,
+          initiative: 15,
+          playerState: 'stable',
+        },
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          currentHitPoint: 7,
+          isPlayer: false,
+          initiative: 10,
+          monsterNumber: 1,
+        },
+      ]);
+      const select = element().querySelector(
+        '.player-state-control select',
+      ) as HTMLSelectElement;
+
+      select.value = 'dead';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(confirmationDialog().open).toBe(true);
+
+      await answerDialog('confirm');
+
+      expect(
+        characterService
+          .characters()
+          .find((character) => character.name === 'Aria')?.playerState,
+      ).toBe('dead');
+      expect(select.disabled).toBe(true);
+      select.value = 'stable';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(
+        characterService
+          .characters()
+          .find((character) => character.name === 'Aria')?.playerState,
+      ).toBe('dead');
+    });
+
+    it('does not apply player death if the participant state changed while confirming', async () => {
+      await createCombatCard('Aria', [
+        {
+          name: 'Aria',
+          isPlayer: true,
+          initiative: 15,
+          playerState: 'stable',
+        },
+      ]);
+      const select = element().querySelector(
+        '.player-state-control select',
+      ) as HTMLSelectElement;
+
+      select.value = 'dead';
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      characterService.setPlayerState(characterService.characters()[0], 'normal');
+      await answerDialog('confirm');
+
+      expect(characterService.characters()[0].playerState).toBe('normal');
     });
 
     it('locks a dead monster except for status notes and rejects direct healing', async () => {
@@ -426,7 +660,40 @@ describe('CardComponent', () => {
       expect(characterService.characters()[0].currentHitPoint).toBe(0);
     });
 
-    it('closes the initiative editor when damage reduces HP to zero', async () => {
+    it('keeps monster hit points unchanged when lethal damage is canceled', async () => {
+      await createCombatCard('Goblin', [
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          currentHitPoint: 5,
+          isPlayer: false,
+          initiative: 10,
+          monsterNumber: 1,
+        },
+      ]);
+      const input = element().querySelector(
+        '.damage-row input',
+      ) as HTMLInputElement;
+      typeInto(input, '5');
+      (element().querySelector('.btn-danger') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(confirmationDialog().open).toBe(true);
+      expect(confirmationMessage()).toBe(
+        'Soll Goblin durch diesen Schaden als tot markiert werden?',
+      );
+      expect(confirmationCharacter()?.tagName).toBe('STRONG');
+      expect(confirmationCharacter()?.textContent?.trim()).toBe('Goblin');
+      expect(confirmationDescription()).toBe(confirmationMessage());
+      expect(characterService.characters()[0].currentHitPoint).toBe(5);
+
+      await answerDialog('cancel');
+
+      expect(characterService.characters()[0].currentHitPoint).toBe(5);
+      expect(input.value).toBe('');
+    });
+
+    it('closes the initiative editor when confirmed damage reduces HP to zero', async () => {
       await createCombatCard('Goblin', [
         {
           name: 'Goblin',
@@ -444,13 +711,63 @@ describe('CardComponent', () => {
       typeInto(input, '5');
       (element().querySelector('.btn-danger') as HTMLButtonElement).click();
       fixture.detectChanges();
+      expect(confirmationDialog().open).toBe(true);
+      expect(characterService.characters()[0].currentHitPoint).toBe(5);
+
+      await answerDialog('confirm');
 
       expect(characterService.characters()[0].currentHitPoint).toBe(0);
       expect(editor()).toBeNull();
       expect(input.value).toBe('');
     });
 
-    it('ignores Enter damage for a dying player', async () => {
+    it('applies nonlethal monster damage without opening a dialog', async () => {
+      await createCombatCard('Goblin', [
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          currentHitPoint: 5,
+          isPlayer: false,
+          initiative: 10,
+          monsterNumber: 1,
+        },
+      ]);
+      const input = element().querySelector(
+        '.damage-row input',
+      ) as HTMLInputElement;
+      typeInto(input, '2');
+      (element().querySelector('.btn-danger') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      expect(confirmationDialog().open).toBe(false);
+      expect(characterService.characters()[0].currentHitPoint).toBe(3);
+    });
+
+    it('does not apply confirmed damage after monster hit points change', async () => {
+      await createCombatCard('Goblin', [
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          currentHitPoint: 5,
+          isPlayer: false,
+          initiative: 10,
+          monsterNumber: 1,
+        },
+      ]);
+      const input = element().querySelector(
+        '.damage-row input',
+      ) as HTMLInputElement;
+      typeInto(input, '5');
+      (element().querySelector('.btn-danger') as HTMLButtonElement).click();
+      const monster = characterService.characters()[0];
+      characterService.applyDamage(monster, 1);
+
+      await answerDialog('confirm');
+
+      expect(characterService.characters()[0].currentHitPoint).toBe(4);
+    });
+
+    it('does not render hit point controls for a player with old hit points', async () => {
       await createCombatCard('Aria', [
         {
           name: 'Aria',
@@ -458,15 +775,14 @@ describe('CardComponent', () => {
           currentHitPoint: 0,
           isPlayer: true,
           initiative: 15,
+          playerState: 'dying',
         },
       ]);
-      const input = element().querySelector(
-        '.damage-row input',
-      ) as HTMLInputElement;
-      typeInto(input, '3');
-      pressEnter(input);
 
-      expect(characterService.characters()[0].currentHitPoint).toBe(0);
+      expect(element().querySelector('.hp')).toBeNull();
+      expect(element().querySelector('.damage-row')).toBeNull();
+      expect(characterService.characters()[0].maxHitPoint).toBeNull();
+      expect(characterService.characters()[0].currentHitPoint).toBeNull();
     });
   });
 });

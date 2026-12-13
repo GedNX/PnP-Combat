@@ -42,6 +42,8 @@ export class DeckComponent {
   protected readonly characters = this.characterService.characters;
   protected readonly onFight = this.combatService.isOnCombat;
   protected readonly persistenceError = this.characterService.persistenceError;
+  protected readonly automaticCombatEndNotice =
+    this.characterService.automaticCombatEndNotice;
   protected readonly addPanelOpen = signal(false);
   private readonly activeParticipantId = computed(() =>
     resolveActiveId(this.characters(), this.combatService.turnState().activeId),
@@ -76,6 +78,23 @@ export class DeckComponent {
 
   protected preparationMonsters() {
     return this.characters().filter((character) => !character.isPlayer);
+  }
+
+  protected dismissAutomaticCombatEndNotice() {
+    this.characterService.clearAutomaticCombatEndNotice();
+  }
+
+  protected canRetryAutomaticCombatEnd() {
+    const participants = this.characters();
+    return (
+      this.onFight() &&
+      participants.some((character) => character.isPlayer && character.isDead) &&
+      !participants.some((character) => character.canTakeTurn)
+    );
+  }
+
+  protected retryAutomaticCombatEnd() {
+    this.characterService.retryAutomaticCombatEnd();
   }
 
   protected monsterNumber(character: Character) {

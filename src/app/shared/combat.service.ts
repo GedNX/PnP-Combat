@@ -79,12 +79,21 @@ export class CombatService {
     }
   }
 
-  finishCombat(): void {
-    this.activeState.set(false);
-    this.persistState();
-    this.turn.set({ round: 1, activeId: null });
-    if (!this.storage.remove(STORAGE_KEYS.turn))
+  finishCombat(): boolean {
+    const wasActive = this.isOnCombat();
+    if (!this.storage.writeText(STORAGE_KEYS.active, 'false')) {
       this.storageWriteFailed.set(true);
+      return false;
+    }
+    if (!this.storage.remove(STORAGE_KEYS.turn)) {
+      this.storage.writeText(STORAGE_KEYS.active, String(wasActive));
+      this.storageWriteFailed.set(true);
+      return false;
+    }
+    this.activeState.set(false);
+    this.turn.set({ round: 1, activeId: null });
+    this.storageWriteFailed.set(false);
+    return true;
   }
 
   replaceActiveId(from: string, to: string): void {

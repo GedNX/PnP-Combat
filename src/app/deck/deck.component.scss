@@ -13,6 +13,36 @@
   color: var(--text);
   background: var(--surface);
 }
+.combat-end-retry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--monster-border);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface);
+}
+.combat-end-retry p {
+  margin: 0;
+}
+.combat-end-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--monster-border);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface);
+}
+.combat-end-notice p {
+  margin: 0;
+}
 .hero {
   display: flex;
   flex-wrap: wrap;

@@ -39,7 +39,9 @@ export class CharacterLibraryService {
     const player = this.savedPlayers.find(
       (saved) => this.normalizeName(saved.name) === this.normalizeName(name),
     );
-    return player ? new Character(player.name, player.maxHitPoint, true) : null;
+    return player && player.isAlive
+      ? new Character(player.name, null, true)
+      : null;
   }
 
   save(character: Character): void {
@@ -52,11 +54,10 @@ export class CharacterLibraryService {
       name,
       maxHitPoint,
     }));
-    const players = this.savedPlayers.map((player) =>
-      player.maxHitPoint === null
-        ? { name: player.name }
-        : { name: player.name, maxHitPoint: player.maxHitPoint },
-    );
+    const players = this.savedPlayers.map(({ name, isAlive }) => ({
+      name,
+      isAlive,
+    }));
     const data = { version: 1, monsters, players };
     return format === 'json'
       ? JSON.stringify(data, null, 2)
@@ -76,6 +77,21 @@ export class CharacterLibraryService {
         ? data.players
         : this.merge(this.savedPlayers, data.players, mode);
     return this.commit(monsters, players);
+  }
+
+  markPlayerDead(name: string): boolean {
+    const players = [...this.savedPlayers];
+    const normalizedName = this.normalizeName(name);
+    const existing = players.findIndex(
+      (player) => this.normalizeName(player.name) === normalizedName,
+    );
+    if (existing < 0)
+      players.push({ name: name.trim(), isAlive: false });
+    else {
+      if (!players[existing].isAlive) return true;
+      players[existing] = { ...players[existing], isAlive: false };
+    }
+    return this.commit(this.savedMonsters, players);
   }
 
   private saveMonster(character: Character): boolean {
@@ -103,16 +119,8 @@ export class CharacterLibraryService {
     const existing = players.findIndex(
       (player) => this.normalizeName(player.name) === normalizedName,
     );
-    if (existing >= 0)
-      players[existing] = {
-        ...players[existing],
-        maxHitPoint: character.maxHitPoint,
-      };
-    else
-      players.push({
-        name: character.name.trim(),
-        maxHitPoint: character.maxHitPoint,
-      });
+    if (existing >= 0) return true;
+    players.push({ name: character.name.trim(), isAlive: true });
     return this.commit(this.savedMonsters, players);
   }
 
@@ -120,14 +128,16 @@ export class CharacterLibraryService {
     monsters: MonsterTemplate[],
     players: PlayerTemplate[],
   ): boolean {
-    if (!this.storage.saveLibrary(monsters, players)) {
+    const nextMonsters = [...monsters];
+    const nextPlayers = [...players];
+    if (!this.storage.saveLibrary(nextMonsters, nextPlayers)) {
       this.writeError = true;
       return false;
     }
     this.savedMonsters.length = 0;
-    monsters.forEach((monster) => this.savedMonsters.push(monster));
+    nextMonsters.forEach((monster) => this.savedMonsters.push(monster));
     this.savedPlayers.length = 0;
-    players.forEach((player) => this.savedPlayers.push(player));
+    nextPlayers.forEach((player) => this.savedPlayers.push(player));
     this.writeError = false;
     return true;
   }
@@ -155,9 +165,9 @@ export class CharacterLibraryService {
         name: name.trim(),
         maxHitPoint,
       }));
-      const normalizedPlayers = players.map(({ name, maxHitPoint }) => ({
+      const normalizedPlayers = players.map(({ name, isAlive }) => ({
         name: name.trim(),
-        maxHitPoint: maxHitPoint ?? null,
+        isAlive: isAlive ?? true,
       }));
       if (
         this.hasDuplicateNames(normalizedMonsters) ||
@@ -227,13 +237,11 @@ export class CharacterLibraryService {
   }
 
   private isPlayerTemplate(value: unknown): value is PlayerTemplate {
-    const player = value as PlayerTemplate;
+    const player = value as PlayerTemplate & { isAlive?: unknown };
     return (
       typeof player?.name === 'string' &&
       player.name.trim().length > 0 &&
-      (player.maxHitPoint === undefined ||
-        player.maxHitPoint === null ||
-        (Number.isFinite(player.maxHitPoint) && player.maxHitPoint >= 0))
+      (player.isAlive === undefined || typeof player.isAlive === 'boolean')
     );
   }
 }

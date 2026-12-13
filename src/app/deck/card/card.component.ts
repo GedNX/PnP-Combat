@@ -6,12 +6,14 @@ import {
   input,
   linkedSignal,
   signal,
+  ViewChild,
 } from '@angular/core';
 import { FormField, disabled, form, required } from '@angular/forms/signals';
-import { Character } from '../../model/character.model';
+import { Character, PlayerState } from '../../model/character.model';
 import { CharacterService } from '../../shared/character.service';
 import { CombatService } from '../../shared/combat.service';
 import { parseHitPoints, parseOptionalNumber } from '../../shared/combat-rules';
+import { ConfirmationDialogComponent } from '../confirmation-dialog/confirmation-dialog.component';
 import {
   LucideHeartPulse,
   LucidePencil,
@@ -29,12 +31,16 @@ import {
     LucidePlay,
     LucideSkull,
     LucideX,
+    ConfirmationDialogComponent,
   ],
   templateUrl: './card.component.html',
   styleUrls: ['./card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CardComponent {
+  @ViewChild(ConfirmationDialogComponent)
+  private confirmationDialog!: ConfirmationDialogComponent;
+
   character = input.required<Character>();
   monsterNumber = input<number | null>(null);
   active = input(false);
@@ -90,12 +96,37 @@ export class CardComponent {
     this.characterService.setInitiative(this.character(), initiative);
   }
 
-  configureHitPoints(event: Event) {
+  async configureHitPoints(event: Event): Promise<void> {
+    if (this.character().isPlayer) {
+      this.restoreField('maxHitPoints', event);
+      return;
+    }
     const hitPoints = parseHitPoints(
       this.fieldsModel().maxHitPoints,
-      this.character().isPlayer,
+      false,
     );
-    if (hitPoints.valid)
+    if (hitPoints.valid && hitPoints.value === 0) {
+      const current = this.character();
+      if (current.maxHitPoint !== 0) {
+        this.restoreField('maxHitPoints', event);
+        const confirmed = await this.confirmationDialog.requestConfirmation(
+          'Monster als tot markieren?',
+          'Soll',
+          current.name,
+          ' mit 0 maximalen Trefferpunkten als tot markiert werden?',
+          'Als tot markieren',
+        );
+        const latest = this.characterService.find(current.id);
+        if (
+          confirmed &&
+          latest &&
+          !latest.isDefeated &&
+          latest.maxHitPoint === current.maxHitPoint &&
+          latest.currentHitPoint === current.currentHitPoint
+        )
+          this.characterService.configureHitPoints(latest, 0);
+      }
+    } else if (hitPoints.valid)
       this.characterService.configureHitPoints(
         this.character(),
         hitPoints.value,
@@ -200,6 +231,48 @@ export class CardComponent {
     return this.combatService.isOnCombat();
   }
 
+  async changePlayerState(event: Event): Promise<void> {
+    const select = event.target as HTMLSelectElement;
+    const current = this.character();
+    const next = select.value;
+    if (!this.isPlayerState(next)) {
+      select.value = current.playerState;
+      return;
+    }
+    select.value = current.playerState;
+    if (next === 'dead') {
+      const confirmed = await this.confirmationDialog.requestConfirmation(
+        'Spielerfigur als tot markieren?',
+        'Soll',
+        current.name,
+        ' endgültig als tot markiert werden? Dieser Schritt kann in der Anwendung nicht rückgängig gemacht werden.',
+        'Als tot markieren',
+      );
+      const latest = this.characterService.find(current.id);
+      if (
+        !confirmed ||
+        !latest?.isPlayer ||
+        latest.playerState !== current.playerState ||
+        latest.isDead
+      )
+        return;
+      if (!this.characterService.setPlayerState(latest, 'dead'))
+        select.value = latest.playerState;
+      return;
+    }
+    if (!this.characterService.setPlayerState(current, next))
+      select.value = current.playerState;
+  }
+
+  private isPlayerState(value: string): value is PlayerState {
+    return (
+      value === 'normal' ||
+      value === 'dying' ||
+      value === 'stable' ||
+      value === 'dead'
+    );
+  }
+
   private restoreField(field: 'maxHitPoints' | 'initiative', event: Event) {
     const character = this.character();
     const value =
@@ -217,12 +290,38 @@ export class CardComponent {
     (event.target as HTMLInputElement).value = value;
   }
 
-  damage() {
+  async damage(): Promise<void> {
     const character = this.character();
     const amount = Number(this.damageModel().amount);
     if (Number.isFinite(amount) && amount > 0) {
       if (!character.isDefeated) {
-        const updated = this.characterService.applyDamage(character, amount);
+        let target = character;
+        if (
+          character.currentHitPoint !== null &&
+          amount >= character.currentHitPoint
+        ) {
+          const confirmed =
+            await this.confirmationDialog.requestConfirmation(
+              'Monster als tot markieren?',
+              'Soll',
+              character.name,
+              ' durch diesen Schaden als tot markiert werden?',
+              'Als tot markieren',
+            );
+          const latest = this.characterService.find(character.id);
+          if (
+            !confirmed ||
+            !latest ||
+            latest.isPlayer ||
+            latest.isDefeated ||
+            latest.currentHitPoint !== character.currentHitPoint
+          ) {
+            this.damageModel.set({ amount: '' });
+            return;
+          }
+          target = latest;
+        }
+        const updated = this.characterService.applyDamage(target, amount);
         if (updated?.isDefeated) this.cancelEditing();
       }
     }

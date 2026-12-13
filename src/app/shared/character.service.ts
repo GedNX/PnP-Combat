@@ -3,6 +3,7 @@ import {
   Character,
   legacyCharacterKey,
   MonsterTemplate,
+  PlayerState,
   PlayerTemplate,
 } from '../model/character.model';
 import {
@@ -28,6 +29,12 @@ export type CombatPlacement =
     }
   | { kind: 'after'; leaderId: string };
 
+export interface AutomaticCombatEndNotice {
+  name: string;
+  reason: string;
+  removedParticipantCount: number;
+}
+
 export interface PlacementValidation {
   initiative: number | null;
   ties: Character[];
@@ -44,6 +51,10 @@ export class CharacterService {
   private readonly invalidStoredState = signal(false);
   private readonly rosterWriteError = signal(false);
   private readonly libraryWriteError = signal(false);
+  private pendingAutomaticEndCharacterName: string | null = null;
+  readonly automaticCombatEndNotice = signal<AutomaticCombatEndNotice | null>(
+    null,
+  );
   readonly persistenceError = computed(() => {
     if (this.invalidStoredState())
       return 'Gespeicherte Teilnehmerdaten sind ungültig und wurden nicht überschrieben. Sichere oder repariere die gespeicherten Daten vor weiteren Änderungen.';
@@ -65,6 +76,17 @@ export class CharacterService {
   ) {
     this.setCharacters(storage.loadCurrentCharacters(combat.isOnCombat()));
     this.invalidStoredState.set(storage.hasInvalidCurrentState);
+    this.pendingAutomaticEndCharacterName = storage.automaticEndCharacterName;
+    this.syncLibrary();
+    const loaded = this.characters();
+    const reconciled = this.reconcileLibraryDeaths(loaded);
+    if (reconciled.some((character, index) => character !== loaded[index])) {
+      this.setCharacters(reconciled);
+      const saved = combat.isOnCombat()
+        ? storage.saveCombatSession(reconciled)
+        : storage.savePreparation(reconciled);
+      this.rosterWriteError.set(!saved);
+    }
     const activeId = combat.turnState().activeId;
     const legacyActiveCharacter =
       activeId && !this.find(activeId)
@@ -77,7 +99,8 @@ export class CharacterService {
         combat.replaceActiveId(activeId, legacyActiveCharacter.id);
       else this.rosterWriteError.set(true);
     }
-    this.syncLibrary();
+    this.recoverActiveTurnAfterDeath();
+    this.recoverAutomaticCombatEnd();
   }
 
   setCharacters(characters: Character[]): void {
@@ -174,6 +197,7 @@ export class CharacterService {
   }
 
   addCharacterInCombat(character: Character, placement: CombatPlacement): void {
+    if (this.isDeadPlayerName(character)) return;
     const changes: Array<[Character, (participant: Character) => void]> = [];
     if (placement.kind === 'initiative') {
       const validation = this.validatePlacement({
@@ -209,41 +233,38 @@ export class CharacterService {
   }
 
   resetAfterCombat(): void {
-    const characters = this.patch(
-      this.characters(),
-      this.characters().map((character) => [
-        character,
-        (participant: Character) => {
-          participant.followsId = null;
-          if (participant.isPlayer) participant.setInitiative(-1);
-        },
-      ]),
-    );
-    this.state.set(
-      characters
-        .filter((character) => character.isPlayer)
-        .sort((a, b) =>
-          a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }),
-        ),
-    );
+    this.state.set(this.preparedCharactersAfterCombat());
   }
 
   beginCombat(): void {
     if (this.invalidStoredState()) return;
-    const sessionSaved = this.storage.saveCombatSession(this.characters());
+    this.automaticCombatEndNotice.set(null);
+    this.pendingAutomaticEndCharacterName = null;
+    const sessionSaved = this.storage.saveCombatSession(this.characters(), null);
     const preparationSaved = this.storage.savePreparation(
       this.characters().filter((character) => character.isPlayer),
     );
     this.rosterWriteError.set(!sessionSaved || !preparationSaved);
   }
 
-  finishCombat(): void {
-    if (this.invalidStoredState()) return;
-    this.resetAfterCombat();
-    const preparationSaved = this.storage.savePreparation(this.characters());
-    const sessionCleared =
-      preparationSaved && this.storage.clearCombatSession();
-    this.rosterWriteError.set(!preparationSaved || !sessionCleared);
+  finishCombat(): boolean {
+    if (this.invalidStoredState()) return false;
+    const characters = this.preparedCharactersAfterCombat();
+    if (!this.storage.savePreparation(characters)) {
+      this.rosterWriteError.set(true);
+      return false;
+    }
+    if (!this.combat.finishCombat()) {
+      this.rosterWriteError.set(true);
+      return false;
+    }
+    this.setCharacters(characters);
+    const sessionCleared = this.storage.clearCombatSession();
+    this.rosterWriteError.set(!sessionCleared);
+    if (!sessionCleared) return false;
+    this.pendingAutomaticEndCharacterName = null;
+    this.automaticCombatEndNotice.set(null);
+    return true;
   }
 
   persistCurrentState(): boolean {
@@ -255,15 +276,97 @@ export class CharacterService {
     return saved;
   }
 
+  setPlayerState(character: Character, playerState: PlayerState): boolean {
+    if (this.invalidStoredState() || !this.isPlayerState(playerState))
+      return false;
+    const current = this.find(character.id);
+    if (!current?.isPlayer) return false;
+    if (current.playerState === 'dead') {
+      if (playerState !== 'dead') return false;
+      if (
+        this.combat.isOnCombat() &&
+        !this.characters().some((participant) => participant.canTakeTurn)
+      )
+        return this.retryAutomaticCombatEnd();
+      return true;
+    }
+    if (current.playerState === playerState) return true;
+
+    if (playerState === 'dead') {
+      if (!this.library.markPlayerDead(current.name)) {
+        this.syncLibrary();
+        return false;
+      }
+      this.syncLibrary();
+    }
+
+    const updated = this.patch(this.characters(), [
+      [current, (participant) => (participant.playerState = playerState)],
+    ]);
+    if (
+      playerState === 'dead' &&
+      this.combat.isOnCombat() &&
+      !updated.some((participant) => participant.canTakeTurn)
+    )
+      return this.finishCombatAfterDeath(current, updated);
+
+    const activeId = this.combat.turnState().activeId;
+    if (
+      playerState === 'dead' &&
+      this.combat.isOnCombat() &&
+      activeId === current.id
+    )
+      this.combat.nextTurn(updated);
+
+    this.setCharacters(updated);
+    const saved = this.saveCurrentRoster(updated);
+    this.rosterWriteError.set(!saved);
+    return saved && !this.combat.hasWriteError();
+  }
+
+  clearAutomaticCombatEndNotice(): void {
+    this.automaticCombatEndNotice.set(null);
+  }
+
+  retryAutomaticCombatEnd(): boolean {
+    if (!this.combat.isOnCombat()) return false;
+    const participants = this.characters();
+    if (participants.some((participant) => participant.canTakeTurn)) return false;
+    const pendingName = this.pendingAutomaticEndCharacterName?.trim().toLowerCase();
+    const deadCharacter =
+      participants.find(
+        (participant) =>
+          participant.isPlayer &&
+          participant.isDead &&
+          participant.name.trim().toLowerCase() === pendingName,
+      ) ??
+      participants.find(
+        (participant) => participant.isPlayer && participant.isDead,
+      );
+    return deadCharacter
+      ? this.finishCombatAfterDeath(deadCharacter, participants)
+      : false;
+  }
+
   reloadCurrentState(): void {
-    this.setCharacters(
-      this.storage.loadCurrentCharacters(this.combat.isOnCombat()),
-    );
+    const loaded = this.storage.loadCurrentCharacters(this.combat.isOnCombat());
+    this.pendingAutomaticEndCharacterName =
+      this.storage.automaticEndCharacterName;
+    this.syncLibrary();
+    const reconciled = this.reconcileLibraryDeaths(loaded);
+    this.setCharacters(reconciled);
     this.invalidStoredState.set(this.storage.hasInvalidCurrentState);
-    this.rosterWriteError.set(false);
+    const changed = reconciled.some(
+      (character, index) => character !== loaded[index],
+    );
+    if (changed) this.rosterWriteError.set(!this.saveCurrentRoster(reconciled));
+    else this.rosterWriteError.set(false);
+    this.recoverActiveTurnAfterDeath();
+    this.recoverAutomaticCombatEnd();
   }
 
   addCharacter(character: Character): void {
+    if (this.isDeadPlayerName(character)) return;
     if (!character.isPlayer && character.monsterNumber === null)
       character.monsterNumber = this.nextMonsterNumber();
     this.state.update((characters) => [...characters, character]);
@@ -294,7 +397,12 @@ export class CharacterService {
   }
 
   applyDamage(character: Character, amount: number): Character | undefined {
-    if (!Number.isFinite(amount) || amount <= 0 || character.isDefeated)
+    if (
+      character.isPlayer ||
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      character.isDefeated
+    )
       return undefined;
     const characters = this.characters();
     const index = characters.indexOf(character);
@@ -307,7 +415,13 @@ export class CharacterService {
   }
 
   applyHeal(character: Character, amount: number): void {
-    if (!Number.isFinite(amount) || amount <= 0 || character.isDead) return;
+    if (
+      character.isPlayer ||
+      !Number.isFinite(amount) ||
+      amount <= 0 ||
+      character.isDead
+    )
+      return;
     this.commitCharacters(
       this.patch(this.characters(), [
         [character, (participant) => participant.heal(amount)],
@@ -317,6 +431,7 @@ export class CharacterService {
 
   configureHitPoints(character: Character, maxHitPoint: number | null): void {
     if (
+      character.isPlayer ||
       (maxHitPoint !== null &&
         (!Number.isFinite(maxHitPoint) || maxHitPoint < 0)) ||
       (maxHitPoint === null && !character.isPlayer)
@@ -451,15 +566,170 @@ export class CharacterService {
   }
 
   importLibrary(json: string, mode: LibraryImportMode): boolean {
+    const previousCharacters = this.characters();
     const imported = this.library.import(json, mode);
     this.syncLibrary();
-    return imported;
+    if (!imported) return false;
+
+    const reconciled = this.reconcileLibraryDeaths(previousCharacters);
+    const newlyDead = reconciled.filter(
+      (character) =>
+        character.isDead &&
+        previousCharacters.find((previous) => previous.id === character.id)
+          ?.playerState !== 'dead',
+    );
+    if (newlyDead.length === 0) return true;
+
+    this.setCharacters(reconciled);
+    if (this.combat.isOnCombat()) {
+      if (!reconciled.some((participant) => participant.canTakeTurn)) {
+        const lastNewlyDead = newlyDead[newlyDead.length - 1];
+        return this.finishCombatAfterDeath(lastNewlyDead, reconciled);
+      }
+      const activeId = this.combat.turnState().activeId;
+      if (newlyDead.some((participant) => participant.id === activeId))
+        this.combat.nextTurn(reconciled);
+    }
+
+    const saved = this.saveCurrentRoster(reconciled);
+    this.rosterWriteError.set(!saved);
+    return saved && !this.combat.hasWriteError();
   }
 
   private syncLibrary(): void {
     this.savedMonsterState.set([...this.library.savedMonsters]);
     this.savedPlayerState.set([...this.library.savedPlayers]);
     this.libraryWriteError.set(this.library.hasWriteError);
+  }
+
+  private saveCurrentRoster(characters: Character[]): boolean {
+    return this.combat.isOnCombat()
+      ? this.storage.saveCombatSession(characters)
+      : this.storage.savePreparation(characters);
+  }
+
+  private preparedCharactersAfterCombat(): Character[] {
+    const characters = this.patch(
+      this.characters(),
+      this.characters().map((character) => [
+        character,
+        (participant: Character) => {
+          participant.followsId = null;
+          if (participant.isPlayer) {
+            participant.setInitiative(-1);
+            if (!participant.isDead)
+              participant.playerState = 'normal';
+          }
+        },
+      ]),
+    );
+    return characters
+      .filter((character) => character.isPlayer && !character.isDead)
+      .sort((a, b) =>
+        a.name.localeCompare(b.name, 'de', { sensitivity: 'base' }),
+      );
+  }
+
+  private finishCombatAfterDeath(
+    deadCharacter: Character,
+    participants: Character[],
+  ): boolean {
+    this.pendingAutomaticEndCharacterName = deadCharacter.name;
+    this.setCharacters(participants);
+    if (!this.storage.saveCombatSession(participants, deadCharacter.name)) {
+      this.rosterWriteError.set(true);
+      return false;
+    }
+    if (!this.storage.savePreparation([])) {
+      this.rosterWriteError.set(true);
+      return false;
+    }
+    this.rosterWriteError.set(false);
+    if (!this.combat.finishCombat()) {
+      const preparationRestored = this.storage.savePreparation(
+        participants.filter((participant) => participant.isPlayer),
+      );
+      this.setCharacters(participants);
+      this.rosterWriteError.set(!preparationRestored);
+      return false;
+    }
+    this.setCharacters([]);
+    const sessionCleared = this.storage.clearCombatSession();
+    this.rosterWriteError.set(!sessionCleared);
+    this.automaticCombatEndNotice.set({
+      name: deadCharacter.name,
+      reason: 'Es gibt keine zugfähige Figur mehr.',
+      removedParticipantCount: participants.length,
+    });
+    if (sessionCleared) this.pendingAutomaticEndCharacterName = null;
+    return sessionCleared;
+  }
+
+  private reconcileLibraryDeaths(characters: Character[]): Character[] {
+    const deadNames = new Set(
+      this.savedPlayers()
+        .filter((player) => !player.isAlive)
+        .map((player) => player.name.trim().toLowerCase()),
+    );
+    return this.patch(
+      characters,
+      characters
+        .filter(
+          (character) =>
+            character.isPlayer &&
+            character.playerState !== 'dead' &&
+            deadNames.has(character.name.trim().toLowerCase()),
+        )
+        .map((character) => [
+          character,
+          (participant: Character) => (participant.playerState = 'dead'),
+        ]),
+    );
+  }
+
+  private recoverAutomaticCombatEnd(): void {
+    if (!this.combat.isOnCombat()) return;
+    const participants = this.characters();
+    if (participants.some((participant) => participant.canTakeTurn)) return;
+    const pendingName = this.pendingAutomaticEndCharacterName?.trim().toLowerCase();
+    const deadPlayers = participants.filter(
+      (participant) =>
+        participant.isPlayer &&
+        participant.isDead &&
+        this.savedPlayers().some(
+          (player) =>
+            !player.isAlive &&
+            player.name.trim().toLowerCase() ===
+              participant.name.trim().toLowerCase(),
+        ),
+    );
+    const deadCharacter =
+      deadPlayers.find(
+        (participant) =>
+          participant.name.trim().toLowerCase() === pendingName,
+      ) ?? deadPlayers[0];
+    if (deadCharacter)
+      this.finishCombatAfterDeath(deadCharacter, participants);
+  }
+
+  private recoverActiveTurnAfterDeath(): void {
+    if (!this.combat.isOnCombat()) return;
+    const active = this.find(this.combat.turnState().activeId ?? '');
+    if (
+      active &&
+      !active.canTakeTurn &&
+      this.characters().some((participant) => participant.canTakeTurn)
+    )
+      this.combat.nextTurn(this.characters());
+  }
+
+  private isPlayerState(value: unknown): value is PlayerState {
+    return (
+      value === 'normal' ||
+      value === 'dying' ||
+      value === 'stable' ||
+      value === 'dead'
+    );
   }
 
   private nextMonsterNumber(): number {
@@ -469,6 +739,16 @@ export class CharacterService {
       )
       .map((character) => character.monsterNumber as number);
     return numbers.length === 0 ? 1 : Math.max(...numbers) + 1;
+  }
+
+  private isDeadPlayerName(character: Character): boolean {
+    if (!character.isPlayer) return false;
+    const normalizedName = character.name.trim().toLowerCase();
+    return this.savedPlayers().some(
+      (player) =>
+        !player.isAlive &&
+        player.name.trim().toLowerCase() === normalizedName,
+    );
   }
 
   private sorted(characters: Character[]): Character[] {

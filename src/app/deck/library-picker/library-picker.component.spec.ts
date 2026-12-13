@@ -21,8 +21,9 @@ describe('LibraryPickerComponent', () => {
       { name: 'Goblin', maxHitPoint: 7 },
     ]);
     fixture.componentRef.setInput('savedPlayers', [
-      { name: 'Aria', maxHitPoint: null },
-      { name: 'Borin', maxHitPoint: 12 },
+      { name: 'Aria', isAlive: true },
+      { name: 'Borin', isAlive: true },
+      { name: 'Cara', isAlive: false },
     ]);
     fixture.detectChanges();
   });
@@ -60,7 +61,7 @@ describe('LibraryPickerComponent', () => {
     ]);
   });
 
-  it('hides already participating players and emits the selected template', () => {
+  it('shows but disables participating and dead players', () => {
     const element = fixture.nativeElement as HTMLElement;
     let selected:
       | {
@@ -73,9 +74,22 @@ describe('LibraryPickerComponent', () => {
     (element.querySelector('.library-trigger') as HTMLButtonElement).click();
     fixture.detectChanges();
     const buttons = Array.from(element.querySelectorAll('.library-item'));
-    expect(buttons.some((button) => button.textContent?.includes('Aria'))).toBe(
-      false,
-    );
+    const participatingPlayer = buttons.find((button) =>
+      button.textContent?.includes('Aria'),
+    ) as HTMLButtonElement;
+    expect(participatingPlayer).toBeDefined();
+    expect(participatingPlayer.disabled).toBe(true);
+    expect(participatingPlayer.textContent).toContain('Bereits hinzugefügt');
+    participatingPlayer.click();
+    fixture.detectChanges();
+    expect(selected).toBeUndefined();
+
+    const deadPlayer = buttons.find((button) =>
+      button.textContent?.includes('Cara'),
+    ) as HTMLButtonElement;
+    expect(deadPlayer).toBeDefined();
+    expect(deadPlayer.disabled).toBe(true);
+    expect(deadPlayer.textContent).toContain('Tot');
     (
       buttons.find((button) =>
         button.textContent?.includes('Goblin'),

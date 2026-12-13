@@ -1,0 +1,19 @@
+<dialog
+  #dialog
+  class="confirmation-dialog"
+  aria-modal="true"
+  [attr.aria-labelledby]="dialogId() + '-title'"
+  [attr.aria-describedby]="dialogId() + '-message'"
+  (close)="onClose()"
+>
+  <h2 [id]="dialogId() + '-title'">{{ title() }}</h2>
+  <p class="confirmation-message" [id]="dialogId() + '-message'">
+    {{ messageBeforeName() }}
+    <strong class="confirmation-character">{{ characterName() }}</strong
+    >{{ messageAfterName() }}
+  </p>
+  <form method="dialog" class="confirmation-actions">
+    <button value="cancel" autofocus>Abbrechen</button>
+    <button class="confirm" value="confirm">{{ confirmLabel() }}</button>
+  </form>
+</dialog>

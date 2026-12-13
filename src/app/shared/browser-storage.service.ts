@@ -7,6 +7,7 @@ export const STORAGE_KEYS = {
   active: 'pnp-combat-active',
   turn: 'pnp-combat-turn',
   players: 'pnp-combat-players',
+  legacyPlayers: 'pp-combat-players',
   library: 'pnp-combat-library',
   theme: 'pnp-combat-theme',
   displayRotation: 'pnp-combat-display-rotation',
@@ -75,6 +76,17 @@ export class BrowserStorageService {
     try {
       const storage = this.storage();
       if (!storage) return false;
+      storage.removeItem(key);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  removeIfUnchanged(key: string, expected: string): boolean {
+    try {
+      const storage = this.storage();
+      if (!storage || storage.getItem(key) !== expected) return false;
       storage.removeItem(key);
       return true;
     } catch {

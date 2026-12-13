@@ -12,6 +12,8 @@ describe('CombatService', () => {
     service = new CombatService(storage);
   });
 
+  afterEach(() => vi.restoreAllMocks());
+
   it('starts on the first eligible participant and advances rounds while skipping defeated monsters', () => {
     const defeatedFirst = new Character('Defeated First', 0, false, null, 1);
     const player = new Character('Player', null, true);
@@ -44,6 +46,47 @@ describe('CombatService', () => {
     service.finishCombat();
     expect(service.isOnCombat()).toBe(false);
     expect(service.turnState()).toEqual({ round: 1, activeId: null });
+  });
+
+  it('does not report combat finished when persisting the inactive state fails', () => {
+    const player = new Character('Player', null, true);
+    service.startCombat([player]);
+    const activeId = service.turnState().activeId;
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
+      function (key, value) {
+        if (key === 'pnp-combat-active')
+          throw new DOMException('Full', 'QuotaExceededError');
+        setItem.call(localStorage, key, value);
+      },
+    );
+
+    expect(service.finishCombat()).toBe(false);
+
+    expect(service.isOnCombat()).toBe(true);
+    expect(service.turnState().activeId).toBe(activeId);
+    expect(service.hasWriteError()).toBe(true);
+  });
+
+  it('restores active storage when removing the turn snapshot fails', () => {
+    const player = new Character('Player', null, true);
+    service.startCombat([player]);
+    const removeItem = Storage.prototype.removeItem;
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(
+      function (key) {
+        if (key === 'pnp-combat-turn')
+          throw new DOMException('Blocked', 'SecurityError');
+        removeItem.call(localStorage, key);
+      },
+    );
+
+    expect(service.finishCombat()).toBe(false);
+
+    expect(service.isOnCombat()).toBe(true);
+    expect(service.turnState()).toEqual({ round: 1, activeId: player.id });
+    expect(localStorage.getItem('pnp-combat-active')).toBe('true');
+    expect(localStorage.getItem('pnp-combat-turn')).not.toBeNull();
+    expect(service.hasWriteError()).toBe(true);
   });
 
   it('reloads valid external state and rejects invalid stored values', () => {

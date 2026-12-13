@@ -21,6 +21,9 @@
   gap: 10px;
   margin-top: 22px;
 }
+.add-form.player-form {
+  grid-template-columns: 1fr 2fr auto;
+}
 .placement-block {
   display: grid;
   gap: 12px;

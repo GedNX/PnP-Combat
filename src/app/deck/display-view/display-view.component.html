@@ -49,6 +49,17 @@
             >
           }
         </span>
+        @if (character.isPlayer) {
+          <small
+            class="player-state-label"
+            [attr.aria-label]="
+              'Zustand: ' + playerStateLabel(character.playerState)
+            "
+            [title]="'Zustand: ' + playerStateLabel(character.playerState)"
+          >
+            {{ playerStateLabel(character.playerState) }}
+          </small>
+        }
         @if (character.isDying) {
           <span
             class="state-badge dying"

@@ -26,6 +26,27 @@ describe('DisplayViewComponent', () => {
           currentHitPoint: 0,
           isPlayer: true,
           initiative: 15,
+          playerState: 'dying',
+        },
+        {
+          name: 'Borin',
+          maxHitPoint: 18,
+          currentHitPoint: 0,
+          isPlayer: true,
+          initiative: 14,
+          playerState: 'stable',
+        },
+        {
+          name: 'Cara',
+          isPlayer: true,
+          initiative: 13,
+          playerState: 'normal',
+        },
+        {
+          name: 'Doran',
+          isPlayer: true,
+          initiative: 12,
+          playerState: 'dead',
         },
         {
           name: 'Goblin',
@@ -60,6 +81,11 @@ describe('DisplayViewComponent', () => {
         .querySelector('.display-character .state-badge.dead')
         ?.getAttribute('title'),
     ).toBe('Tot');
+    expect(
+      Array.from(element.querySelectorAll('.player-state-label')).map((label) =>
+        label.textContent?.trim(),
+      ),
+    ).toEqual(['Sterbend', 'Stabilisiert', 'Normal', 'Tot']);
   });
 
   it('shows only player characters during preparation', async () => {

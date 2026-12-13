@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, withHashLocation } from '@angular/router';
 
 import { DeckComponent } from './deck.component';
+import { CharacterService } from '../shared/character.service';
 
 describe('DeckComponent', () => {
   let component: DeckComponent;
@@ -42,6 +43,64 @@ describe('DeckComponent', () => {
   it('should create', async () => {
     await createComponent();
     expect(component).toBeTruthy();
+  });
+
+  it('offers an automatic combat-end retry after a storage failure', async () => {
+    localStorage.setItem('pnp-combat-active', 'true');
+    localStorage.setItem(
+      'pnp-combat-session',
+      JSON.stringify([
+        {
+          name: 'Aria',
+          maxHitPoint: null,
+          isPlayer: true,
+          playerState: 'dead',
+          initiative: 15,
+          id: 'aria-id',
+        },
+      ]),
+    );
+    localStorage.setItem(
+      'pnp-combat-library',
+      JSON.stringify({
+        monsters: [],
+        players: [{ name: 'Aria', isAlive: false }],
+        legacyPlayersMigrated: true,
+        legacyStoragesMigrated: true,
+      }),
+    );
+    localStorage.setItem(
+      'pnp-combat-turn',
+      JSON.stringify({ round: 1, activeId: 'aria-id' }),
+    );
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
+      function (key, value) {
+        if (key === 'pnp-combat-preparation')
+          throw new DOMException('Full', 'QuotaExceededError');
+        setItem.call(localStorage, key, value);
+      },
+    );
+
+    await createComponent();
+
+    const retry = (fixture.nativeElement as HTMLElement).querySelector(
+      '.combat-end-retry button',
+    ) as HTMLButtonElement;
+    expect(retry).not.toBeNull();
+    expect(retry.textContent).toContain('Erneut versuchen');
+
+    vi.restoreAllMocks();
+    retry.click();
+    fixture.detectChanges();
+
+    expect(localStorage.getItem('pnp-combat-active')).toBe('false');
+    expect(localStorage.getItem('pnp-combat-session')).toBeNull();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector(
+        '.combat-end-notice',
+      )?.textContent,
+    ).toContain('Aria');
   });
 
   describe('in combat', () => {
@@ -139,6 +198,34 @@ describe('DeckComponent', () => {
       );
 
       expect(activeId()).toBe('aria-id');
+    });
+
+    it('shows and dismisses a complete automatic combat end message', () => {
+      const characterService = TestBed.inject(CharacterService);
+      const player = characterService.characters().find((item) => item.isPlayer)!;
+      const monster = characterService.characters().find((item) => !item.isPlayer)!;
+      characterService.applyDamage(monster, 7);
+      characterService.setPlayerState(player, 'dead');
+      fixture.detectChanges();
+
+      const notice = (fixture.nativeElement as HTMLElement).querySelector(
+        '.combat-end-notice',
+      );
+      expect(notice?.textContent).toContain('Aria ist tot');
+      expect(notice?.textContent).toContain(
+        'Es gibt keine zugfähige Figur mehr.',
+      );
+      expect(notice?.textContent).toContain(
+        'Alle 2 Kampfteilnehmer wurden entfernt.',
+      );
+
+      (notice?.querySelector('button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '.combat-end-notice',
+        ),
+      ).toBeNull();
     });
   });
 

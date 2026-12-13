@@ -13,7 +13,7 @@ import {
   LucideRotateCwSquare,
   LucideSkull,
 } from '@lucide/angular';
-import { Character } from '../../model/character.model';
+import { Character, PlayerState } from '../../model/character.model';
 import {
   BrowserStorageService,
   STORAGE_KEYS,
@@ -84,6 +84,19 @@ export class DisplayViewComponent {
 
   protected isActive(character: Character) {
     return this.onFight() && this.activeId() === character.id;
+  }
+
+  protected playerStateLabel(playerState: PlayerState): string {
+    switch (playerState) {
+      case 'normal':
+        return 'Normal';
+      case 'dying':
+        return 'Sterbend';
+      case 'stable':
+        return 'Stabilisiert';
+      case 'dead':
+        return 'Tot';
+    }
   }
 
   protected rotateDisplay() {

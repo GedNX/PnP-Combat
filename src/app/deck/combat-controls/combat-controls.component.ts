@@ -44,9 +44,7 @@ export class CombatControlsComponent {
   }
 
   protected fightEnd() {
-    this.combatService.finishCombat();
-    this.characterService.finishCombat();
-    this.fightEnded.emit();
+    if (this.characterService.finishCombat()) this.fightEnded.emit();
   }
 
   private detectKeyboardPlatform(): 'apple' | 'pc' {

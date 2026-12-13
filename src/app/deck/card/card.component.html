@@ -69,6 +69,22 @@
             <span>INI</span><strong>{{ character().initiative }}</strong
             ><svg lucidePencil [size]="13" aria-hidden="true"></svg>
           </button>
+          @if (character().isPlayer) {
+            <label class="player-state-control">
+              <span>Zustand</span>
+              <select
+                [value]="character().playerState"
+                [disabled]="character().isDead"
+                [attr.aria-label]="'Zustand von ' + character().name"
+                (change)="changePlayerState($event)"
+              >
+                <option value="normal">Normal</option>
+                <option value="dying">Sterbend</option>
+                <option value="stable">Stabilisiert</option>
+                <option value="dead">Tot</option>
+              </select>
+            </label>
+          }
         </div>
       </div>
       @if (followingName(); as leaderName) {
@@ -83,7 +99,10 @@
       }
     </h3>
   }
-  @if (!isOnCombat() || character().maxHitPoint !== null) {
+  @if (
+    !character().isPlayer &&
+    (!isOnCombat() || character().maxHitPoint !== null)
+  ) {
     <div class="hp">
       <span>TP</span><strong>{{ character().currentHitPoint ?? "—" }}</strong>
       @if (character().maxHitPoint !== null) {
@@ -138,7 +157,7 @@
     </div>
   }
   @if (isOnCombat()) {
-    @if (character().maxHitPoint !== null) {
+    @if (!character().isPlayer && character().maxHitPoint !== null) {
       <div class="damage-row">
         <input
           type="number"
@@ -169,18 +188,17 @@
       ></textarea>
     </label>
   } @else {
-    <div class="fields">
+    <div class="fields" [class.player-fields]="character().isPlayer">
+      @if (!character().isPlayer) {
+        <label
+          ><span>Max. TP</span
+          ><input
+            type="number"
+            [formField]="fieldsForm.maxHitPoints"
+            (change)="configureHitPoints($event)"
+        /></label>
+      }
       <label
-        ><span
-          >Max. TP
-          @if (character().isPlayer) {
-            <small>(optional)</small>
-          }</span
-        ><input
-          type="number"
-          [formField]="fieldsForm.maxHitPoints"
-          (change)="configureHitPoints($event)" /></label
-      ><label
         ><span>Initiative</span
         ><input
           type="number"
@@ -230,3 +248,6 @@
     </div>
   </div>
 }
+<app-confirmation-dialog
+  [dialogId]="'card-confirmation-' + character().id"
+/>

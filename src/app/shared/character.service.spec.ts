@@ -21,6 +21,8 @@ describe('CharacterService', () => {
     service = new CharacterService(storage, library, combat);
   });
 
+  afterEach(() => vi.restoreAllMocks());
+
   it('creates stable unique ids and preserves them when cloning', () => {
     const player = new Character('  Aria  ', null, true);
     const monster = new Character('Goblin', 7, false, null, 3);
@@ -34,16 +36,22 @@ describe('CharacterService', () => {
 
   it('clones participant state and exposes defeated and turn eligibility', () => {
     const player = new Character('Player', 10, true, 2, null);
-    player.currentHitPoint = 0;
+    player.playerState = 'dying';
     player.initiative = 12;
     player.status = 'Vergiftet';
     player.followsId = 'leader-id';
     const clone = player.clone();
 
-    expect(player.isDefeated).toBe(true);
+    expect(player.isDying).toBe(true);
+    expect(player.isDefeated).toBe(false);
     expect(player.canTakeTurn).toBe(true);
     expect(clone).not.toBe(player);
     expect(clone).toEqual(player);
+
+    player.playerState = 'dead';
+    expect(player.isDead).toBe(true);
+    expect(player.isDefeated).toBe(true);
+    expect(player.canTakeTurn).toBe(false);
 
     const monster = new Character('Monster', 5, false, null, 1);
     monster.currentHitPoint = 0;
@@ -51,6 +59,338 @@ describe('CharacterService', () => {
     expect(monster.isDefeated).toBe(true);
     expect(monster.currentHitPoint).toBe(0);
     expect(monster.canTakeTurn).toBe(false);
+  });
+
+  it('ignores hit point construction and service operations for players', () => {
+    const player = new Character('Aria', 10, true);
+    service.setCharacters([player]);
+
+    player.setCurrentHitPoint(5);
+    player.takeDamage(2);
+    player.heal(1);
+    service.configureHitPoints(player, 20);
+    service.applyHeal(player, 3);
+
+    expect(service.applyDamage(player, 3)).toBeUndefined();
+    expect(service.characters()[0].maxHitPoint).toBeNull();
+    expect(service.characters()[0].currentHitPoint).toBeNull();
+  });
+
+  it('persists player states and advances after the active death across a round', () => {
+    const first = new Character('First', null, true);
+    const nonActive = new Character('Nonactive', null, true);
+    const last = new Character('Last', null, true);
+    service.setCharacters([first, nonActive, last]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+
+    expect(service.setPlayerState(first, 'dying')).toBe(true);
+    expect(service.find(first.id)?.canTakeTurn).toBe(true);
+    expect(service.setPlayerState(nonActive, 'stable')).toBe(true);
+    expect(service.find(nonActive.id)?.canTakeTurn).toBe(true);
+    expect(service.setPlayerState(nonActive, 'dead')).toBe(true);
+    expect(combat.turnState().activeId).toBe(first.id);
+
+    combat.nextTurn(service.characters());
+    expect(combat.turnState().activeId).toBe(last.id);
+    expect(service.setPlayerState(last, 'dead')).toBe(true);
+
+    expect(combat.turnState()).toEqual({ round: 2, activeId: first.id });
+    expect(service.find(last.id)?.playerState).toBe('dead');
+    expect(storage.loadCurrentCharacters(true).map((item) => item.playerState)).toEqual([
+      'dying',
+      'dead',
+      'dead',
+    ]);
+    expect(service.setPlayerState(service.find(last.id)!, 'stable')).toBe(false);
+  });
+
+  it('automatically ends combat and removes all participants when nobody can act', () => {
+    const player = new Character('Aria', null, true);
+    const defeatedMonster = new Character('Defeated', 0, false, null, 1);
+    service.setCharacters([player, defeatedMonster]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+
+    expect(service.setPlayerState(player, 'dead')).toBe(true);
+
+    expect(service.characters()).toEqual([]);
+    expect(combat.isOnCombat()).toBe(false);
+    expect(storage.loadCurrentCharacters(false)).toEqual([]);
+    expect(localStorage.getItem('pnp-combat-preparation')).toBe('[]');
+    expect(localStorage.getItem('pnp-combat-session')).toBeNull();
+    expect(service.savedPlayers()).toEqual([{ name: 'Aria', isAlive: false }]);
+    expect(service.automaticCombatEndNotice()).toEqual({
+      name: 'Aria',
+      reason: 'Es gibt keine zugfähige Figur mehr.',
+      removedParticipantCount: 2,
+    });
+  });
+
+  it('keeps only living players and resets their state after a manual end', () => {
+    const dying = new Character('Dying', null, true);
+    const surviving = new Character('Surviving', null, true);
+    const monster = new Character('Monster', 8, false, null, 1);
+    service.setCharacters([dying, surviving, monster]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    service.setPlayerState(dying, 'dead');
+    service.setPlayerState(surviving, 'stable');
+
+    expect(service.finishCombat()).toBe(true);
+
+    expect(combat.isOnCombat()).toBe(false);
+    expect(service.characters()).toEqual([
+      expect.objectContaining({
+        name: 'Surviving',
+        playerState: 'normal',
+        initiative: -1,
+      }),
+    ]);
+    expect(storage.loadCurrentCharacters(false).map((item) => item.name)).toEqual([
+      'Surviving',
+    ]);
+  });
+
+  it('keeps combat and its roster when manual preparation storage fails', () => {
+    const player = new Character('Aria', null, true);
+    service.setCharacters([player]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
+      function (key, value) {
+        if (key === 'pnp-combat-preparation')
+          throw new DOMException('Full', 'QuotaExceededError');
+        setItem.call(localStorage, key, value);
+      },
+    );
+
+    expect(service.finishCombat()).toBe(false);
+
+    expect(combat.isOnCombat()).toBe(true);
+    expect(service.characters()).toEqual([player]);
+    expect(service.persistenceError()).toContain(
+      'konnten nicht gespeichert werden',
+    );
+  });
+
+  it('keeps the active session when manual combat cleanup fails late', () => {
+    const player = new Character('Aria', null, true);
+    service.setCharacters([player]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    const removeItem = Storage.prototype.removeItem;
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (key) {
+      if (key === 'pnp-combat-turn')
+        throw new DOMException('Unavailable', 'UnknownError');
+      removeItem.call(localStorage, key);
+    });
+
+    expect(service.finishCombat()).toBe(false);
+
+    expect(combat.isOnCombat()).toBe(true);
+    expect(service.characters().map((character) => character.name)).toEqual([
+      'Aria',
+    ]);
+    expect(localStorage.getItem('pnp-combat-session')).not.toBeNull();
+  });
+
+  it('does not change player state or turn when the death marker cannot be saved', () => {
+    const player = new Character('Aria', null, true);
+    service.addCharacter(player);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    const activeId = combat.turnState().activeId;
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
+      function (key, value) {
+        if (key === 'pnp-combat-library')
+          throw new DOMException('Full', 'QuotaExceededError');
+        setItem.call(localStorage, key, value);
+      },
+    );
+
+    expect(service.setPlayerState(player, 'dead')).toBe(false);
+
+    expect(service.find(player.id)?.playerState).toBe('normal');
+    expect(combat.turnState().activeId).toBe(activeId);
+    expect(service.persistenceError()).toContain('Bibliotheksänderungen');
+  });
+
+  it('recovers a partial automatic end from the persisted tombstone and session', () => {
+    const player = new Character('Aria', null, true);
+    const monster = new Character('Defeated', 0, false, null, 1);
+    service.setCharacters([player, monster]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
+      function (key, value) {
+        if (key === 'pnp-combat-preparation')
+          throw new DOMException('Full', 'QuotaExceededError');
+        setItem.call(localStorage, key, value);
+      },
+    );
+
+    expect(service.setPlayerState(player, 'dead')).toBe(false);
+    expect(service.find(player.id)?.playerState).toBe('dead');
+    expect(combat.isOnCombat()).toBe(true);
+    expect(service.automaticCombatEndNotice()).toBeNull();
+
+    vi.restoreAllMocks();
+    const reloadedStorage = new CharacterStorageService(
+      new BrowserStorageService(),
+    );
+    const reloadedCombat = new CombatService(new BrowserStorageService());
+    const reloaded = new CharacterService(
+      reloadedStorage,
+      new CharacterLibraryService(reloadedStorage),
+      reloadedCombat,
+    );
+
+    expect(reloaded.characters()).toEqual([]);
+    expect(reloadedCombat.isOnCombat()).toBe(false);
+    expect(reloaded.automaticCombatEndNotice()?.name).toBe('Aria');
+    expect(localStorage.getItem('pnp-combat-preparation')).toBe('[]');
+    expect(localStorage.getItem('pnp-combat-session')).toBeNull();
+  });
+
+  it('retries an automatic end when the already-dead participant is applied again', () => {
+    const player = new Character('Aria', null, true);
+    const monster = new Character('Defeated', 0, false, null, 1);
+    service.setCharacters([player, monster]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
+      function (key, value) {
+        if (key === 'pnp-combat-preparation')
+          throw new DOMException('Full', 'QuotaExceededError');
+        setItem.call(localStorage, key, value);
+      },
+    );
+
+    expect(service.setPlayerState(player, 'dead')).toBe(false);
+    vi.restoreAllMocks();
+
+    expect(service.setPlayerState(service.find(player.id)!, 'dead')).toBe(true);
+
+    expect(combat.isOnCombat()).toBe(false);
+    expect(service.characters()).toEqual([]);
+    expect(service.automaticCombatEndNotice()?.name).toBe('Aria');
+  });
+
+  it('reports the last death that triggered automatic end after reloading', () => {
+    const first = new Character('First', null, true);
+    const last = new Character('Last', null, true);
+    service.setCharacters([first, last]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    expect(service.setPlayerState(first, 'dead')).toBe(true);
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
+      function (key, value) {
+        if (key === 'pnp-combat-preparation')
+          throw new DOMException('Full', 'QuotaExceededError');
+        setItem.call(localStorage, key, value);
+      },
+    );
+
+    expect(service.setPlayerState(last, 'dead')).toBe(false);
+    vi.restoreAllMocks();
+    const reloadedStorage = new CharacterStorageService(
+      new BrowserStorageService(),
+    );
+    const reloadedCombat = new CombatService(new BrowserStorageService());
+    const reloaded = new CharacterService(
+      reloadedStorage,
+      new CharacterLibraryService(reloadedStorage),
+      reloadedCombat,
+    );
+
+    expect(reloaded.automaticCombatEndNotice()?.name).toBe('Last');
+  });
+
+  it('restores participants and retries when automatic combat state storage fails', () => {
+    const player = new Character('Aria', null, true);
+    const monster = new Character('Defeated', 0, false, null, 1);
+    service.setCharacters([player, monster]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
+      function (key, value) {
+        if (key === 'pnp-combat-active')
+          throw new DOMException('Full', 'QuotaExceededError');
+        setItem.call(localStorage, key, value);
+      },
+    );
+
+    expect(service.setPlayerState(player, 'dead')).toBe(false);
+
+    expect(service.characters().map((item) => item.name)).toEqual([
+      'Aria',
+      'Defeated',
+    ]);
+    expect(combat.isOnCombat()).toBe(true);
+    expect(service.automaticCombatEndNotice()).toBeNull();
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-session') ?? '{}').characters[0]
+        .playerState,
+    ).toBe('dead');
+
+    vi.restoreAllMocks();
+    const reloadedStorage = new CharacterStorageService(
+      new BrowserStorageService(),
+    );
+    const reloadedCombat = new CombatService(new BrowserStorageService());
+    const reloaded = new CharacterService(
+      reloadedStorage,
+      new CharacterLibraryService(reloadedStorage),
+      reloadedCombat,
+    );
+
+    expect(reloaded.characters()).toEqual([]);
+    expect(reloadedCombat.isOnCombat()).toBe(false);
+    expect(reloaded.automaticCombatEndNotice()?.name).toBe('Aria');
+  });
+
+  it('moves a restored active turn off a dead participant', () => {
+    const dead = new Character('Dead', null, true);
+    dead.playerState = 'dead';
+    const living = new Character('Living', null, true);
+    localStorage.setItem('pnp-combat-active', 'true');
+    localStorage.setItem(
+      'pnp-combat-turn',
+      JSON.stringify({ round: 3, activeId: dead.id }),
+    );
+    localStorage.setItem(
+      'pnp-combat-library',
+      JSON.stringify({
+        monsters: [],
+        players: [{ name: 'Dead', isAlive: false }],
+      }),
+    );
+    localStorage.setItem(
+      'pnp-combat-session',
+      JSON.stringify([dead, living]),
+    );
+    const reloadedStorage = new CharacterStorageService(
+      new BrowserStorageService(),
+    );
+    const reloadedCombat = new CombatService(new BrowserStorageService());
+
+    new CharacterService(
+      reloadedStorage,
+      new CharacterLibraryService(reloadedStorage),
+      reloadedCombat,
+    );
+
+    expect(reloadedCombat.turnState()).toEqual({
+      round: 3,
+      activeId: living.id,
+    });
   });
 
   it('sorts by initiative and uses dexterity to break ties', () => {
@@ -255,8 +595,169 @@ describe('CharacterService', () => {
       { name: 'Ogre', maxHitPoint: 30 },
     ]);
     expect(service.savedPlayers()).toEqual([
-      { name: 'Ada', maxHitPoint: null },
+      { name: 'Ada', isAlive: true },
     ]);
+  });
+
+  it('applies imported death markers to prepared participants immediately', () => {
+    const player = new Character('Aria', null, true);
+    service.setCharacters([player]);
+
+    expect(
+      service.importLibrary(
+        JSON.stringify({
+          monsters: [],
+          players: [{ name: 'Aria', isAlive: false }],
+        }),
+        'replace',
+      ),
+    ).toBe(true);
+
+    expect(service.find(player.id)?.playerState).toBe('dead');
+    expect(storage.loadCurrentCharacters(false)[0].playerState).toBe('dead');
+  });
+
+  it('advances the active turn when an import marks its participant dead', () => {
+    const active = new Character('Active', null, true);
+    const next = new Character('Next', null, true);
+    service.setCharacters([active, next]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+
+    expect(
+      service.importLibrary(
+        JSON.stringify({
+          monsters: [],
+          players: [
+            { name: 'Active', isAlive: false },
+            { name: 'Next', isAlive: true },
+          ],
+        }),
+        'replace',
+      ),
+    ).toBe(true);
+
+    expect(service.find(active.id)?.playerState).toBe('dead');
+    expect(combat.turnState().activeId).toBe(next.id);
+    expect(
+      storage
+        .loadCurrentCharacters(true)
+        .find((character) => character.id === active.id)?.playerState,
+    ).toBe('dead');
+  });
+
+  it('automatically ends combat when an import kills the last eligible player', () => {
+    const player = new Character('Aria', null, true);
+    service.setCharacters([player]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+
+    expect(
+      service.importLibrary(
+        JSON.stringify({
+          monsters: [],
+          players: [{ name: 'Aria', isAlive: false }],
+        }),
+        'replace',
+      ),
+    ).toBe(true);
+
+    expect(combat.isOnCombat()).toBe(false);
+    expect(service.characters()).toEqual([]);
+    expect(service.automaticCombatEndNotice()?.name).toBe('Aria');
+  });
+
+  it('does not revive a dead participant when an import restores its template', () => {
+    const dead = new Character('Dead', null, true);
+    const living = new Character('Living', null, true);
+    service.setCharacters([dead, living]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    expect(service.setPlayerState(dead, 'dead')).toBe(true);
+
+    expect(
+      service.importLibrary(
+        JSON.stringify({
+          monsters: [],
+          players: [
+            { name: 'Dead', isAlive: true },
+            { name: 'Living', isAlive: true },
+          ],
+        }),
+        'replace',
+      ),
+    ).toBe(true);
+
+    expect(service.find(dead.id)?.playerState).toBe('dead');
+    expect(service.find(dead.id)?.canTakeTurn).toBe(false);
+    expect(combat.isOnCombat()).toBe(true);
+  });
+
+  it('reports participant storage errors after applying an imported death', () => {
+    const player = new Character('Aria', null, true);
+    service.setCharacters([player]);
+    expect(service.persistCurrentState()).toBe(true);
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
+      function (key, value) {
+        if (key === 'pnp-combat-preparation')
+          throw new DOMException('Full', 'QuotaExceededError');
+        setItem.call(localStorage, key, value);
+      },
+    );
+
+    expect(
+      service.importLibrary(
+        JSON.stringify({
+          monsters: [],
+          players: [{ name: 'Aria', isAlive: false }],
+        }),
+        'replace',
+      ),
+    ).toBe(false);
+
+    expect(service.find(player.id)?.playerState).toBe('dead');
+    expect(service.savedPlayers()).toEqual([{ name: 'Aria', isAlive: false }]);
+    expect(service.persistenceError()).toContain(
+      'konnten nicht gespeichert werden',
+    );
+  });
+
+  it('does not overwrite a concurrent session edit during imported death synchronization', () => {
+    const active = new Character('Active', null, true);
+    const next = new Character('Next', null, true);
+    service.setCharacters([active, next]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    const concurrentSession = [
+      { ...active, status: 'Changed elsewhere' },
+      next,
+    ];
+    localStorage.setItem(
+      'pnp-combat-session',
+      JSON.stringify(concurrentSession),
+    );
+
+    expect(
+      service.importLibrary(
+        JSON.stringify({
+          monsters: [],
+          players: [
+            { name: 'Active', isAlive: false },
+            { name: 'Next', isAlive: true },
+          ],
+        }),
+        'replace',
+      ),
+    ).toBe(false);
+
+    expect(service.find(active.id)?.playerState).toBe('dead');
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-session') ?? '[]')[0].status,
+    ).toBe('Changed elsewhere');
+    expect(service.persistenceError()).toContain(
+      'konnten nicht gespeichert werden',
+    );
   });
 
   it('adds a participant directly after its leader and links it for future sorting', () => {
@@ -423,9 +924,32 @@ describe('CharacterService', () => {
 
   it('prevents a whitespace-variant saved player from duplicating a participant', () => {
     service.setCharacters([new Character('Ada', null, true)]);
-    library.savedPlayers.push({ name: 'Ada ', maxHitPoint: null });
+    library.savedPlayers.push({ name: 'Ada ', isAlive: true });
 
     expect(service.addSavedPlayer('Ada ')).toBeNull();
+  });
+
+  it('blocks dead player names through direct participant service calls', () => {
+    expect(
+      service.importLibrary(
+        JSON.stringify({
+          monsters: [],
+          players: [{ name: 'Ada', isAlive: false }],
+        }),
+        'replace',
+      ),
+    ).toBe(true);
+
+    service.addCharacter(new Character(' ada ', null, true));
+    service.addCharacterInCombat(new Character('ADA', null, true), {
+      kind: 'initiative',
+      initiative: 12,
+      dexterityModifier: null,
+      tiedDexterity: {},
+    });
+
+    expect(service.characters()).toEqual([]);
+    expect(service.addSavedPlayer('Ada')).toBeNull();
   });
 
   it('advances to the next participant before removing the active one', () => {
@@ -457,18 +981,18 @@ describe('CharacterService', () => {
     expect(combat.turnState()).toEqual({ round: 2, activeId: first.id });
   });
 
-  it('updates status, damage, and healing immutably through persisted state changes', () => {
-    const player = new Character('Player', 10, true);
+  it('updates status, monster damage, and healing immutably through persisted state changes', () => {
+    const monster = new Character('Monster', 10, false, null, 1);
     const other = new Character('Other', 8, true);
-    service.setCharacters([player, other]);
+    service.setCharacters([monster, other]);
 
     let previousCharacters = service.characters();
-    const currentPlayer = service.characters()[0];
-    service.updateStatus(currentPlayer, 'Vergiftet');
+    const currentMonster = service.characters()[0];
+    service.updateStatus(currentMonster, 'Vergiftet');
     expect(service.characters()).not.toBe(previousCharacters);
-    expect(service.characters()[0]).not.toBe(currentPlayer);
+    expect(service.characters()[0]).not.toBe(currentMonster);
     expect(service.characters()[1]).toBe(other);
-    expect(currentPlayer.status).toBe('');
+    expect(currentMonster.status).toBe('');
     expect(service.characters()[0].status).toBe('Vergiftet');
     expect(storage.loadCurrentCharacters(combat.isOnCombat())[0].status).toBe(
       'Vergiftet',

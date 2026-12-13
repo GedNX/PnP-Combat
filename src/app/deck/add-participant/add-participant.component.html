@@ -78,7 +78,7 @@
       }
     </section>
   }
-  <div class="add-form">
+  <div class="add-form" [class.player-form]="model().type === 'player'">
     <div class="type-dropdown">
       <button
         class="type-trigger"
@@ -123,20 +123,14 @@
       (input)="onNameInput()"
       (keydown.enter)="createCharacter()"
     />
-    <input
-      [placeholder]="
-        model().type === 'monster'
-          ? 'Max. TP (erforderlich)'
-          : 'Max. TP (optional)'
-      "
-      type="number"
-      [formField]="participantForm.maxHitPoints"
-      [attr.aria-label]="
-        model().type === 'monster'
-          ? 'Max. TP (erforderlich)'
-          : 'Max. TP (optional)'
-      "
-    />
+    @if (model().type === "monster") {
+      <input
+        placeholder="Max. TP (erforderlich)"
+        type="number"
+        [formField]="participantForm.maxHitPoints"
+        aria-label="Max. TP (erforderlich)"
+      />
+    }
     <button
       class="btn btn-primary"
       [disabled]="!canAddCharacter()"

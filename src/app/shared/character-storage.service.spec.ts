@@ -10,6 +10,7 @@ describe('CharacterStorageService', () => {
   };
 
   beforeEach(() => {
+    vi.restoreAllMocks();
     localStorage.clear();
     service = new CharacterStorageService(new BrowserStorageService());
   });
@@ -17,8 +18,8 @@ describe('CharacterStorageService', () => {
   it('round-trips monster and player templates', () => {
     const monsters = [{ name: 'Ogre', maxHitPoint: 30 }];
     const players = [
-      { name: 'Ada', maxHitPoint: null },
-      { name: 'Borin', maxHitPoint: 18 },
+      { name: 'Ada', isAlive: true },
+      { name: 'Borin', isAlive: false },
     ];
 
     service.saveMonsters(monsters);
@@ -26,6 +27,9 @@ describe('CharacterStorageService', () => {
 
     expect(service.loadMonsters()).toEqual(monsters);
     expect(service.loadPlayers()).toEqual(players);
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-library')!).players,
+    ).toEqual(players);
   });
 
   it('filters invalid saved templates', () => {
@@ -37,18 +41,240 @@ describe('CharacterStorageService', () => {
     ]);
     store('pnp-combat-players', [
       { name: 'Ada', maxHitPoint: null },
-      { name: 'Borin', maxHitPoint: 18 },
+      { name: 'Borin', maxHitPoint: 18, isAlive: false },
       { name: ' ', maxHitPoint: 10 },
       { name: 'Missing HP' },
       { name: 'Negative HP', maxHitPoint: -1 },
+      { name: 'Invalid Death', isAlive: 'dead' },
     ]);
 
     expect(service.loadMonsters()).toEqual([
       { name: 'Goblin', maxHitPoint: 7 },
     ]);
     expect(service.loadPlayers()).toEqual([
-      { name: 'Ada', maxHitPoint: null },
-      { name: 'Borin', maxHitPoint: 18 },
+      { name: 'Ada', isAlive: true },
+      { name: 'Borin', isAlive: false },
+      { name: 'Missing HP', isAlive: true },
+      { name: 'Negative HP', isAlive: true },
+    ]);
+  });
+
+  it('migrates old unified library player templates without hit points', () => {
+    store('pnp-combat-library', {
+      monsters: [],
+      players: [
+        { name: 'Ada', maxHitPoint: 18 },
+        { name: 'Borin', maxHitPoint: 0, isAlive: false },
+      ],
+    });
+
+    expect(service.loadPlayers()).toEqual([
+      { name: 'Ada', isAlive: true },
+      { name: 'Borin', isAlive: false },
+    ]);
+  });
+
+  it('merges legacy players into the unified library without overriding current entries', () => {
+    store('pnp-combat-library', {
+      monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
+      players: [{ name: 'Ada', isAlive: false }],
+    });
+    store('pnp-combat-players', [
+      { name: 'ada', maxHitPoint: null, isAlive: true },
+      { name: 'Borin', maxHitPoint: null, isAlive: false },
+    ]);
+    store('pp-combat-players', [
+      { name: 'BORIN', isAlive: true },
+      { name: 'Cora', maxHitPoint: null },
+    ]);
+
+    expect(service.loadPlayers()).toEqual([
+      { name: 'Ada', isAlive: false },
+      { name: 'Borin', isAlive: false },
+      { name: 'Cora', isAlive: true },
+    ]);
+    expect(service.loadMonsters()).toEqual([{ name: 'Ogre', maxHitPoint: 30 }]);
+  });
+
+  it('reads both legacy player keys when no unified library exists', () => {
+    store('pnp-combat-players', [{ name: 'Ada', maxHitPoint: null }]);
+    store('pp-combat-players', [
+      { name: 'Ada', isAlive: false },
+      { name: 'Borin', isAlive: true },
+    ]);
+
+    expect(service.loadPlayers()).toEqual([
+      { name: 'Ada', isAlive: true },
+      { name: 'Borin', isAlive: true },
+    ]);
+  });
+
+  it('migrates legacy templates into the existing library and removes old keys', () => {
+    store('pnp-combat-library', {
+      monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
+      players: [{ name: 'Ada', isAlive: false }],
+    });
+    store('pnp-combat-monsters', [
+      { name: 'ogre', maxHitPoint: 10 },
+      { name: 'Goblin', maxHitPoint: 7 },
+    ]);
+    store('pnp-combat-players', [
+      { name: 'ada', isAlive: true },
+      { name: 'Borin', isAlive: true },
+    ]);
+    store('pp-combat-players', [{ name: 'Cora', isAlive: false }]);
+
+    expect(service.loadLibrary()).toEqual({
+      monsters: [
+        { name: 'Ogre', maxHitPoint: 30 },
+        { name: 'Goblin', maxHitPoint: 7 },
+      ],
+      players: [
+        { name: 'Ada', isAlive: false },
+        { name: 'Borin', isAlive: true },
+        { name: 'Cora', isAlive: false },
+      ],
+    });
+
+    expect(localStorage.getItem('pnp-combat-monsters')).toBeNull();
+    expect(localStorage.getItem('pnp-combat-players')).toBeNull();
+    expect(localStorage.getItem('pp-combat-players')).toBeNull();
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-library')!).legacyStoragesMigrated,
+    ).toBe(true);
+  });
+
+  it('persists and removes legacy templates when no unified library exists', () => {
+    store('pnp-combat-monsters', [{ name: 'Ogre', maxHitPoint: 30 }]);
+    store('pnp-combat-players', [{ name: 'Ada', isAlive: true }]);
+
+    expect(service.loadLibrary()).toEqual({
+      monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
+      players: [{ name: 'Ada', isAlive: true }],
+    });
+
+    expect(localStorage.getItem('pnp-combat-library')).not.toBeNull();
+    expect(localStorage.getItem('pnp-combat-monsters')).toBeNull();
+    expect(localStorage.getItem('pnp-combat-players')).toBeNull();
+  });
+
+  it('respects the prior player migration marker while migrating monsters', () => {
+    store('pnp-combat-library', {
+      monsters: [],
+      players: [{ name: 'Current', isAlive: true }],
+      legacyPlayersMigrated: true,
+    });
+    store('pnp-combat-monsters', [{ name: 'Ogre', maxHitPoint: 30 }]);
+    store('pnp-combat-players', [{ name: 'Do not restore', isAlive: true }]);
+
+    expect(service.loadLibrary()).toEqual({
+      monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
+      players: [{ name: 'Current', isAlive: true }],
+    });
+    expect(localStorage.getItem('pnp-combat-players')).toBeNull();
+    expect(localStorage.getItem('pnp-combat-monsters')).toBeNull();
+  });
+
+  it('keeps legacy data when writing the migrated library fails', () => {
+    store('pnp-combat-monsters', [{ name: 'Ogre', maxHitPoint: 30 }]);
+    store('pnp-combat-players', [{ name: 'Ada', isAlive: true }]);
+    const writeIfUnchanged = BrowserStorageService.prototype.writeIfUnchanged;
+    vi.spyOn(
+      BrowserStorageService.prototype,
+      'writeIfUnchanged',
+    ).mockImplementation(function (
+      this: BrowserStorageService,
+      key: string,
+      expected: string | null,
+      value: unknown,
+    ) {
+      if (key === 'pnp-combat-library') return false;
+      return writeIfUnchanged.call(this, key, expected, value);
+    });
+
+    const migrated = service.loadLibrary();
+    vi.restoreAllMocks();
+    expect(migrated).toEqual({
+      monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
+      players: [{ name: 'Ada', isAlive: true }],
+    });
+    expect(localStorage.getItem('pnp-combat-library')).toBeNull();
+    expect(localStorage.getItem('pnp-combat-monsters')).not.toBeNull();
+    expect(localStorage.getItem('pnp-combat-players')).not.toBeNull();
+  });
+
+  it('retries migration after a legacy-key deletion fails', () => {
+    store('pnp-combat-monsters', [{ name: 'Ogre', maxHitPoint: 30 }]);
+    store('pnp-combat-players', [{ name: 'Ada', isAlive: true }]);
+    const removeIfUnchanged = BrowserStorageService.prototype.removeIfUnchanged;
+    vi.spyOn(
+      BrowserStorageService.prototype,
+      'removeIfUnchanged',
+    ).mockImplementation(function (
+      this: BrowserStorageService,
+      key: string,
+      expected: string,
+    ) {
+      if (key === 'pnp-combat-players') return false;
+      return removeIfUnchanged.call(this, key, expected);
+    });
+
+    const firstMigration = service.loadLibrary();
+    vi.restoreAllMocks();
+    expect(firstMigration).toEqual({
+      monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
+      players: [{ name: 'Ada', isAlive: true }],
+    });
+    expect(localStorage.getItem('pnp-combat-monsters')).toBeNull();
+    expect(localStorage.getItem('pnp-combat-players')).not.toBeNull();
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-library')!).legacyStoragesMigrated,
+    ).toBeUndefined();
+
+    expect(service.loadLibrary()).toEqual({
+      monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
+      players: [{ name: 'Ada', isAlive: true }],
+    });
+    expect(localStorage.getItem('pnp-combat-players')).toBeNull();
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-library')!).legacyStoragesMigrated,
+    ).toBe(true);
+  });
+
+  it('preserves malformed legacy data and stops reading old keys after migration', () => {
+    localStorage.setItem('pnp-combat-monsters', '{broken');
+    store('pnp-combat-players', [{ name: 'Ada', isAlive: true }]);
+
+    expect(service.loadLibrary()).toEqual({
+      monsters: [],
+      players: [{ name: 'Ada', isAlive: true }],
+    });
+    expect(localStorage.getItem('pnp-combat-monsters')).toBe('{broken');
+
+    const readText = vi.spyOn(BrowserStorageService.prototype, 'readText');
+    service.loadLibrary();
+    expect(readText).toHaveBeenCalledTimes(1);
+    expect(readText).toHaveBeenCalledWith('pnp-combat-library');
+  });
+
+  it('does not reimport legacy players after the unified library is replaced', () => {
+    store('pnp-combat-library', {
+      monsters: [],
+      players: [{ name: 'Current', isAlive: true }],
+    });
+    store('pnp-combat-players', [{ name: 'Legacy', isAlive: true }]);
+
+    const migratedPlayers = service.loadPlayers();
+    expect(migratedPlayers).toEqual([
+      { name: 'Current', isAlive: true },
+      { name: 'Legacy', isAlive: true },
+    ]);
+
+    expect(
+      service.saveLibrary([], [{ name: 'Imported', isAlive: true }]),
+    ).toBe(true);
+    expect(service.loadPlayers()).toEqual([
+      { name: 'Imported', isAlive: true },
     ]);
   });
 
@@ -111,6 +337,75 @@ describe('CharacterStorageService', () => {
         currentHitPoint: null,
       }),
     );
+  });
+
+  it('ignores legacy player hit points and defaults their state', () => {
+    store('pnp-combat-preparation', [
+      {
+        name: 'Ada',
+        maxHitPoint: 18,
+        currentHitPoint: 0,
+        isPlayer: true,
+      },
+      {
+        name: 'Borin',
+        maxHitPoint: 24,
+        currentHitPoint: 7,
+        isPlayer: true,
+      },
+    ]);
+
+    const characters = service.loadCurrentCharacters(false);
+
+    expect(characters).toEqual([
+      expect.objectContaining({
+        name: 'Ada',
+        maxHitPoint: null,
+        currentHitPoint: null,
+        playerState: 'normal',
+      }),
+      expect.objectContaining({
+        name: 'Borin',
+        maxHitPoint: null,
+        currentHitPoint: null,
+        playerState: 'normal',
+      }),
+    ]);
+  });
+
+  it('round-trips explicit player states in preparation and combat snapshots', () => {
+    const characters = [
+      new Character('Dying', null, true),
+      new Character('Stable', null, true),
+      new Character('Dead', null, true),
+    ];
+    characters[0].playerState = 'dying';
+    characters[1].playerState = 'stable';
+    characters[2].playerState = 'dead';
+
+    service.savePreparation(characters);
+    service.saveCombatSession(characters);
+    const reloaded = new CharacterStorageService(new BrowserStorageService());
+
+    expect(
+      reloaded
+        .loadCurrentCharacters(false)
+        .map((character) => character.playerState),
+    ).toEqual(['dying', 'stable', 'dead']);
+    expect(
+      reloaded
+        .loadCurrentCharacters(true)
+        .map((character) => character.playerState),
+    ).toEqual(['dying', 'stable', 'dead']);
+  });
+
+  it('rejects invalid explicit player states', () => {
+    store('pnp-combat-preparation', [
+      { name: 'Ada', isPlayer: true, playerState: 'unconscious' },
+    ]);
+
+    expect(service.loadCurrentCharacters(false)).toEqual([]);
+    expect(service.hasInvalidCurrentState).toBe(true);
   });
 
   it('loads the combat session when combat is active', () => {

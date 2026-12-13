@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AddParticipantComponent } from './add-participant.component';
 import { CharacterService } from '../../shared/character.service';
+import { BrowserStorageService } from '../../shared/browser-storage.service';
+import { CharacterLibraryService } from '../../shared/character-library.service';
+import { CharacterStorageService } from '../../shared/character-storage.service';
 
 describe('AddParticipantComponent', () => {
   let fixture: ComponentFixture<AddParticipantComponent>;
@@ -52,6 +55,90 @@ describe('AddParticipantComponent', () => {
           character.isPlayer,
         ]),
     ).toEqual([['Aria', 18, false]]);
+  });
+
+  it('adds and persists players without showing or storing hit points', async () => {
+    await createComponent(false);
+    const element = fixture.nativeElement as HTMLElement;
+    (element.querySelector('.type-trigger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (
+      Array.from(
+        element.querySelectorAll<HTMLButtonElement>('.type-menu button'),
+      ).find((button) => button.textContent?.includes('Spielerfigur')) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    expect(element.querySelector('.add-form input[type="number"]')).toBeNull();
+    enterValue(
+      element.querySelector<HTMLInputElement>(
+        '.add-form input[type="text"]',
+      ) as HTMLInputElement,
+      'Aria',
+    );
+    (element.querySelector('.add-form .btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(characterService.characters()).toEqual([
+      expect.objectContaining({
+        name: 'Aria',
+        isPlayer: true,
+        maxHitPoint: null,
+      }),
+    ]);
+    expect(
+      new CharacterLibraryService(
+        new CharacterStorageService(new BrowserStorageService()),
+      ).savedPlayers,
+    ).toEqual([{ name: 'Aria', isAlive: true }]);
+  });
+
+  it('keeps saved players selectable after saving a monster', async () => {
+    localStorage.setItem(
+      'pnp-combat-players',
+      JSON.stringify([{ name: 'Aria', maxHitPoint: null }]),
+    );
+    await createComponent(false);
+    const element = fixture.nativeElement as HTMLElement;
+
+    enterValue(
+      element.querySelector<HTMLInputElement>(
+        '.add-form input[type="text"]',
+      ) as HTMLInputElement,
+      'Goblin',
+    );
+    enterValue(
+      element.querySelector<HTMLInputElement>(
+        '.add-form input[type="number"]',
+      ) as HTMLInputElement,
+      '7',
+    );
+    (element.querySelector('.add-form .btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    (element.querySelector('.library-trigger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const savedPlayer = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.library-item'),
+    ).find((button) => button.querySelector('span')?.textContent?.trim() === 'Aria');
+
+    expect(savedPlayer).toBeDefined();
+    savedPlayer?.click();
+    fixture.detectChanges();
+
+    expect(characterService.characters().map((character) => character.name)).toEqual([
+      'Goblin',
+      'Aria',
+    ]);
+
+    (element.querySelector('.library-trigger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const alreadyAddedPlayer = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.library-item'),
+    ).find((button) => button.querySelector('span')?.textContent?.trim() === 'Aria');
+    expect(alreadyAddedPlayer).toBeDefined();
+    expect(alreadyAddedPlayer?.disabled).toBe(true);
+    expect(alreadyAddedPlayer?.textContent).toContain('Bereits hinzugefügt');
   });
 
   it('requires hit points for a monster', async () => {

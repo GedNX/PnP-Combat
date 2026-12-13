@@ -5,8 +5,10 @@ export interface MonsterTemplate {
 
 export interface PlayerTemplate {
   name: string;
-  maxHitPoint: number | null;
+  isAlive: boolean;
 }
+
+export type PlayerState = 'normal' | 'dying' | 'stable' | 'dead';
 
 export function createCharacterId(): string {
   const cryptoApi = globalThis.crypto;
@@ -28,6 +30,7 @@ export function createCharacterId(): string {
 export class Character {
   public initiative: number = -1;
   public currentHitPoint: number | null;
+  public playerState: PlayerState = 'normal';
   public status = '';
   public followsId: string | null = null;
 
@@ -39,20 +42,23 @@ export class Character {
     public monsterNumber: number | null = null,
     public id: string = createCharacterId(),
   ) {
-    this.currentHitPoint = maxHitPoint;
+    this.maxHitPoint = isPlayer ? null : maxHitPoint;
+    this.currentHitPoint = this.maxHitPoint;
   }
 
   get isDying(): boolean {
-    return this.isPlayer && this.currentHitPoint === 0;
+    return this.isPlayer && this.playerState === 'dying';
   }
   get isDead(): boolean {
-    return !this.isPlayer && this.currentHitPoint === 0;
+    return this.isPlayer
+      ? this.playerState === 'dead'
+      : this.currentHitPoint === 0;
   }
   get isDefeated(): boolean {
-    return this.currentHitPoint === 0;
+    return this.isPlayer ? this.isDead : this.currentHitPoint === 0;
   }
   get canTakeTurn(): boolean {
-    return this.isPlayer || !this.isDead;
+    return !this.isDead;
   }
 
   clone(): Character {
@@ -66,12 +72,17 @@ export class Character {
     );
     character.initiative = this.initiative;
     character.currentHitPoint = this.currentHitPoint;
+    character.playerState = this.playerState;
     character.status = this.status;
     character.followsId = this.followsId;
     return character;
   }
 
   setCurrentHitPoint(value: number | null) {
+    if (this.isPlayer) {
+      this.currentHitPoint = null;
+      return;
+    }
     this.currentHitPoint = value === null ? null : Math.max(0, value);
   }
 
@@ -80,11 +91,13 @@ export class Character {
   }
 
   takeDamage(amount: number) {
+    if (this.isPlayer) return;
     if (this.currentHitPoint !== null)
       this.setCurrentHitPoint(this.currentHitPoint - Math.max(0, amount));
   }
 
   heal(amount: number) {
+    if (this.isPlayer) return;
     if (this.currentHitPoint !== null && this.maxHitPoint !== null)
       this.setCurrentHitPoint(
         Math.min(this.maxHitPoint, this.currentHitPoint + Math.max(0, amount)),

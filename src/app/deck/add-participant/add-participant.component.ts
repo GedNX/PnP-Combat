@@ -159,7 +159,11 @@ export class AddParticipantComponent {
     }
     const hitPoints = parseHitPoints(model.maxHitPoints, isPlayer);
     if (!hitPoints.valid) return;
-    const character = new Character(name.trim(), hitPoints.value, isPlayer);
+    const character = new Character(
+      name.trim(),
+      isPlayer ? null : hitPoints.value,
+      isPlayer,
+    );
     if (this.onFight()) {
       if (model.placementKind === 'initiative') {
         const placement = this.combatPlacement();
@@ -199,13 +203,12 @@ export class AddParticipantComponent {
         const player = this.savedPlayers().find(
           (saved) => saved.name === selection.name,
         );
-        if (!player) return;
+        if (!player || !player.isAlive) return;
         this.model.update((model) => ({
           ...model,
           type: 'player',
           name: player.name,
-          maxHitPoints:
-            player.maxHitPoint === null ? '' : String(player.maxHitPoint),
+          maxHitPoints: '',
         }));
       }
       this.pendingLibrary.set(true);

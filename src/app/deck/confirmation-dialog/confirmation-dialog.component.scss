@@ -1,0 +1,51 @@
+.confirmation-dialog {
+  width: min(32rem, calc(100vw - 2rem));
+  max-width: none;
+  padding: 1.25rem;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.confirmation-dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.confirmation-dialog h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.2rem;
+}
+
+.confirmation-dialog p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.confirmation-dialog .confirmation-character {
+  color: var(--text);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.confirmation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.confirmation-actions button {
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.confirmation-actions .confirm {
+  border-color: var(--monster-border);
+  background: var(--monster-border);
+  color: #fff;
+}
