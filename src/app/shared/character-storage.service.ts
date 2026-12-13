@@ -1,57 +1,50 @@
 import { Injectable } from '@angular/core';
 import { Character, MonsterTemplate, PlayerTemplate } from '../model/character.model';
+import { BrowserStorageService, STORAGE_KEYS } from './browser-storage.service';
 
 @Injectable({ providedIn: 'root' })
 export class CharacterStorageService {
-  private readonly monsterStorageKey = 'pnp-combat-monsters';
-  private readonly preparationStorageKey = 'pnp-combat-preparation';
-  private readonly combatStorageKey = 'pnp-combat-session';
-  private readonly combatActiveStorageKey = 'pnp-combat-active';
-  private readonly playerStorageKey = 'pnp-combat-players';
+  constructor(private readonly storage: BrowserStorageService) {}
 
   loadMonsters(): MonsterTemplate[] {
-    const stored = this.read<unknown>(this.monsterStorageKey, []);
+    const stored = this.storage.read<unknown>(STORAGE_KEYS.monsters, []);
     return Array.isArray(stored) ? stored.filter(this.isMonsterTemplate) : [];
   }
 
   saveMonsters(monsters: MonsterTemplate[]): void {
-    this.write(this.monsterStorageKey, monsters);
+    this.storage.write(STORAGE_KEYS.monsters, monsters);
   }
 
   loadPlayers(): PlayerTemplate[] {
-    const stored = this.read<unknown>(this.playerStorageKey, []);
+    const stored = this.storage.read<unknown>(STORAGE_KEYS.players, []);
     return Array.isArray(stored) ? stored.filter(this.isPlayerTemplate) : [];
   }
 
   savePlayers(players: PlayerTemplate[]): void {
-    this.write(this.playerStorageKey, players);
+    this.storage.write(STORAGE_KEYS.players, players);
   }
 
-  loadCurrentCharacters(): Character[] {
-    const combatCharacters = this.isCombatActive()
-      ? this.loadCharacters(this.combatStorageKey)
+  loadCurrentCharacters(combatActive: boolean): Character[] {
+    const combatCharacters = combatActive
+      ? this.loadCharacters(STORAGE_KEYS.session)
       : null;
-    return combatCharacters ?? this.loadCharacters(this.preparationStorageKey) ?? [];
+    return combatCharacters ?? this.loadCharacters(STORAGE_KEYS.preparation) ?? [];
   }
 
   savePreparation(characters: Character[]): void {
-    this.write(this.preparationStorageKey, characters);
+    this.storage.write(STORAGE_KEYS.preparation, characters);
   }
 
   saveCombatSession(characters: Character[]): void {
-    this.write(this.combatStorageKey, characters);
+    this.storage.write(STORAGE_KEYS.session, characters);
   }
 
   clearCombatSession(): void {
-    if (this.hasStorage()) localStorage.removeItem(this.combatStorageKey);
-  }
-
-  isCombatActive(): boolean {
-    return this.hasStorage() && localStorage.getItem(this.combatActiveStorageKey) === 'true';
+    this.storage.remove(STORAGE_KEYS.session);
   }
 
   private loadCharacters(storageKey: string): Character[] | null {
-    const stored = this.read<unknown>(storageKey, null);
+    const stored = this.storage.read<unknown>(storageKey, null);
     if (!Array.isArray(stored) || stored.length === 0) return null;
 
     const valid = stored.every((item) =>
@@ -98,20 +91,4 @@ export class CharacterStorageService {
       (player.maxHitPoint === null || (Number.isFinite(player.maxHitPoint) && player.maxHitPoint >= 0));
   }
 
-  private read<T>(key: string, fallback: T): T {
-    if (!this.hasStorage()) return fallback;
-    try {
-      return JSON.parse(localStorage.getItem(key) ?? JSON.stringify(fallback)) as T;
-    } catch {
-      return fallback;
-    }
-  }
-
-  private write(key: string, value: unknown): void {
-    if (this.hasStorage()) localStorage.setItem(key, JSON.stringify(value));
-  }
-
-  private hasStorage(): boolean {
-    return typeof localStorage !== 'undefined';
-  }
 }

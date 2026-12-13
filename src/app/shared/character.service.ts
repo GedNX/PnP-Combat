@@ -2,6 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import { Character, MonsterTemplate, PlayerTemplate } from '../model/character.model';
 import { CharacterLibraryService, LibraryFormat, LibraryImportMode } from './character-library.service';
 import { CharacterStorageService } from './character-storage.service';
+import { CombatService } from './combat.service';
 
 export type { LibraryFormat, LibraryImportMode } from './character-library.service';
 
@@ -26,8 +27,9 @@ export class CharacterService {
   constructor(
     private readonly storage: CharacterStorageService,
     private readonly library: CharacterLibraryService,
+    private readonly combat: CombatService,
   ) {
-    this.setCharacters(storage.loadCurrentCharacters());
+    this.setCharacters(storage.loadCurrentCharacters(combat.isOnCombat()));
     this.syncLibrary();
   }
 
@@ -139,12 +141,12 @@ export class CharacterService {
   }
 
   persistCurrentState(): void {
-    if (this.storage.isCombatActive()) this.storage.saveCombatSession(this.characters());
+    if (this.combat.isOnCombat()) this.storage.saveCombatSession(this.characters());
     else this.storage.savePreparation(this.characters());
   }
 
   reloadCurrentState(): void {
-    this.setCharacters(this.storage.loadCurrentCharacters());
+    this.setCharacters(this.storage.loadCurrentCharacters(this.combat.isOnCombat()));
   }
 
   addCharacter(character: Character): void {
@@ -191,7 +193,7 @@ export class CharacterService {
   }
 
   setInitiative(character: Character, initiative: number): void {
-    const inCombat = this.storage.isCombatActive();
+    const inCombat = this.combat.isOnCombat();
     if (!Number.isFinite(initiative) || (inCombat && initiative < 0)) return;
     if (inCombat && character.initiative !== initiative) character.followsKey = null;
     character.setInitiative(initiative);
@@ -202,7 +204,7 @@ export class CharacterService {
   setDexterityModifier(character: Character, dexterityModifier: number | null): void {
     if (dexterityModifier !== null && !Number.isFinite(dexterityModifier)) return;
     character.dexterityModifier = dexterityModifier;
-    if (this.storage.isCombatActive()) this.sortByInitiative();
+    if (this.combat.isOnCombat()) this.sortByInitiative();
     else this.commit();
   }
 

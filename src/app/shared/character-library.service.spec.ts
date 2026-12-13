@@ -1,4 +1,5 @@
 import { Character } from '../model/character.model';
+import { BrowserStorageService } from './browser-storage.service';
 import { CharacterLibraryService } from './character-library.service';
 import { CharacterStorageService } from './character-storage.service';
 
@@ -8,7 +9,7 @@ describe('CharacterLibraryService', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    storage = new CharacterStorageService();
+    storage = new CharacterStorageService(new BrowserStorageService());
     service = new CharacterLibraryService(storage);
   });
 
@@ -96,7 +97,7 @@ describe('CharacterLibraryService', () => {
     service.savedMonsters.push({ name: 'Ogre', maxHitPoint: 30 });
     service.savedPlayers.push({ name: 'Ada', maxHitPoint: null });
     const exported = service.export('yaml');
-    const imported = new CharacterLibraryService(new CharacterStorageService());
+    const imported = new CharacterLibraryService(new CharacterStorageService(new BrowserStorageService()));
 
     expect(exported).toContain('version: 1');
     expect(imported.import(exported, 'replace')).toBeTrue();
@@ -178,7 +179,7 @@ describe('CharacterLibraryService', () => {
   it('round-trips templates through JSON export and import', () => {
     service.savedMonsters.push({ name: 'Ogre', maxHitPoint: 30 });
     service.savedPlayers.push({ name: 'Ada', maxHitPoint: null }, { name: 'Borin', maxHitPoint: 18 });
-    const imported = new CharacterLibraryService(new CharacterStorageService());
+    const imported = new CharacterLibraryService(new CharacterStorageService(new BrowserStorageService()));
 
     expect(imported.import(service.export('json'), 'replace')).toBeTrue();
     expect(imported.savedMonsters).toEqual(service.savedMonsters);

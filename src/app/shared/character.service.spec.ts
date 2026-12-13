@@ -1,18 +1,24 @@
 import { Character } from '../model/character.model';
+import { BrowserStorageService } from './browser-storage.service';
 import { CharacterLibraryService } from './character-library.service';
 import { CharacterService } from './character.service';
 import { CharacterStorageService } from './character-storage.service';
+import { CombatService } from './combat.service';
 
 describe('CharacterService', () => {
   let storage: CharacterStorageService;
   let library: CharacterLibraryService;
+  let browserStorage: BrowserStorageService;
+  let combat: CombatService;
   let service: CharacterService;
 
   beforeEach(() => {
     localStorage.clear();
-    storage = new CharacterStorageService();
+    browserStorage = new BrowserStorageService();
+    storage = new CharacterStorageService(browserStorage);
     library = new CharacterLibraryService(storage);
-    service = new CharacterService(storage, library);
+    combat = new CombatService(browserStorage);
+    service = new CharacterService(storage, library, combat);
   });
 
   it('creates stable keys for players and monsters', () => {
@@ -102,7 +108,7 @@ describe('CharacterService', () => {
     const tied = new Character('Tied', 8, false, null, 1);
     tied.initiative = 14;
     service.setCharacters([tied]);
-    localStorage.setItem('pnp-combat-active', 'true');
+    combat.startCombat(service.characters());
     const newcomer = new Character('Newcomer', 6, false);
 
     service.addCharacterInCombat(newcomer, {
@@ -166,7 +172,7 @@ describe('CharacterService', () => {
     service.resetAfterCombat();
     expect(player.followsKey).toBeNull();
 
-    localStorage.setItem('pnp-combat-active', 'true');
+    combat.startCombat([]);
     localStorage.setItem(
       'pnp-combat-session',
       JSON.stringify([
@@ -178,10 +184,12 @@ describe('CharacterService', () => {
         },
       ]),
     );
-    const loadedStorage = new CharacterStorageService();
+    const loadedStorage = new CharacterStorageService(browserStorage);
+    const loadedCombat = new CombatService(browserStorage);
     const loaded = new CharacterService(
       loadedStorage,
       new CharacterLibraryService(loadedStorage),
+      loadedCombat,
     );
 
     expect(loaded.characters()[0].followsKey).toBeNull();
@@ -197,7 +205,7 @@ describe('CharacterService', () => {
 
     expect(service.characters()).toEqual([monster]);
     expect(service.characters()).not.toBe(previousCharacters);
-    expect(storage.loadCurrentCharacters().map((character) => character.name)).toEqual(['Monster']);
+    expect(storage.loadCurrentCharacters(combat.isOnCombat()).map((character) => character.name)).toEqual(['Monster']);
   });
 
   it('updates status, damage, and healing through persisted state changes', () => {
@@ -207,19 +215,19 @@ describe('CharacterService', () => {
     let previousCharacters = service.characters();
     service.updateStatus(player, 'Vergiftet');
     expect(service.characters()).not.toBe(previousCharacters);
-    expect(storage.loadCurrentCharacters()[0].status).toBe('Vergiftet');
+    expect(storage.loadCurrentCharacters(combat.isOnCombat())[0].status).toBe('Vergiftet');
 
     previousCharacters = service.characters();
     service.applyDamage(player, 3);
     expect(player.hitPoint).toBe(7);
     expect(service.characters()).not.toBe(previousCharacters);
-    expect(storage.loadCurrentCharacters()[0].hitPoint).toBe(7);
+    expect(storage.loadCurrentCharacters(combat.isOnCombat())[0].hitPoint).toBe(7);
 
     previousCharacters = service.characters();
     service.applyHeal(player, 2);
     expect(player.hitPoint).toBe(9);
     expect(service.characters()).not.toBe(previousCharacters);
-    expect(storage.loadCurrentCharacters()[0].hitPoint).toBe(9);
+    expect(storage.loadCurrentCharacters(combat.isOnCombat())[0].hitPoint).toBe(9);
   });
 
   it('clears follower placement and resorts when initiative changes during combat', () => {
@@ -231,13 +239,13 @@ describe('CharacterService', () => {
     follower.followsKey = leader.key;
     other.initiative = 8;
     service.setCharacters([leader, follower, other]);
-    localStorage.setItem('pnp-combat-active', 'true');
+    combat.startCombat(service.characters());
 
     service.setInitiative(follower, 15);
 
     expect(follower.followsKey).toBeNull();
     expect(service.characters()).toEqual([follower, leader, other]);
-    expect(storage.loadCurrentCharacters().map((character) => character.name)).toEqual([
+    expect(storage.loadCurrentCharacters(combat.isOnCombat()).map((character) => character.name)).toEqual([
       'Follower',
       'Leader',
       'Other',

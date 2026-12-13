@@ -1,4 +1,5 @@
 import { Character } from '../model/character.model';
+import { BrowserStorageService } from './browser-storage.service';
 import { CharacterStorageService } from './character-storage.service';
 
 describe('CharacterStorageService', () => {
@@ -10,7 +11,7 @@ describe('CharacterStorageService', () => {
 
   beforeEach(() => {
     localStorage.clear();
-    service = new CharacterStorageService();
+    service = new CharacterStorageService(new BrowserStorageService());
   });
 
   it('round-trips monster and player templates', () => {
@@ -55,7 +56,7 @@ describe('CharacterStorageService', () => {
   });
 
   it('returns no current characters when no preparation or combat data exists', () => {
-    expect(service.loadCurrentCharacters()).toEqual([]);
+    expect(service.loadCurrentCharacters(false)).toEqual([]);
   });
 
   it('loads characters and restores combatant state from preparation', () => {
@@ -74,7 +75,7 @@ describe('CharacterStorageService', () => {
       { name: 'Ada', maxHitPoint: null, isPlayer: true, monsterNumber: 99 },
     ]);
 
-    const characters = service.loadCurrentCharacters();
+    const characters = service.loadCurrentCharacters(false);
 
     expect(characters.length).toBe(2);
     expect(characters[0]).toEqual(jasmine.objectContaining({
@@ -101,7 +102,7 @@ describe('CharacterStorageService', () => {
     store('pnp-combat-preparation', [{ name: 'Prep', maxHitPoint: 10, isPlayer: false }]);
     store('pnp-combat-session', [{ name: 'Session', maxHitPoint: 12, isPlayer: false }]);
 
-    expect(service.loadCurrentCharacters().map((character) => character.name)).toEqual(['Session']);
+    expect(service.loadCurrentCharacters(true).map((character) => character.name)).toEqual(['Session']);
   });
 
   it('falls back to preparation when the active combat session is empty or invalid', () => {
@@ -109,10 +110,10 @@ describe('CharacterStorageService', () => {
     store('pnp-combat-preparation', [{ name: 'Prep', maxHitPoint: 10, isPlayer: false }]);
 
     store('pnp-combat-session', []);
-    expect(service.loadCurrentCharacters().map((character) => character.name)).toEqual(['Prep']);
+    expect(service.loadCurrentCharacters(true).map((character) => character.name)).toEqual(['Prep']);
 
     store('pnp-combat-session', [{ name: 'Invalid', isPlayer: false }]);
-    expect(service.loadCurrentCharacters().map((character) => character.name)).toEqual(['Prep']);
+    expect(service.loadCurrentCharacters(true).map((character) => character.name)).toEqual(['Prep']);
   });
 
   it('falls back to preparation when the active combat session contains malformed JSON', () => {
@@ -120,14 +121,14 @@ describe('CharacterStorageService', () => {
     store('pnp-combat-preparation', [{ name: 'Prep', maxHitPoint: 10, isPlayer: false }]);
     localStorage.setItem('pnp-combat-session', '{broken');
 
-    expect(service.loadCurrentCharacters().map((character) => character.name)).toEqual(['Prep']);
+    expect(service.loadCurrentCharacters(true).map((character) => character.name)).toEqual(['Prep']);
   });
 
   it('uses preparation data even when a combat session exists but combat is inactive', () => {
     store('pnp-combat-preparation', [{ name: 'Prep', maxHitPoint: 10, isPlayer: false }]);
     store('pnp-combat-session', [{ name: 'Session', maxHitPoint: 12, isPlayer: false }]);
 
-    expect(service.loadCurrentCharacters().map((character) => character.name)).toEqual(['Prep']);
+    expect(service.loadCurrentCharacters(false).map((character) => character.name)).toEqual(['Prep']);
   });
 
   it('rejects the entire character list when any entry is invalid', () => {
@@ -136,7 +137,7 @@ describe('CharacterStorageService', () => {
       { name: 'Missing HP', isPlayer: false },
     ]);
 
-    expect(service.loadCurrentCharacters()).toEqual([]);
+    expect(service.loadCurrentCharacters(false)).toEqual([]);
   });
 
   it('repairs missing and duplicate monster numbers and clears numbers for players', () => {
@@ -148,7 +149,7 @@ describe('CharacterStorageService', () => {
       { name: 'Ada', maxHitPoint: null, isPlayer: true, monsterNumber: 10 },
     ]);
 
-    expect(service.loadCurrentCharacters().map((character) => character.monsterNumber))
+    expect(service.loadCurrentCharacters(false).map((character) => character.monsterNumber))
       .toEqual([2, 3, 4, 5, null]);
   });
 
@@ -157,7 +158,7 @@ describe('CharacterStorageService', () => {
       { name: 'Ogre', maxHitPoint: 20, isPlayer: false, dexterityModifier: 1 },
     ]);
 
-    const character = service.loadCurrentCharacters()[0];
+    const character = service.loadCurrentCharacters(false)[0];
 
     expect(character.initiative).toBe(-1);
     expect(character.status).toBe('');
@@ -165,16 +166,11 @@ describe('CharacterStorageService', () => {
     expect(character.dexterityModifier).toBe(1);
   });
 
-  it('clears the combat session and reports combat activity', () => {
+  it('clears the combat session', () => {
     service.saveCombatSession([new Character('Ogre', 10, false, null, 1)]);
-    localStorage.setItem('pnp-combat-active', 'true');
-    expect(service.isCombatActive()).toBeTrue();
 
     service.clearCombatSession();
 
     expect(localStorage.getItem('pnp-combat-session')).toBeNull();
-    expect(service.isCombatActive()).toBeTrue();
-    localStorage.setItem('pnp-combat-active', 'false');
-    expect(service.isCombatActive()).toBeFalse();
   });
 });

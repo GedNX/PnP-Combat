@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   OnDestroy,
   signal,
@@ -10,6 +11,7 @@ import { ThemeService } from '../shared/theme.service';
 import { Character } from '../model/character.model';
 import { CharacterService } from '../shared/character.service';
 import { CombatService } from '../shared/combat.service';
+import { BrowserStorageService, STORAGE_KEYS } from '../shared/browser-storage.service';
 import { LibraryFormat, LibraryImportMode } from '../shared/character.service';
 import { CardComponent } from './card/card.component';
 import {
@@ -51,14 +53,14 @@ import {
   host: { '(document:keydown)': 'handleKeydown($event)' },
 })
 export class DeckComponent implements OnDestroy {
-  private readonly displayRotationStorageKey = 'pnp-combat-display-rotation';
   protected theme = inject(ThemeService);
   protected characterService = inject(CharacterService);
   protected combatService = inject(CombatService);
+  private readonly storage = inject(BrowserStorageService);
   protected characters = this.characterService.characters;
-  protected onFight = signal(this.combatService.isOnCombat());
-  protected round = signal(this.combatService.turnState().round);
-  protected activeKey = signal(this.combatService.turnState().activeKey);
+  protected onFight = this.combatService.isOnCombat;
+  protected round = computed(() => this.combatService.turnState().round);
+  protected activeKey = computed(() => this.combatService.turnState().activeKey);
   protected displayMode = signal(
     typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).has('display'),
@@ -70,9 +72,8 @@ export class DeckComponent implements OnDestroy {
 
   private readonly storageListener = () => {
     setTimeout(() => {
+      this.combatService.reload();
       this.characterService.reloadCurrentState();
-      this.onFight.set(this.combatService.isOnCombat());
-      this.syncTurn();
     });
   };
 
@@ -84,11 +85,6 @@ export class DeckComponent implements OnDestroy {
   ngOnDestroy() {
     if (this.displayMode())
       window.removeEventListener('storage', this.storageListener);
-  }
-  private syncTurn() {
-    const turn = this.combatService.turnState();
-    this.round.set(turn.round);
-    this.activeKey.set(turn.activeKey);
   }
   protected canStartFight() {
     return (
@@ -489,15 +485,13 @@ export class DeckComponent implements OnDestroy {
   protected rotateDisplay() {
     this.displayRotation.update((rotation) => {
       const nextRotation = ((rotation + 90) % 360) as 0 | 90 | 180 | 270;
-      if (typeof localStorage !== 'undefined')
-        localStorage.setItem(this.displayRotationStorageKey, String(nextRotation));
+      this.storage.writeText(STORAGE_KEYS.displayRotation, String(nextRotation));
       return nextRotation;
     });
   }
 
   private loadDisplayRotation(): 0 | 90 | 180 | 270 {
-    if (typeof localStorage === 'undefined') return 0;
-    const rotation = Number(localStorage.getItem(this.displayRotationStorageKey));
+    const rotation = Number(this.storage.readText(STORAGE_KEYS.displayRotation));
     return rotation === 90 || rotation === 180 || rotation === 270 ? rotation : 0;
   }
 
@@ -508,13 +502,10 @@ export class DeckComponent implements OnDestroy {
     this.characterService.sortByInitiative();
     this.characterService.beginCombat();
     this.combatService.startCombat(this.characterService.characters());
-    this.onFight.set(true);
-    this.syncTurn();
   }
 
   nextTurn() {
     this.combatService.nextTurn(this.characters());
-    this.syncTurn();
   }
 
   private detectKeyboardPlatform(): 'apple' | 'pc' {
@@ -548,7 +539,5 @@ export class DeckComponent implements OnDestroy {
     this.combatService.finishCombat();
     this.characterService.finishCombat();
     this.addPanelOpen.set(false);
-    this.syncTurn();
-    this.onFight.set(false);
   }
 }

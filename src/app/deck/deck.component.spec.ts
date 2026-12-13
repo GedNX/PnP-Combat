@@ -68,6 +68,22 @@ describe('DeckComponent', () => {
       expect(activeKey()).toBe('monster:1');
     });
 
+    it('reactively updates the round and active card after turn changes', () => {
+      pressSpace(document.body);
+      fixture.detectChanges();
+
+      let activeCard = (fixture.nativeElement as HTMLElement).querySelector('.participant-card.active-turn h3');
+      expect(activeCard?.textContent).toContain('Goblin');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.round-counter')?.textContent).toContain('Runde 1');
+
+      pressSpace(document.body);
+      fixture.detectChanges();
+
+      activeCard = (fixture.nativeElement as HTMLElement).querySelector('.participant-card.active-turn h3');
+      expect(activeCard?.textContent).toContain('Aria');
+      expect((fixture.nativeElement as HTMLElement).querySelector('.round-counter')?.textContent).toContain('Runde 2');
+    });
+
     it('ignores space while typing in a field or on a focused button', () => {
       const input = document.createElement('input');
       const button = document.createElement('button');
