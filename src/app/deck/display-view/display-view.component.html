@@ -45,7 +45,7 @@
     </div>
   </header>
   <section class="display-list" aria-live="polite">
-    @for (character of displayCharacters(); track character.name + $index) {
+    @for (character of displayCharacters(); track character.id) {
       <div
         class="display-character"
         [class.monster]="!character.isPlayer"

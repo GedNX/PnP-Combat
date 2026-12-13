@@ -17,18 +17,18 @@ describe('CombatService', () => {
     const player = new Character('Player', null, true);
     const defeatedLater = new Character('Defeated Later', 0, false, null, 2);
     const monster = new Character('Monster', 8, false, null, 3);
-    player.hitPoint = 0;
+    player.setCurrentHitPoint(0);
     const characters = [defeatedFirst, player, defeatedLater, monster];
 
     service.startCombat(characters);
 
-    expect(service.turnState()).toEqual({ round: 1, activeKey: player.key });
+    expect(service.turnState()).toEqual({ round: 1, activeId: player.id });
 
     service.nextTurn(characters);
-    expect(service.turnState()).toEqual({ round: 1, activeKey: monster.key });
+    expect(service.turnState()).toEqual({ round: 1, activeId: monster.id });
 
     service.nextTurn(characters);
-    expect(service.turnState()).toEqual({ round: 2, activeKey: player.key });
+    expect(service.turnState()).toEqual({ round: 2, activeId: player.id });
   });
 
   it('updates combat and turn signals and resets them when combat ends', () => {
@@ -36,14 +36,14 @@ describe('CombatService', () => {
     service.startCombat([player]);
 
     expect(service.isOnCombat()).toBeTrue();
-    expect(service.turnState()).toEqual({ round: 1, activeKey: player.key });
+    expect(service.turnState()).toEqual({ round: 1, activeId: player.id });
 
     service.nextTurn([player]);
-    expect(service.turnState()).toEqual({ round: 2, activeKey: player.key });
+    expect(service.turnState()).toEqual({ round: 2, activeId: player.id });
 
     service.finishCombat();
     expect(service.isOnCombat()).toBeFalse();
-    expect(service.turnState()).toEqual({ round: 1, activeKey: null });
+    expect(service.turnState()).toEqual({ round: 1, activeId: null });
   });
 
   it('reloads valid external state and rejects invalid stored values', () => {
@@ -56,14 +56,14 @@ describe('CombatService', () => {
     service.reload();
 
     expect(service.isOnCombat()).toBeTrue();
-    expect(service.turnState()).toEqual({ round: 5, activeKey: 'player:aria' });
+    expect(service.turnState()).toEqual({ round: 5, activeId: 'player:aria' });
 
     localStorage.setItem('pnp-combat-active', 'yes');
     localStorage.setItem('pnp-combat-turn', JSON.stringify({ round: 0, activeKey: 10 }));
     service.reload();
 
     expect(service.isOnCombat()).toBeFalse();
-    expect(service.turnState()).toEqual({ round: 1, activeKey: null });
+    expect(service.turnState()).toEqual({ round: 1, activeId: null });
   });
 
   it('falls back to the first eligible participant when the active key is invalid', () => {
@@ -72,13 +72,13 @@ describe('CombatService', () => {
     service.startCombat([player, monster]);
     localStorage.setItem(
       'pnp-combat-turn',
-      JSON.stringify({ round: 4, activeKey: 'monster:99' }),
+      JSON.stringify({ round: 4, activeId: 'missing-id' }),
     );
     service.reload();
 
     service.nextTurn([player, monster]);
 
-    expect(service.turnState()).toEqual({ round: 4, activeKey: player.key });
+    expect(service.turnState()).toEqual({ round: 4, activeId: player.id });
   });
 
   it('leaves turn state unchanged when no participant can take a turn', () => {
@@ -87,7 +87,7 @@ describe('CombatService', () => {
 
     service.nextTurn([defeated]);
 
-    expect(service.turnState()).toEqual({ round: 1, activeKey: null });
+    expect(service.turnState()).toEqual({ round: 1, activeId: null });
   });
 
   it('restores turn state from local storage', () => {
@@ -96,7 +96,7 @@ describe('CombatService', () => {
 
     expect(new CombatService(storage).turnState()).toEqual({
       round: 1,
-      activeKey: player.key,
+      activeId: player.id,
     });
   });
 
@@ -108,6 +108,6 @@ describe('CombatService', () => {
 
     expect(service.isOnCombat()).toBeFalse();
     expect(localStorage.getItem('pnp-combat-turn')).toBeNull();
-    expect(service.turnState()).toEqual({ round: 1, activeKey: null });
+    expect(service.turnState()).toEqual({ round: 1, activeId: null });
   });
 });

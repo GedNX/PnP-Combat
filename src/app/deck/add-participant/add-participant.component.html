@@ -49,12 +49,12 @@
               <span>GE-Mod. neue Figur (erforderlich)</span>
               <input type="number" [formField]="participantForm.dexterity" />
             </label>
-            @for (tied of tiedDexterityParticipants(); track tied.key) {
+            @for (tied of tiedDexterityParticipants(); track tied.id) {
               <label class="placement-field">
                 <span>GE-Mod. {{ tied.name }} (erforderlich)</span>
                 <input
                   type="number"
-                  [formField]="participantForm.tiedDexterity[tied.key]"
+                  [formField]="participantForm.tiedDexterity[tied.id]"
                 />
               </label>
             }
@@ -63,10 +63,10 @@
       } @else {
         <label class="placement-field">
           <span>Direkt nach (erforderlich)</span>
-          <select [formField]="participantForm.leaderKey">
+          <select [formField]="participantForm.leaderId">
             <option value="">Teilnehmer auswählen …</option>
-            @for (character of characters(); track character.key) {
-              <option [value]="character.key">
+            @for (character of characters(); track character.id) {
+              <option [value]="character.id">
                 {{ character.name }}
                 @if (monsterNumber(character) !== null) {
                   (#{{ monsterNumber(character) }})

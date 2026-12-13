@@ -36,7 +36,7 @@ describe('CombatControlsComponent', () => {
     localStorage.setItem(
       'pnp-combat-session',
       JSON.stringify([
-        { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: 12 },
+        { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: 12, id: 'aria-id' },
       ]),
     );
     await createComponent(true);
@@ -58,12 +58,12 @@ describe('CombatControlsComponent', () => {
     localStorage.setItem(
       'pnp-combat-session',
       JSON.stringify([
-        { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: 12 },
+        { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: 12, id: 'aria-id' },
       ]),
     );
     localStorage.setItem(
       'pnp-combat-turn',
-      JSON.stringify({ round: 1, activeKey: 'player:aria' }),
+      JSON.stringify({ round: 1, activeId: 'aria-id' }),
     );
     await createComponent(true);
     const overlay = document.createElement('div');
@@ -81,7 +81,7 @@ describe('CombatControlsComponent', () => {
     expect(event.defaultPrevented).toBeFalse();
     expect(combatService.turnState()).toEqual({
       round: 1,
-      activeKey: 'player:aria',
+      activeId: 'aria-id',
     });
     overlay.remove();
   });

@@ -1,5 +1,10 @@
 import { Injectable, signal } from '@angular/core';
-import { Character, MonsterTemplate, PlayerTemplate } from '../model/character.model';
+import {
+  Character,
+  legacyCharacterKey,
+  MonsterTemplate,
+  PlayerTemplate,
+} from '../model/character.model';
 import { CharacterLibraryService, LibraryFormat, LibraryImportMode } from './character-library.service';
 import { CharacterStorageService } from './character-storage.service';
 import { CombatService } from './combat.service';
@@ -14,7 +19,7 @@ export type CombatPlacement =
       dexterityModifier: number | null;
       tiedDexterity?: Record<string, number>;
     }
-  | { kind: 'after'; leaderKey: string };
+  | { kind: 'after'; leaderId: string };
 
 export interface PlacementValidation {
   initiative: number | null;
@@ -40,6 +45,12 @@ export class CharacterService {
     private readonly combat: CombatService,
   ) {
     this.setCharacters(storage.loadCurrentCharacters(combat.isOnCombat()));
+    const activeId = combat.turnState().activeId;
+    const legacyActiveCharacter = activeId && !this.find(activeId)
+      ? this.characters().find((character) => legacyCharacterKey(character) === activeId)
+      : undefined;
+    if (activeId && legacyActiveCharacter)
+      combat.replaceActiveId(activeId, legacyActiveCharacter.id);
     this.syncLibrary();
   }
 
@@ -51,8 +62,8 @@ export class CharacterService {
     this.commitCharacters(this.sorted(this.characters()));
   }
 
-  find(key: string): Character | undefined {
-    return this.characters().find((character) => character.key === key);
+  find(id: string): Character | undefined {
+    return this.characters().find((character) => character.id === id);
   }
 
   initiativeTies(initiative: number, exclude?: Character): Character[] {
@@ -60,12 +71,12 @@ export class CharacterService {
       (character) =>
         character !== exclude &&
         character.initiative === initiative &&
-        (!character.followsKey || !this.find(character.followsKey)),
+        (!character.followsId || !this.find(character.followsId)),
     );
   }
 
   isActiveFollower(character: Character): boolean {
-    return character.followsKey !== null && this.find(character.followsKey) !== undefined;
+    return character.followsId !== null && this.find(character.followsId) !== undefined;
   }
 
   needsDexterityModifier(character: Character): boolean {
@@ -105,12 +116,12 @@ export class CharacterService {
     const tiedWithoutDexterity = ties.filter((character) => character.dexterityModifier === null);
     const tiedDexterity: Record<string, number> = {};
     tiedWithoutDexterity.forEach((character) => {
-      const value = parseOptionalNumber(input.tiedDexterity?.[character.key]);
-      if (value !== null) tiedDexterity[character.key] = value;
+      const value = parseOptionalNumber(input.tiedDexterity?.[character.id]);
+      if (value !== null) tiedDexterity[character.id] = value;
     });
     const error = ties.length > 0 && (
       dexterityModifier === null ||
-      tiedWithoutDexterity.some((character) => tiedDexterity[character.key] === undefined)
+      tiedWithoutDexterity.some((character) => tiedDexterity[character.id] === undefined)
     ) ? 'dexterity' : null;
 
     return { initiative, ties, tiedWithoutDexterity, dexterityModifier, tiedDexterity, error };
@@ -129,14 +140,14 @@ export class CharacterService {
       character.setInitiative(validation.initiative);
       character.dexterityModifier = validation.dexterityModifier;
       validation.tiedWithoutDexterity.forEach((tiedCharacter) => {
-        const dexterityModifier = validation.tiedDexterity[tiedCharacter.key];
+        const dexterityModifier = validation.tiedDexterity[tiedCharacter.id];
         changes.push([tiedCharacter, (participant) => participant.dexterityModifier = dexterityModifier]);
       });
     } else {
-      const leader = this.find(placement.leaderKey);
+      const leader = this.find(placement.leaderId);
       if (leader) {
         character.setInitiative(leader.initiative);
-        character.followsKey = leader.key;
+        character.followsId = leader.id;
       }
     }
 
@@ -152,7 +163,7 @@ export class CharacterService {
     const characters = this.patch(
       this.characters(),
       this.characters().map((character) => [character, (participant: Character) => {
-        participant.followsKey = null;
+        participant.followsId = null;
         if (participant.isPlayer) participant.setInitiative(-1);
       }]),
     );
@@ -192,6 +203,11 @@ export class CharacterService {
 
   remove(character: Character): void {
     const characters = this.characters();
+    if (
+      this.combat.isOnCombat() &&
+      this.combat.turnState().activeId === character.id
+    )
+      this.combat.nextTurn(characters);
     const updated = characters.filter((participant) => participant !== character);
     if (updated.length !== characters.length) this.commitCharacters(updated);
   }
@@ -230,7 +246,7 @@ export class CharacterService {
     this.commitCharacters(this.patch(this.characters(), [
       [character, (participant) => {
         participant.maxHitPoint = maxHitPoint;
-        participant.hitPoint = maxHitPoint;
+        participant.setCurrentHitPoint(maxHitPoint);
       }],
     ]));
   }
@@ -240,7 +256,7 @@ export class CharacterService {
     if (!Number.isFinite(initiative) || (inCombat && initiative < 0)) return;
     const updated = this.patch(this.characters(), [
       [character, (participant) => {
-        if (inCombat && participant.initiative !== initiative) participant.followsKey = null;
+        if (inCombat && participant.initiative !== initiative) participant.followsId = null;
         participant.setInitiative(initiative);
       }],
     ]);
@@ -271,14 +287,14 @@ export class CharacterService {
 
     const changes: Array<[Character, (participant: Character) => void]> = [
       [character, (participant) => {
-        if (participant.initiative !== validation.initiative) participant.followsKey = null;
+        if (participant.initiative !== validation.initiative) participant.followsId = null;
         participant.setInitiative(validation.initiative as number);
         if (validation.ties.length > 0) participant.dexterityModifier = validation.dexterityModifier;
       }],
     ];
     if (validation.ties.length > 0) {
       validation.tiedWithoutDexterity.forEach((tied) => {
-        changes.push([tied, (participant) => participant.dexterityModifier = validation.tiedDexterity[tied.key]]);
+        changes.push([tied, (participant) => participant.dexterityModifier = validation.tiedDexterity[tied.id]]);
       });
     }
     this.commitCharacters(this.sorted(this.patch(this.characters(), changes)));
@@ -342,7 +358,7 @@ export class CharacterService {
       const leader = current(leaderOriginal);
       ordered.push(leader);
       originalOrder
-        .filter((character) => character.followsKey === leader.key)
+        .filter((character) => character.followsId === leader.id)
         .forEach((follower) => {
           const currentFollower = current(follower);
           if (currentFollower.initiative !== leader.initiative) {
@@ -356,9 +372,9 @@ export class CharacterService {
 
     const roots = originalOrder
       .filter((character) =>
-        !character.followsKey ||
-        !originalOrder.some((other) => other.key === character.followsKey) ||
-        character.key === character.followsKey,
+        !character.followsId ||
+        !originalOrder.some((other) => other.id === character.followsId) ||
+        character.id === character.followsId,
       )
       .sort(compareInitiative);
     roots.forEach(appendWithFollowers);

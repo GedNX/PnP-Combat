@@ -13,7 +13,7 @@ import { CombatService } from '../shared/combat.service';
 import {
   compareNames,
   monsterNumberOf,
-  resolveActiveKey,
+  resolveActiveId,
 } from '../shared/combat-rules';
 import { ThemeService } from '../shared/theme.service';
 import { AddParticipantComponent } from './add-participant/add-participant.component';
@@ -42,10 +42,10 @@ export class DeckComponent {
   protected readonly characters = this.characterService.characters;
   protected readonly onFight = this.combatService.isOnCombat;
   protected readonly addPanelOpen = signal(false);
-  private readonly activeParticipantKey = computed(() =>
-    resolveActiveKey(
+  private readonly activeParticipantId = computed(() =>
+    resolveActiveId(
       this.characters(),
-      this.combatService.turnState().activeKey,
+      this.combatService.turnState().activeId,
     ),
   );
 
@@ -67,7 +67,7 @@ export class DeckComponent {
   }
 
   protected isActive(character: Character) {
-    return this.onFight() && this.activeParticipantKey() === character.key;
+    return this.onFight() && this.activeParticipantId() === character.id;
   }
 
   protected preparationPlayers() {

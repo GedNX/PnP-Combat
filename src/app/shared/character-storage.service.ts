@@ -1,5 +1,11 @@
 import { Injectable } from '@angular/core';
-import { Character, MonsterTemplate, PlayerTemplate } from '../model/character.model';
+import {
+  Character,
+  createCharacterId,
+  legacyCharacterKey,
+  MonsterTemplate,
+  PlayerTemplate,
+} from '../model/character.model';
 import { BrowserStorageService, STORAGE_KEYS } from './browser-storage.service';
 
 @Injectable({ providedIn: 'root' })
@@ -55,8 +61,9 @@ export class CharacterStorageService {
     if (!valid) return null;
 
     const usedMonsterNumbers = new Set<number>();
+    const usedIds = new Set<string>();
     let nextMonsterNumber = 1;
-    return stored.map((item) => {
+    const characters = stored.map((item) => {
       let monsterNumber = typeof item.monsterNumber === 'number' &&
         Number.isInteger(item.monsterNumber) && item.monsterNumber > 0
         ? item.monsterNumber
@@ -70,11 +77,36 @@ export class CharacterStorageService {
       } else {
         monsterNumber = null;
       }
-      const character = new Character(item.name, item.maxHitPoint, item.isPlayer, item.dexterityModifier ?? null, monsterNumber);
+      let id = typeof item.id === 'string' && item.id.trim().length > 0 && !usedIds.has(item.id)
+        ? item.id
+        : createCharacterId();
+      while (usedIds.has(id)) id = createCharacterId();
+      usedIds.add(id);
+      const character = new Character(
+        item.name,
+        item.maxHitPoint,
+        item.isPlayer,
+        item.dexterityModifier ?? null,
+        monsterNumber,
+        id,
+      );
       character.initiative = typeof item.initiative === 'number' ? item.initiative : -1;
       character.status = typeof item.status === 'string' ? item.status : '';
-      character.followsKey = typeof item.followsKey === 'string' ? item.followsKey : null;
-      character.hitPoint = item.currentHitPoint ?? item.maxHitPoint;
+      character.setCurrentHitPoint(item.currentHitPoint ?? item.maxHitPoint);
+      return character;
+    });
+    const idsByLegacyKey = new Map<string, string>();
+    characters.forEach((character) => {
+      const legacyKey = legacyCharacterKey(character);
+      if (!idsByLegacyKey.has(legacyKey)) idsByLegacyKey.set(legacyKey, character.id);
+    });
+    return characters.map((character, index) => {
+      const item = stored[index];
+      character.followsId = typeof item.followsId === 'string' && item.followsId.trim().length > 0
+        ? item.followsId
+        : typeof item.followsKey === 'string'
+          ? idsByLegacyKey.get(item.followsKey) ?? null
+          : null;
       return character;
     });
   }

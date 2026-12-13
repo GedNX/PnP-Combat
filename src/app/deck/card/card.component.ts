@@ -111,8 +111,8 @@ export class CardComponent {
       tiedDexterity: Object.fromEntries(
         this.characterService
           .characters()
-          .filter((participant) => participant.key !== character.key)
-          .map((participant) => [participant.key, '']),
+          .filter((participant) => participant.id !== character.id)
+          .map((participant) => [participant.id, '']),
       ),
     });
     this.showEditorConflict.set(false);
@@ -162,9 +162,9 @@ export class CardComponent {
   }
 
   followingName(): string | null {
-    const followsKey = this.character().followsKey;
-    if (!followsKey) return null;
-    return this.characterService.find(followsKey)?.name ?? followsKey;
+    const followsId = this.character().followsId;
+    if (!followsId) return null;
+    return this.characterService.find(followsId)?.name ?? null;
   }
 
   isOnCombat(): boolean {

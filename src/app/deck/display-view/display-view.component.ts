@@ -21,7 +21,7 @@ import {
 import {
   compareNames,
   monsterNumberOf,
-  resolveActiveKey,
+  resolveActiveId,
 } from '../../shared/combat-rules';
 import { CharacterService } from '../../shared/character.service';
 import { CombatService } from '../../shared/combat.service';
@@ -45,10 +45,10 @@ export class DisplayViewComponent {
   protected readonly round = computed(
     () => this.combatService.turnState().round,
   );
-  protected readonly activeKey = computed(() =>
-    resolveActiveKey(
+  protected readonly activeId = computed(() =>
+    resolveActiveId(
       this.characters(),
-      this.combatService.turnState().activeKey,
+      this.combatService.turnState().activeId,
     ),
   );
   protected readonly displayRotation = signal<0 | 90 | 180 | 270>(
@@ -81,7 +81,7 @@ export class DisplayViewComponent {
   }
 
   protected isActive(character: Character) {
-    return this.onFight() && this.activeKey() === character.key;
+    return this.onFight() && this.activeId() === character.id;
   }
 
   protected rotateDisplay() {

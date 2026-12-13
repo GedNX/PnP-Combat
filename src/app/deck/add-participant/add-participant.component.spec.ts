@@ -139,7 +139,7 @@ describe('AddParticipantComponent', () => {
     const leaderSelect = element.querySelector<HTMLSelectElement>(
       '.placement-block select',
     ) as HTMLSelectElement;
-    leaderSelect.value = characterService.characters()[0].key;
+    leaderSelect.value = characterService.characters()[0].id;
     leaderSelect.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
     expect(addButton.disabled).toBeFalse();

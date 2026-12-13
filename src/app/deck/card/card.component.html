@@ -85,7 +85,7 @@
   }
   @if (!isOnCombat() || character().maxHitPoint !== null) {
     <div class="hp">
-      <span>TP</span><strong>{{ character().hitPoint ?? "—" }}</strong>
+      <span>TP</span><strong>{{ character().currentHitPoint ?? "—" }}</strong>
       @if (character().maxHitPoint !== null) {
         <small>/ {{ character().maxHitPoint }}</small>
       }
@@ -117,12 +117,12 @@
             (input)="clearEditorConflict()"
             (keydown.enter)="$event.preventDefault(); finishEditing()"
         /></label>
-        @for (tied of draftTiedWithoutDexterity(); track tied.key) {
+        @for (tied of draftTiedWithoutDexterity(); track tied.id) {
           <label
             ><span>GE-Mod. {{ tied.name }} (erforderlich)</span
             ><input
               type="number"
-              [formField]="editorForm.tiedDexterity[tied.key]"
+              [formField]="editorForm.tiedDexterity[tied.id]"
               (input)="clearEditorConflict()"
               (keydown.enter)="$event.preventDefault(); finishEditing()"
           /></label>

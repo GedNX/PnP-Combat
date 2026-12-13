@@ -8,11 +8,26 @@ export interface PlayerTemplate {
   maxHitPoint: number | null;
 }
 
+export function createCharacterId(): string {
+  const cryptoApi = globalThis.crypto;
+  if (typeof cryptoApi?.randomUUID === 'function') return cryptoApi.randomUUID();
+  if (typeof cryptoApi?.getRandomValues === 'function') {
+    try {
+      return Array.from(cryptoApi.getRandomValues(new Uint8Array(16)), (value) =>
+        value.toString(16).padStart(2, '0'),
+      ).join('');
+    } catch {
+      // Fall back when cryptographic randomness is unavailable.
+    }
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
 export class Character {
   public initiative: number = -1;
   public currentHitPoint: number | null;
   public status = '';
-  public followsKey: string | null = null;
+  public followsId: string | null = null;
 
   constructor(
     public name: string,
@@ -20,16 +35,10 @@ export class Character {
     public isPlayer: boolean,
     public dexterityModifier: number | null = null,
     public monsterNumber: number | null = null,
-  ) { this.currentHitPoint = maxHitPoint; }
-
-  get key(): string {
-    return this.isPlayer
-      ? `player:${this.name.trim().toLowerCase()}`
-      : `monster:${this.monsterNumber}`;
+    public id: string = createCharacterId(),
+  ) {
+    this.currentHitPoint = maxHitPoint;
   }
-
-  get hitPoint(): number | null { return this.currentHitPoint; }
-  set hitPoint(value: number | null) { this.currentHitPoint = value === null ? null : Math.max(0, value); }
 
   get isDying(): boolean { return this.isPlayer && this.currentHitPoint === 0; }
   get isDead(): boolean { return !this.isPlayer && this.currentHitPoint === 0; }
@@ -43,12 +52,17 @@ export class Character {
       this.isPlayer,
       this.dexterityModifier,
       this.monsterNumber,
+      this.id,
     );
     character.initiative = this.initiative;
     character.currentHitPoint = this.currentHitPoint;
     character.status = this.status;
-    character.followsKey = this.followsKey;
+    character.followsId = this.followsId;
     return character;
+  }
+
+  setCurrentHitPoint(value: number | null) {
+    this.currentHitPoint = value === null ? null : Math.max(0, value);
   }
 
   setInitiative(initiative: number) {
@@ -56,10 +70,20 @@ export class Character {
   }
 
   takeDamage(amount: number) {
-    if (this.currentHitPoint !== null) this.currentHitPoint = Math.max(0, this.currentHitPoint - Math.max(0, amount));
+    if (this.currentHitPoint !== null)
+      this.setCurrentHitPoint(this.currentHitPoint - Math.max(0, amount));
   }
 
   heal(amount: number) {
-    if (this.currentHitPoint !== null && this.maxHitPoint !== null) this.currentHitPoint = Math.min(this.maxHitPoint, this.currentHitPoint + Math.max(0, amount));
+    if (this.currentHitPoint !== null && this.maxHitPoint !== null)
+      this.setCurrentHitPoint(
+        Math.min(this.maxHitPoint, this.currentHitPoint + Math.max(0, amount)),
+      );
   }
+}
+
+export function legacyCharacterKey(character: Character): string {
+  return character.isPlayer
+    ? `player:${character.name.trim().toLowerCase()}`
+    : `monster:${character.monsterNumber}`;
 }

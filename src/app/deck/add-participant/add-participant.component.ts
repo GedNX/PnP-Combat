@@ -58,7 +58,7 @@ export class AddParticipantComponent {
         this.model().placementKind === 'initiative' &&
         this.combatPlacement().ties.length > 0,
     });
-    required(path.leaderKey, {
+    required(path.leaderId, {
       when: () => this.onFight() && this.model().placementKind === 'after',
     });
     validate(path.maxHitPoints, ({ value }) =>
@@ -91,7 +91,7 @@ export class AddParticipantComponent {
       return false;
     if (!this.onFight()) return true;
     if (model.placementKind === 'after')
-      return this.characterService.find(model.leaderKey) !== undefined;
+      return this.characterService.find(model.leaderId) !== undefined;
     return this.combatPlacement().error === null;
   });
   protected pendingLibrary = signal(false);
@@ -118,7 +118,7 @@ export class AddParticipantComponent {
       initiative: '',
       dexterity: '',
       tiedDexterity: {},
-      leaderKey: '',
+      leaderId: '',
     }));
   }
 
@@ -129,7 +129,7 @@ export class AddParticipantComponent {
     const tiedDexterity = Object.fromEntries(
       this.characterService
         .validatePlacement({ initiative, dexterity: '', tiedDexterity: {} })
-        .tiedWithoutDexterity.map((character) => [character.key, '']),
+        .tiedWithoutDexterity.map((character) => [character.id, '']),
     );
     this.model.update((model) => ({
       ...model,
@@ -173,7 +173,7 @@ export class AddParticipantComponent {
       } else {
         this.characterService.addCharacterInCombat(character, {
           kind: 'after',
-          leaderKey: model.leaderKey,
+          leaderId: model.leaderId,
         });
       }
       this.resetCombatAddForm();
@@ -230,9 +230,9 @@ export class AddParticipantComponent {
       initiative: '',
       dexterity: '',
       tiedDexterity: Object.fromEntries(
-        this.characters().map((character) => [character.key, '']),
+        this.characters().map((character) => [character.id, '']),
       ),
-      leaderKey: '',
+      leaderId: '',
     }));
     this.pendingLibrary.set(false);
   }
@@ -246,9 +246,9 @@ export class AddParticipantComponent {
       initiative: '',
       dexterity: '',
       tiedDexterity: Object.fromEntries(
-        this.characters().map((character) => [character.key, '']),
+        this.characters().map((character) => [character.id, '']),
       ),
-      leaderKey: '',
+      leaderId: '',
     };
   }
 }
@@ -261,5 +261,5 @@ interface AddParticipantModel {
   initiative: string;
   dexterity: string;
   tiedDexterity: Record<string, string>;
-  leaderKey: string;
+  leaderId: string;
 }

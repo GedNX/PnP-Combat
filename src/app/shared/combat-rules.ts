@@ -37,17 +37,17 @@ export function parseHitPoints(
     : { valid: false, value: null };
 }
 
-export function firstEligibleKey(characters: Character[]): string | null {
-  return characters.find((character) => character.canTakeTurn)?.key ?? null;
+export function firstEligibleId(characters: Character[]): string | null {
+  return characters.find((character) => character.canTakeTurn)?.id ?? null;
 }
 
-export function resolveActiveKey(
+export function resolveActiveId(
   characters: Character[],
-  activeKey: string | null,
+  activeId: string | null,
 ): string | null {
-  if (activeKey && characters.some((character) => character.key === activeKey))
-    return activeKey;
-  return firstEligibleKey(characters);
+  if (activeId && characters.some((character) => character.id === activeId))
+    return activeId;
+  return firstEligibleId(characters);
 }
 
 export function compareNames(nameA: string, nameB: string): number {

@@ -67,7 +67,7 @@
       </div>
       @if (onFight()) {
         <div class="cards in-combat">
-          @for (character of characters(); track character.name + $index) {
+          @for (character of characters(); track character.id) {
             <app-card
               [character]="character"
               [monsterNumber]="monsterNumber(character)"
@@ -84,7 +84,7 @@
             <div class="cards">
               @for (
                 character of preparationPlayers();
-                track character.name + $index
+                track character.id
               ) {
                 <app-card
                   [character]="character"
@@ -100,7 +100,7 @@
             <div class="cards">
               @for (
                 character of preparationMonsters();
-                track character.name + $index
+                track character.id
               ) {
                 <app-card
                   [character]="character"

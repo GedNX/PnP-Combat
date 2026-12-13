@@ -72,7 +72,7 @@ describe('CharacterStorageService', () => {
         followsKey: 'player:ada',
         currentHitPoint: 8,
       },
-      { name: 'Ada', maxHitPoint: null, isPlayer: true, monsterNumber: 99 },
+      { name: 'Ada', maxHitPoint: null, isPlayer: true, monsterNumber: 99, id: 'ada-id' },
     ]);
 
     const characters = service.loadCurrentCharacters(false);
@@ -86,11 +86,12 @@ describe('CharacterStorageService', () => {
       dexterityModifier: 2,
       initiative: 15,
       status: 'Ready',
-      followsKey: 'player:ada',
+      followsId: 'ada-id',
       currentHitPoint: 8,
     }));
     expect(characters[1]).toEqual(jasmine.objectContaining({
       name: 'Ada',
+      id: 'ada-id',
       isPlayer: true,
       monsterNumber: null,
       currentHitPoint: null,
@@ -164,6 +165,20 @@ describe('CharacterStorageService', () => {
     expect(character.status).toBe('');
     expect(character.currentHitPoint).toBe(20);
     expect(character.dexterityModifier).toBe(1);
+  });
+
+  it('creates unique ids when persisted ids are missing or duplicated', () => {
+    store('pnp-combat-preparation', [
+      { name: 'First', maxHitPoint: 10, isPlayer: false, id: 'shared-id' },
+      { name: 'Second', maxHitPoint: 10, isPlayer: false, id: 'shared-id' },
+      { name: 'Third', maxHitPoint: 10, isPlayer: false },
+    ]);
+
+    const ids = service.loadCurrentCharacters(false).map((character) => character.id);
+
+    expect(ids[0]).toBe('shared-id');
+    expect(new Set(ids).size).toBe(3);
+    expect(ids.every((id) => id.trim().length > 0)).toBeTrue();
   });
 
   it('clears the combat session', () => {

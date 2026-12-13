@@ -17,8 +17,8 @@ describe('DeckComponent', () => {
     fixture.detectChanges();
   };
 
-  const activeKey = () =>
-    JSON.parse(localStorage.getItem('pnp-combat-turn') ?? 'null')?.activeKey;
+  const activeId = () =>
+    JSON.parse(localStorage.getItem('pnp-combat-turn') ?? 'null')?.activeId;
 
   const pressSpace = (target: EventTarget) => {
     const event = new KeyboardEvent('keydown', {
@@ -49,13 +49,13 @@ describe('DeckComponent', () => {
       localStorage.setItem(
         'pnp-combat-session',
         JSON.stringify([
-          { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: 15 },
-          { name: 'Goblin', maxHitPoint: 7, isPlayer: false, initiative: 10, monsterNumber: 1 },
+          { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: 15, id: 'aria-id' },
+          { name: 'Goblin', maxHitPoint: 7, isPlayer: false, initiative: 10, monsterNumber: 1, id: 'goblin-id' },
         ]),
       );
       localStorage.setItem(
         'pnp-combat-turn',
-        JSON.stringify({ round: 1, activeKey: 'player:aria' }),
+        JSON.stringify({ round: 1, activeId: 'aria-id' }),
       );
       await createComponent();
     });
@@ -64,7 +64,7 @@ describe('DeckComponent', () => {
       const event = pressSpace(document.body);
 
       expect(event.defaultPrevented).toBeTrue();
-      expect(activeKey()).toBe('monster:1');
+      expect(activeId()).toBe('goblin-id');
     });
 
     it('reactively updates the round and active card after turn changes', () => {
@@ -91,7 +91,7 @@ describe('DeckComponent', () => {
       pressSpace(input);
       pressSpace(button);
 
-      expect(activeKey()).toBe('player:aria');
+      expect(activeId()).toBe('aria-id');
       input.remove();
       button.remove();
     });
@@ -104,7 +104,7 @@ describe('DeckComponent', () => {
         new KeyboardEvent('keydown', { key: ' ', code: 'Space', repeat: true, bubbles: true }),
       );
 
-      expect(activeKey()).toBe('player:aria');
+      expect(activeId()).toBe('aria-id');
     });
   });
 
@@ -124,14 +124,14 @@ describe('DeckComponent', () => {
     localStorage.setItem(
       'pnp-combat-preparation',
       JSON.stringify([
-        { name: 'Leader', maxHitPoint: null, isPlayer: true, initiative: 12 },
+        { name: 'Leader', maxHitPoint: null, isPlayer: true, initiative: 12, id: 'leader-id' },
         {
           name: 'Follower',
           maxHitPoint: 8,
           isPlayer: false,
           initiative: 12,
           monsterNumber: 1,
-          followsKey: 'player:leader',
+          followsId: 'leader-id',
         },
       ]),
     );

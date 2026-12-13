@@ -1,10 +1,10 @@
 import { Character } from '../model/character.model';
 import {
-  firstEligibleKey,
+  firstEligibleId,
   parseHitPoints,
   parseInitiative,
   parseOptionalNumber,
-  resolveActiveKey,
+  resolveActiveId,
 } from './combat-rules';
 
 describe('combat rules', () => {
@@ -51,23 +51,23 @@ describe('combat rules', () => {
   });
 
   describe('active participant selection', () => {
-    it('prefers a stored key that still exists', () => {
+    it('prefers a stored id that still exists', () => {
       const defeated = new Character('Defeated', 0, false, null, 1);
-      expect(resolveActiveKey([defeated], defeated.key)).toBe(defeated.key);
+      expect(resolveActiveId([defeated], defeated.id)).toBe(defeated.id);
     });
 
-    it('falls back to the first eligible participant for a missing key', () => {
+    it('falls back to the first eligible participant for a missing id', () => {
       const defeated = new Character('Defeated', 0, false, null, 1);
       const player = new Character('Player', null, true);
-      expect(resolveActiveKey([defeated, player], 'missing:key')).toBe(player.key);
-      expect(firstEligibleKey([defeated, player])).toBe(player.key);
+      expect(resolveActiveId([defeated, player], 'missing:id')).toBe(player.id);
+      expect(firstEligibleId([defeated, player])).toBe(player.id);
     });
 
     it('returns null when the list is empty or nobody is eligible', () => {
       const defeated = new Character('Defeated', 0, false, null, 1);
-      expect(resolveActiveKey([], 'missing:key')).toBeNull();
-      expect(resolveActiveKey([defeated], null)).toBeNull();
-      expect(firstEligibleKey([defeated])).toBeNull();
+      expect(resolveActiveId([], 'missing:id')).toBeNull();
+      expect(resolveActiveId([defeated], null)).toBeNull();
+      expect(firstEligibleId([defeated])).toBeNull();
     });
   });
 });

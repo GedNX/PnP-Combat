@@ -87,7 +87,7 @@ describe('CardComponent', () => {
       {
         name: 'Goblin',
         maxHitPoint: 7,
-        hitPoint: 7,
+        currentHitPoint: 7,
         isPlayer: false,
         initiative: 10,
         monsterNumber: 1,
@@ -119,7 +119,7 @@ describe('CardComponent', () => {
           {
             name: 'Goblin',
             maxHitPoint: 7,
-            hitPoint: 7,
+            currentHitPoint: 7,
             isPlayer: false,
             initiative: 10,
             monsterNumber: 1,
@@ -282,7 +282,7 @@ describe('CardComponent', () => {
       (element().querySelector('.btn-heal') as HTMLButtonElement).click();
       fixture.detectChanges();
 
-      expect(characterService.characters()[0].hitPoint).toBe(3);
+      expect(characterService.characters()[0].currentHitPoint).toBe(3);
       expect(
         (element().querySelector('.btn-danger') as HTMLButtonElement).disabled,
       ).toBeFalse();
@@ -336,7 +336,7 @@ describe('CardComponent', () => {
       ).toBeFalse();
 
       component.heal('3');
-      expect(characterService.characters()[0].hitPoint).toBe(0);
+      expect(characterService.characters()[0].currentHitPoint).toBe(0);
     });
 
     it('closes the initiative editor when damage reduces HP to zero', async () => {
@@ -358,7 +358,7 @@ describe('CardComponent', () => {
       (element().querySelector('.btn-danger') as HTMLButtonElement).click();
       fixture.detectChanges();
 
-      expect(characterService.characters()[0].hitPoint).toBe(0);
+      expect(characterService.characters()[0].currentHitPoint).toBe(0);
       expect(editor()).toBeNull();
     });
 
@@ -378,7 +378,7 @@ describe('CardComponent', () => {
       input.value = '3';
       pressEnter(input);
 
-      expect(characterService.characters()[0].hitPoint).toBe(0);
+      expect(characterService.characters()[0].currentHitPoint).toBe(0);
     });
   });
 });
