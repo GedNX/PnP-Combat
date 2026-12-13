@@ -35,14 +35,14 @@ describe('CombatService', () => {
     const player = new Character('Player', null, true);
     service.startCombat([player]);
 
-    expect(service.isOnCombat()).toBeTrue();
+    expect(service.isOnCombat()).toBe(true);
     expect(service.turnState()).toEqual({ round: 1, activeId: player.id });
 
     service.nextTurn([player]);
     expect(service.turnState()).toEqual({ round: 2, activeId: player.id });
 
     service.finishCombat();
-    expect(service.isOnCombat()).toBeFalse();
+    expect(service.isOnCombat()).toBe(false);
     expect(service.turnState()).toEqual({ round: 1, activeId: null });
   });
 
@@ -55,7 +55,7 @@ describe('CombatService', () => {
 
     service.reload();
 
-    expect(service.isOnCombat()).toBeTrue();
+    expect(service.isOnCombat()).toBe(true);
     expect(service.turnState()).toEqual({ round: 5, activeId: 'player:aria' });
 
     localStorage.setItem('pnp-combat-active', 'yes');
@@ -65,7 +65,7 @@ describe('CombatService', () => {
     );
     service.reload();
 
-    expect(service.isOnCombat()).toBeFalse();
+    expect(service.isOnCombat()).toBe(false);
     expect(service.turnState()).toEqual({ round: 1, activeId: null });
   });
 
@@ -121,7 +121,7 @@ describe('CombatService', () => {
 
     service.finishCombat();
 
-    expect(service.isOnCombat()).toBeFalse();
+    expect(service.isOnCombat()).toBe(false);
     expect(localStorage.getItem('pnp-combat-turn')).toBeNull();
     expect(service.turnState()).toEqual({ round: 1, activeId: null });
   });

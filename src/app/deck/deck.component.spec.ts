@@ -35,6 +35,7 @@ describe('DeckComponent', () => {
     localStorage.clear();
   });
   afterEach(() => {
+    vi.restoreAllMocks();
     localStorage.clear();
   });
 
@@ -76,7 +77,7 @@ describe('DeckComponent', () => {
     it('advances to the next turn when space is pressed', () => {
       const event = pressSpace(document.body);
 
-      expect(event.defaultPrevented).toBeTrue();
+      expect(event.defaultPrevented).toBe(true);
       expect(activeId()).toBe('goblin-id');
     });
 
@@ -143,7 +144,7 @@ describe('DeckComponent', () => {
 
   it('opens the display route in a popup', async () => {
     await createComponent();
-    const open = spyOn(window, 'open');
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
 
     (fixture.nativeElement as HTMLElement)
       .querySelector<HTMLButtonElement>(
@@ -151,8 +152,9 @@ describe('DeckComponent', () => {
       )
       ?.click();
 
-    expect(open.calls.mostRecent().args[0]).toMatch(/#\/display$/);
-    expect(open.calls.mostRecent().args[0]).not.toContain('?display');
+    const popupUrl = open.mock.lastCall?.[0];
+    expect(popupUrl).toMatch(/#\/display$/);
+    expect(popupUrl).not.toContain('?display');
   });
 
   it('allows starting combat when equal-initiative participants are a leader and follower', async () => {
@@ -182,7 +184,7 @@ describe('DeckComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
         '.btn-start',
       )?.disabled,
-    ).toBeFalse();
+    ).toBe(false);
   });
 
   it('requires dexterity modifiers for equal-initiative independent participants', async () => {
@@ -199,7 +201,7 @@ describe('DeckComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
         '.btn-start',
       )?.disabled,
-    ).toBeTrue();
+    ).toBe(true);
   });
 
   it('does not overwrite an invalid stored roster during deck initialization', async () => {
@@ -248,7 +250,7 @@ describe('DeckComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
         '.btn-start',
       )?.disabled,
-    ).toBeTrue();
+    ).toBe(true);
   });
 
   it('ignores space outside of combat', async () => {

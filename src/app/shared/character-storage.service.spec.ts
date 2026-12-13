@@ -90,7 +90,7 @@ describe('CharacterStorageService', () => {
 
     expect(characters.length).toBe(2);
     expect(characters[0]).toEqual(
-      jasmine.objectContaining({
+      expect.objectContaining({
         name: 'Ogre',
         maxHitPoint: 20,
         isPlayer: false,
@@ -103,7 +103,7 @@ describe('CharacterStorageService', () => {
       }),
     );
     expect(characters[1]).toEqual(
-      jasmine.objectContaining({
+      expect.objectContaining({
         name: 'Ada',
         id: 'ada-id',
         isPlayer: true,
@@ -135,7 +135,7 @@ describe('CharacterStorageService', () => {
 
     store('pnp-combat-session', []);
     expect(service.loadCurrentCharacters(true)).toEqual([]);
-    expect(service.hasInvalidCurrentState).toBeFalse();
+    expect(service.hasInvalidCurrentState).toBe(false);
   });
 
   it('does not fall back or classify the active session as absent when it is invalid', () => {
@@ -147,7 +147,7 @@ describe('CharacterStorageService', () => {
     const raw = localStorage.getItem('pnp-combat-session');
 
     expect(service.loadCurrentCharacters(true)).toEqual([]);
-    expect(service.hasInvalidCurrentState).toBeTrue();
+    expect(service.hasInvalidCurrentState).toBe(true);
     expect(localStorage.getItem('pnp-combat-session')).toBe(raw);
   });
 
@@ -159,7 +159,7 @@ describe('CharacterStorageService', () => {
     localStorage.setItem('pnp-combat-session', '{broken');
 
     expect(service.loadCurrentCharacters(true)).toEqual([]);
-    expect(service.hasInvalidCurrentState).toBeTrue();
+    expect(service.hasInvalidCurrentState).toBe(true);
     expect(localStorage.getItem('pnp-combat-session')).toBe('{broken');
   });
 
@@ -227,7 +227,7 @@ describe('CharacterStorageService', () => {
 
     expect(ids[0]).toBe('shared-id');
     expect(new Set(ids).size).toBe(3);
-    expect(ids.every((id) => id.trim().length > 0)).toBeTrue();
+    expect(ids.every((id) => id.trim().length > 0)).toBe(true);
   });
 
   it('rejects stale participant snapshots instead of overwriting a newer write', () => {
@@ -241,10 +241,10 @@ describe('CharacterStorageService', () => {
 
     expect(
       first.savePreparation([new Character('First edit', 10, false)]),
-    ).toBeTrue();
+    ).toBe(true);
     expect(
       second.savePreparation([new Character('Stale edit', 10, false)]),
-    ).toBeFalse();
+    ).toBe(false);
     expect(
       service.loadCurrentCharacters(false).map((character) => character.name),
     ).toEqual(['First edit']);

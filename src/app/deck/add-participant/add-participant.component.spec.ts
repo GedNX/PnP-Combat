@@ -66,7 +66,7 @@ describe('AddParticipantComponent', () => {
 
     expect(
       (element.querySelector('.add-form .btn') as HTMLButtonElement).disabled,
-    ).toBeTrue();
+    ).toBe(true);
   });
 
   it('rejects a player name already stored in the library', async () => {
@@ -99,7 +99,7 @@ describe('AddParticipantComponent', () => {
     );
     expect(
       (element.querySelector('.add-form .btn') as HTMLButtonElement).disabled,
-    ).toBeTrue();
+    ).toBe(true);
   });
 
   it('requires a leader for after-placement and resets the form after adding', async () => {
@@ -134,7 +134,7 @@ describe('AddParticipantComponent', () => {
     const addButton = element.querySelector<HTMLButtonElement>(
       '.add-form .btn',
     ) as HTMLButtonElement;
-    expect(addButton.disabled).toBeTrue();
+    expect(addButton.disabled).toBe(true);
 
     const leaderSelect = element.querySelector<HTMLSelectElement>(
       '.placement-block select',
@@ -142,7 +142,7 @@ describe('AddParticipantComponent', () => {
     leaderSelect.value = characterService.characters()[0].id;
     leaderSelect.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    expect(addButton.disabled).toBeFalse();
+    expect(addButton.disabled).toBe(false);
 
     addButton.click();
     fixture.detectChanges();
@@ -159,7 +159,7 @@ describe('AddParticipantComponent', () => {
         ?.value,
     ).toBe('');
     expect(leaderSelect.value).toBe('');
-    expect(addButton.disabled).toBeTrue();
+    expect(addButton.disabled).toBe(true);
   });
 
   it('fills combat placement from the library and requires dexterity values for a tie', async () => {
@@ -196,13 +196,13 @@ describe('AddParticipantComponent', () => {
       '.add-form .btn',
     ) as HTMLButtonElement;
     expect(element.querySelectorAll('.tie-breakers input').length).toBe(2);
-    expect(addButton.disabled).toBeTrue();
+    expect(addButton.disabled).toBe(true);
     const tieInputs = element.querySelectorAll<HTMLInputElement>(
       '.tie-breakers input',
     );
     enterValue(tieInputs[0], '2');
     enterValue(tieInputs[1], '1');
-    expect(addButton.disabled).toBeFalse();
+    expect(addButton.disabled).toBe(false);
 
     addButton.click();
     fixture.detectChanges();

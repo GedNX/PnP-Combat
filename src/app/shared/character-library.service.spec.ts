@@ -12,6 +12,9 @@ describe('CharacterLibraryService', () => {
     storage = new CharacterStorageService(new BrowserStorageService());
     service = new CharacterLibraryService(storage);
   });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('loads saved templates from storage when constructed', () => {
     storage.saveMonsters([{ name: 'Ogre', maxHitPoint: 30 }]);
@@ -29,14 +32,14 @@ describe('CharacterLibraryService', () => {
     service = new CharacterLibraryService(storage);
 
     expect(service.createMonster('Ogre')).toEqual(
-      jasmine.objectContaining({
+      expect.objectContaining({
         name: 'Ogre',
         maxHitPoint: 30,
         isPlayer: false,
       }),
     );
     expect(service.createPlayer('Ada')).toEqual(
-      jasmine.objectContaining({
+      expect.objectContaining({
         name: 'Ada',
         maxHitPoint: null,
         isPlayer: true,
@@ -89,7 +92,10 @@ describe('CharacterLibraryService', () => {
 
     const exported = JSON.parse(service.export('json')) as {
       version: number;
-      monsters: { name: string; maxHitPoint: number }[];
+      monsters: {
+        name: string;
+        maxHitPoint: number;
+      }[];
       players: Record<string, unknown>[];
     };
 
@@ -108,7 +114,7 @@ describe('CharacterLibraryService', () => {
     );
 
     expect(exported).toContain('version: 1');
-    expect(imported.import(exported, 'replace')).toBeTrue();
+    expect(imported.import(exported, 'replace')).toBe(true);
     expect(imported.savedMonsters).toEqual([{ name: 'Ogre', maxHitPoint: 30 }]);
     expect(imported.savedPlayers).toEqual([{ name: 'Ada', maxHitPoint: null }]);
   });
@@ -126,7 +132,7 @@ describe('CharacterLibraryService', () => {
       players: [{ name: 'ADA', maxHitPoint: null }, { name: 'Borin' }],
     });
 
-    expect(service.import(content, 'add')).toBeTrue();
+    expect(service.import(content, 'add')).toBe(true);
 
     expect(service.savedMonsters).toEqual([
       { name: 'Ogre', maxHitPoint: 30 },
@@ -151,7 +157,7 @@ describe('CharacterLibraryService', () => {
       '  - name: Guest',
     ].join('\n');
 
-    expect(service.import(content, 'replace')).toBeTrue();
+    expect(service.import(content, 'replace')).toBe(true);
     expect(service.savedMonsters).toEqual([{ name: 'Troll', maxHitPoint: 44 }]);
     expect(service.savedPlayers).toEqual([
       { name: 'Guest', maxHitPoint: null },
@@ -170,7 +176,7 @@ describe('CharacterLibraryService', () => {
       ],
     });
 
-    expect(service.import(content, 'overwrite')).toBeTrue();
+    expect(service.import(content, 'overwrite')).toBe(true);
 
     expect(service.savedMonsters).toEqual([{ name: 'OGRE', maxHitPoint: 36 }]);
     expect(service.savedPlayers).toEqual([
@@ -192,7 +198,7 @@ describe('CharacterLibraryService', () => {
         }),
         'replace',
       ),
-    ).toBeTrue();
+    ).toBe(true);
 
     expect(service.savedMonsters).toEqual([{ name: 'Troll', maxHitPoint: 44 }]);
     expect(service.savedPlayers).toEqual([
@@ -213,7 +219,7 @@ describe('CharacterLibraryService', () => {
       new CharacterStorageService(new BrowserStorageService()),
     );
 
-    expect(imported.import(service.export('json'), 'replace')).toBeTrue();
+    expect(imported.import(service.export('json'), 'replace')).toBe(true);
     expect(imported.savedMonsters).toEqual(service.savedMonsters);
     expect(imported.savedPlayers).toEqual(service.savedPlayers);
   });
@@ -241,7 +247,7 @@ describe('CharacterLibraryService', () => {
     ];
 
     invalidDocuments.forEach((content) =>
-      expect(service.import(content, 'replace')).toBeFalse(),
+      expect(service.import(content, 'replace')).toBe(false),
     );
 
     expect(service.savedMonsters).toEqual(originalMonsters);
@@ -256,7 +262,7 @@ describe('CharacterLibraryService', () => {
         'monsters: [&m {name: Goblin, maxHitPoint: 7, self: *m}]\nplayers: []',
         'replace',
       ),
-    ).toBeTrue();
+    ).toBe(true);
 
     expect(service.savedMonsters).toEqual([{ name: 'Goblin', maxHitPoint: 7 }]);
     expect(storage.loadMonsters()).toEqual([
@@ -274,7 +280,7 @@ describe('CharacterLibraryService', () => {
       players: [],
     });
 
-    expect(service.import(content, 'replace')).toBeFalse();
+    expect(service.import(content, 'replace')).toBe(false);
     expect(service.savedMonsters).toEqual([]);
   });
 
@@ -283,11 +289,13 @@ describe('CharacterLibraryService', () => {
     service = new CharacterLibraryService(storage);
     const original = localStorage.getItem('pnp-combat-library');
     const setItem = Storage.prototype.setItem;
-    spyOn(Storage.prototype, 'setItem').and.callFake(function (key, value) {
-      if (key === 'pnp-combat-library')
-        throw new DOMException('Full', 'QuotaExceededError');
-      setItem.call(localStorage, key, value);
-    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
+      function (key, value) {
+        if (key === 'pnp-combat-library')
+          throw new DOMException('Full', 'QuotaExceededError');
+        setItem.call(localStorage, key, value);
+      },
+    );
 
     expect(
       service.import(
@@ -297,13 +305,13 @@ describe('CharacterLibraryService', () => {
         }),
         'replace',
       ),
-    ).toBeFalse();
+    ).toBe(false);
 
     expect(localStorage.getItem('pnp-combat-library')).toBe(original);
     expect(service.savedPlayers).toEqual([
       { name: 'Existing', maxHitPoint: null },
     ]);
-    expect(service.hasWriteError).toBeTrue();
+    expect(service.hasWriteError).toBe(true);
   });
 
   it('detects an import from another editor instead of overwriting its library', () => {
@@ -322,7 +330,7 @@ describe('CharacterLibraryService', () => {
         }),
         'add',
       ),
-    ).toBeTrue();
+    ).toBe(true);
     expect(
       second.import(
         JSON.stringify({
@@ -331,11 +339,11 @@ describe('CharacterLibraryService', () => {
         }),
         'add',
       ),
-    ).toBeFalse();
+    ).toBe(false);
 
     expect(
       new CharacterStorageService(new BrowserStorageService()).loadMonsters(),
     ).toEqual([{ name: 'Goblin', maxHitPoint: 7 }]);
-    expect(second.hasWriteError).toBeTrue();
+    expect(second.hasWriteError).toBe(true);
   });
 });

@@ -62,15 +62,20 @@ describe('LibraryPickerComponent', () => {
 
   it('hides already participating players and emits the selected template', () => {
     const element = fixture.nativeElement as HTMLElement;
-    let selected: { type: 'monster' | 'player'; name: string } | undefined;
+    let selected:
+      | {
+          type: 'monster' | 'player';
+          name: string;
+        }
+      | undefined;
     component.picked.subscribe((value) => (selected = value));
 
     (element.querySelector('.library-trigger') as HTMLButtonElement).click();
     fixture.detectChanges();
     const buttons = Array.from(element.querySelectorAll('.library-item'));
-    expect(
-      buttons.some((button) => button.textContent?.includes('Aria')),
-    ).toBeFalse();
+    expect(buttons.some((button) => button.textContent?.includes('Aria'))).toBe(
+      false,
+    );
     (
       buttons.find((button) =>
         button.textContent?.includes('Goblin'),

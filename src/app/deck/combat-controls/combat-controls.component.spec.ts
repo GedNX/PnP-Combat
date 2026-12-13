@@ -27,7 +27,7 @@ describe('CombatControlsComponent', () => {
       ?.click();
     fixture.detectChanges();
 
-    expect(combatService.isOnCombat()).toBeTrue();
+    expect(combatService.isOnCombat()).toBe(true);
     expect(localStorage.getItem('pnp-combat-active')).toBe('true');
   });
 
@@ -55,7 +55,7 @@ describe('CombatControlsComponent', () => {
     ).click();
     fixture.detectChanges();
 
-    expect(combatService.isOnCombat()).toBeFalse();
+    expect(combatService.isOnCombat()).toBe(false);
     expect(localStorage.getItem('pnp-combat-active')).toBe('false');
   });
 
@@ -90,7 +90,7 @@ describe('CombatControlsComponent', () => {
     });
     document.body.dispatchEvent(event);
 
-    expect(event.defaultPrevented).toBeFalse();
+    expect(event.defaultPrevented).toBe(false);
     expect(combatService.turnState()).toEqual({
       round: 1,
       activeId: 'aria-id',

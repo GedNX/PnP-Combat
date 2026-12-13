@@ -40,17 +40,17 @@ describe('CharacterService', () => {
     player.followsId = 'leader-id';
     const clone = player.clone();
 
-    expect(player.isDefeated).toBeTrue();
-    expect(player.canTakeTurn).toBeTrue();
+    expect(player.isDefeated).toBe(true);
+    expect(player.canTakeTurn).toBe(true);
     expect(clone).not.toBe(player);
     expect(clone).toEqual(player);
 
     const monster = new Character('Monster', 5, false, null, 1);
     monster.currentHitPoint = 0;
     monster.setCurrentHitPoint(-5);
-    expect(monster.isDefeated).toBeTrue();
+    expect(monster.isDefeated).toBe(true);
     expect(monster.currentHitPoint).toBe(0);
-    expect(monster.canTakeTurn).toBeFalse();
+    expect(monster.canTakeTurn).toBe(false);
   });
 
   it('sorts by initiative and uses dexterity to break ties', () => {
@@ -147,14 +147,14 @@ describe('CharacterService', () => {
     orphan.followsId = 'missing:leader';
     service.setCharacters([leader, follower, rival, orphan]);
 
-    expect(service.needsDexterityModifier(leader)).toBeTrue();
-    expect(service.needsDexterityModifier(follower)).toBeFalse();
-    expect(service.needsDexterityModifier(orphan)).toBeTrue();
-    expect(service.isActiveFollower(follower)).toBeTrue();
-    expect(service.isActiveFollower(orphan)).toBeFalse();
+    expect(service.needsDexterityModifier(leader)).toBe(true);
+    expect(service.needsDexterityModifier(follower)).toBe(false);
+    expect(service.needsDexterityModifier(orphan)).toBe(true);
+    expect(service.isActiveFollower(follower)).toBe(true);
+    expect(service.isActiveFollower(orphan)).toBe(false);
 
     service.setCharacters([leader]);
-    expect(service.needsDexterityModifier(leader)).toBeFalse();
+    expect(service.needsDexterityModifier(leader)).toBe(false);
   });
 
   it('validates initiative and all missing dexterity modifiers for placement', () => {
@@ -248,7 +248,7 @@ describe('CharacterService', () => {
         }),
         'add',
       ),
-    ).toBeTrue();
+    ).toBe(true);
 
     expect(service.savedMonsters()).toEqual([
       { name: 'Goblin', maxHitPoint: 7 },
@@ -360,7 +360,7 @@ describe('CharacterService', () => {
     );
     expect(
       persistedSession.every((character: { id?: string }) => !!character.id),
-    ).toBeTrue();
+    ).toBe(true);
     expect(
       JSON.parse(localStorage.getItem('pnp-combat-turn') ?? 'null'),
     ).toEqual({

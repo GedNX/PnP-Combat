@@ -10,3 +10,7 @@
 - bei gleichstand der Initiave gilt der Geschicklichkeits-Modifikator
 - Beim Start des Kampfes wird automtisch die Reihenfolge anhand der Initiave festgelegt
 - Schaden kann direkt eingetragen werden und der wird von der HP abgezogen
+
+## Tests
+
+Tests einmalig ausführen: `npm test -- --watch=false`.

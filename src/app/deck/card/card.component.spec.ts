@@ -327,24 +327,24 @@ describe('CardComponent', () => {
       expect(
         (element().querySelector('.damage-row input') as HTMLInputElement)
           .disabled,
-      ).toBeFalse();
+      ).toBe(false);
       expect(
         (element().querySelector('.btn-danger') as HTMLButtonElement).disabled,
-      ).toBeTrue();
+      ).toBe(true);
       expect(
         (element().querySelector('.btn-heal') as HTMLButtonElement).disabled,
-      ).toBeFalse();
+      ).toBe(false);
       expect(
         (element().querySelector('.initiative-chip') as HTMLButtonElement)
           .disabled,
-      ).toBeTrue();
+      ).toBe(true);
       expect(
         (
           element().querySelector(
             '.status-field textarea',
           ) as HTMLTextAreaElement
         ).disabled,
-      ).toBeFalse();
+      ).toBe(false);
       expect(element().querySelector('.participant-card.dying')).not.toBeNull();
     });
 
@@ -368,11 +368,11 @@ describe('CardComponent', () => {
       expect(characterService.characters()[0].currentHitPoint).toBe(3);
       expect(
         (element().querySelector('.btn-danger') as HTMLButtonElement).disabled,
-      ).toBeFalse();
+      ).toBe(false);
       expect(
         (element().querySelector('.initiative-chip') as HTMLButtonElement)
           .disabled,
-      ).toBeFalse();
+      ).toBe(false);
       expect(element().querySelector('.state-badge.dying')).toBeNull();
     });
 
@@ -399,24 +399,24 @@ describe('CardComponent', () => {
       expect(
         (element().querySelector('.damage-row input') as HTMLInputElement)
           .disabled,
-      ).toBeTrue();
+      ).toBe(true);
       expect(
         (element().querySelector('.btn-danger') as HTMLButtonElement).disabled,
-      ).toBeTrue();
+      ).toBe(true);
       expect(
         (element().querySelector('.btn-heal') as HTMLButtonElement).disabled,
-      ).toBeTrue();
+      ).toBe(true);
       expect(
         (element().querySelector('.initiative-chip') as HTMLButtonElement)
           .disabled,
-      ).toBeTrue();
+      ).toBe(true);
       expect(
         (
           element().querySelector(
             '.status-field textarea',
           ) as HTMLTextAreaElement
         ).disabled,
-      ).toBeFalse();
+      ).toBe(false);
 
       const input = element().querySelector(
         '.damage-row input',
