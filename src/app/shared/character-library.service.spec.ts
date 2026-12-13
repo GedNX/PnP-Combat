@@ -1,0 +1,208 @@
+import { Character } from '../model/character.model';
+import { CharacterLibraryService } from './character-library.service';
+import { CharacterStorageService } from './character-storage.service';
+
+describe('CharacterLibraryService', () => {
+  let storage: CharacterStorageService;
+  let service: CharacterLibraryService;
+
+  beforeEach(() => {
+    localStorage.clear();
+    storage = new CharacterStorageService();
+    service = new CharacterLibraryService(storage);
+  });
+
+  it('loads saved templates from storage when constructed', () => {
+    storage.saveMonsters([{ name: 'Ogre', maxHitPoint: 30 }]);
+    storage.savePlayers([{ name: 'Ada', maxHitPoint: null }]);
+
+    service = new CharacterLibraryService(storage);
+
+    expect(service.savedMonsters).toEqual([{ name: 'Ogre', maxHitPoint: 30 }]);
+    expect(service.savedPlayers).toEqual([{ name: 'Ada', maxHitPoint: null }]);
+  });
+
+  it('creates characters from known templates and returns null for unknown names', () => {
+    storage.saveMonsters([{ name: 'Ogre', maxHitPoint: 30 }]);
+    storage.savePlayers([{ name: 'Ada', maxHitPoint: null }]);
+    service = new CharacterLibraryService(storage);
+
+    expect(service.createMonster('Ogre')).toEqual(jasmine.objectContaining({
+      name: 'Ogre',
+      maxHitPoint: 30,
+      isPlayer: false,
+    }));
+    expect(service.createPlayer('Ada')).toEqual(jasmine.objectContaining({
+      name: 'Ada',
+      maxHitPoint: null,
+      isPlayer: true,
+    }));
+    expect(service.createMonster('Unknown')).toBeNull();
+    expect(service.createPlayer('Unknown')).toBeNull();
+  });
+
+  it('saves new monsters and updates existing names case-insensitively', () => {
+    storage.saveMonsters([{ name: 'Ogre', maxHitPoint: 30 }]);
+    service = new CharacterLibraryService(storage);
+
+    service.save(new Character('OGRE', 36, false));
+    service.save(new Character('Goblin', 7, false));
+
+    expect(service.savedMonsters).toEqual([
+      { name: 'Ogre', maxHitPoint: 36 },
+      { name: 'Goblin', maxHitPoint: 7 },
+    ]);
+    expect(new CharacterLibraryService(storage).savedMonsters).toEqual(service.savedMonsters);
+  });
+
+  it('does not save monsters without maximum hit points', () => {
+    service.save(new Character('Unknown HP', null, false));
+
+    expect(service.savedMonsters).toEqual([]);
+    expect(storage.loadMonsters()).toEqual([]);
+  });
+
+  it('saves players with null hit points and updates existing names case-insensitively', () => {
+    storage.savePlayers([{ name: 'Ada', maxHitPoint: 10 }]);
+    service = new CharacterLibraryService(storage);
+
+    service.save(new Character('ADA', null, true));
+    service.save(new Character('Borin', 18, true));
+
+    expect(service.savedPlayers).toEqual([
+      { name: 'Ada', maxHitPoint: null },
+      { name: 'Borin', maxHitPoint: 18 },
+    ]);
+    expect(storage.loadPlayers()).toEqual(service.savedPlayers);
+  });
+
+  it('exports JSON with version 1 and omits maximum hit points for players without them', () => {
+    service.savedMonsters.push({ name: 'Ogre', maxHitPoint: 30 });
+    service.savedPlayers.push({ name: 'Ada', maxHitPoint: null });
+
+    const exported = JSON.parse(service.export('json')) as {
+      version: number;
+      monsters: { name: string; maxHitPoint: number }[];
+      players: Record<string, unknown>[];
+    };
+
+    expect(exported.version).toBe(1);
+    expect(exported.monsters).toEqual([{ name: 'Ogre', maxHitPoint: 30 }]);
+    expect(exported.players).toEqual([{ name: 'Ada' }]);
+    expect(exported.players[0]['maxHitPoint']).toBeUndefined();
+  });
+
+  it('exports YAML that can be imported with versioned templates and players without hit points', () => {
+    service.savedMonsters.push({ name: 'Ogre', maxHitPoint: 30 });
+    service.savedPlayers.push({ name: 'Ada', maxHitPoint: null });
+    const exported = service.export('yaml');
+    const imported = new CharacterLibraryService(new CharacterStorageService());
+
+    expect(exported).toContain('version: 1');
+    expect(imported.import(exported, 'replace')).toBeTrue();
+    expect(imported.savedMonsters).toEqual([{ name: 'Ogre', maxHitPoint: 30 }]);
+    expect(imported.savedPlayers).toEqual([{ name: 'Ada', maxHitPoint: null }]);
+  });
+
+  it('imports JSON in add mode while keeping existing entries', () => {
+    storage.saveMonsters([{ name: 'Ogre', maxHitPoint: 30 }]);
+    storage.savePlayers([{ name: 'Ada', maxHitPoint: 10 }]);
+    service = new CharacterLibraryService(storage);
+    const content = JSON.stringify({
+      version: 1,
+      monsters: [{ name: 'OGRE', maxHitPoint: 99 }, { name: 'Goblin', maxHitPoint: 7 }],
+      players: [{ name: 'ADA', maxHitPoint: null }, { name: 'Borin' }],
+    });
+
+    expect(service.import(content, 'add')).toBeTrue();
+
+    expect(service.savedMonsters).toEqual([
+      { name: 'Ogre', maxHitPoint: 30 },
+      { name: 'Goblin', maxHitPoint: 7 },
+    ]);
+    expect(service.savedPlayers).toEqual([
+      { name: 'Ada', maxHitPoint: 10 },
+      { name: 'Borin', maxHitPoint: null },
+    ]);
+    expect(new CharacterLibraryService(storage).savedPlayers).toEqual(service.savedPlayers);
+  });
+
+  it('imports YAML documents', () => {
+    const content = [
+      'version: 1',
+      'monsters:',
+      '  - name: Troll',
+      '    maxHitPoint: 44',
+      'players:',
+      '  - name: Guest',
+    ].join('\n');
+
+    expect(service.import(content, 'replace')).toBeTrue();
+    expect(service.savedMonsters).toEqual([{ name: 'Troll', maxHitPoint: 44 }]);
+    expect(service.savedPlayers).toEqual([{ name: 'Guest', maxHitPoint: null }]);
+  });
+
+  it('overwrites existing entries case-insensitively and adds new entries', () => {
+    storage.saveMonsters([{ name: 'Ogre', maxHitPoint: 30 }]);
+    storage.savePlayers([{ name: 'Ada', maxHitPoint: 10 }]);
+    service = new CharacterLibraryService(storage);
+    const content = JSON.stringify({
+      monsters: [{ name: 'OGRE', maxHitPoint: 36 }],
+      players: [{ name: 'ADA', maxHitPoint: 12 }, { name: 'Borin', maxHitPoint: 18 }],
+    });
+
+    expect(service.import(content, 'overwrite')).toBeTrue();
+
+    expect(service.savedMonsters).toEqual([{ name: 'OGRE', maxHitPoint: 36 }]);
+    expect(service.savedPlayers).toEqual([
+      { name: 'ADA', maxHitPoint: 12 },
+      { name: 'Borin', maxHitPoint: 18 },
+    ]);
+  });
+
+  it('replaces all saved entries in replace mode', () => {
+    storage.saveMonsters([{ name: 'Ogre', maxHitPoint: 30 }]);
+    storage.savePlayers([{ name: 'Ada', maxHitPoint: 10 }]);
+    service = new CharacterLibraryService(storage);
+
+    expect(service.import(JSON.stringify({
+      monsters: [{ name: 'Troll', maxHitPoint: 44 }],
+      players: [{ name: 'Guest' }],
+    }), 'replace')).toBeTrue();
+
+    expect(service.savedMonsters).toEqual([{ name: 'Troll', maxHitPoint: 44 }]);
+    expect(service.savedPlayers).toEqual([{ name: 'Guest', maxHitPoint: null }]);
+    expect(new CharacterLibraryService(storage).savedMonsters).toEqual(service.savedMonsters);
+  });
+
+  it('round-trips templates through JSON export and import', () => {
+    service.savedMonsters.push({ name: 'Ogre', maxHitPoint: 30 });
+    service.savedPlayers.push({ name: 'Ada', maxHitPoint: null }, { name: 'Borin', maxHitPoint: 18 });
+    const imported = new CharacterLibraryService(new CharacterStorageService());
+
+    expect(imported.import(service.export('json'), 'replace')).toBeTrue();
+    expect(imported.savedMonsters).toEqual(service.savedMonsters);
+    expect(imported.savedPlayers).toEqual(service.savedPlayers);
+  });
+
+  it('rejects invalid documents without changing in-memory or persisted templates', () => {
+    storage.saveMonsters([{ name: 'Ogre', maxHitPoint: 30 }]);
+    storage.savePlayers([{ name: 'Ada', maxHitPoint: 10 }]);
+    service = new CharacterLibraryService(storage);
+    const originalMonsters = [...service.savedMonsters];
+    const originalPlayers = [...service.savedPlayers];
+    const invalidDocuments = [
+      '{broken',
+      JSON.stringify({ monsters: [] }),
+      JSON.stringify({ monsters: [{ name: 'Valid', maxHitPoint: 10 }, { name: '', maxHitPoint: 1 }], players: [] }),
+      JSON.stringify({ monsters: [], players: [{ name: 'Invalid HP', maxHitPoint: -1 }] }),
+    ];
+
+    invalidDocuments.forEach((content) => expect(service.import(content, 'replace')).toBeFalse());
+
+    expect(service.savedMonsters).toEqual(originalMonsters);
+    expect(service.savedPlayers).toEqual(originalPlayers);
+    expect(storage.loadMonsters()).toEqual(originalMonsters);
+    expect(storage.loadPlayers()).toEqual(originalPlayers);
+  });
+});
