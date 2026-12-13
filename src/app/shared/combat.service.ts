@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { Character } from '../model/character.model';
 import { BrowserStorageService, STORAGE_KEYS } from './browser-storage.service';
+import { firstEligibleKey } from './combat-rules';
 
 export interface TurnState {
   round: number;
@@ -39,8 +40,7 @@ export class CombatService {
   startCombat(characters: Character[]): void {
     this.activeState.set(true);
     this.persistState();
-    const first = characters.find((character) => this.canTakeTurn(character));
-    this.saveTurn({ round: 1, activeKey: first?.key ?? null });
+    this.saveTurn({ round: 1, activeKey: firstEligibleKey(characters) });
   }
 
   nextTurn(characters: Character[]): void {
@@ -49,15 +49,15 @@ export class CombatService {
     const state = this.turnState();
     const currentIndex = characters.findIndex((character) => character.key === state.activeKey);
     if (currentIndex < 0) {
-      const first = characters.find((character) => this.canTakeTurn(character));
-      if (first) this.saveTurn({ round: state.round, activeKey: first.key });
+      const first = firstEligibleKey(characters);
+      if (first) this.saveTurn({ round: state.round, activeKey: first });
       return;
     }
 
     for (let offset = 1; offset <= characters.length; offset++) {
       const index = (currentIndex + offset) % characters.length;
       const character = characters[index];
-      if (this.canTakeTurn(character)) {
+      if (character.canTakeTurn) {
         this.saveTurn({
           round: state.round + (index <= currentIndex ? 1 : 0),
           activeKey: character.key,
@@ -74,9 +74,6 @@ export class CombatService {
     this.storage.remove(STORAGE_KEYS.turn);
   }
 
-  private canTakeTurn(character: Character): boolean {
-    return character.canTakeTurn;
-  }
 
   private saveTurn(turn: TurnState): void {
     this.turn.set(turn);

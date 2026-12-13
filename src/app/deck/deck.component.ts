@@ -12,6 +12,7 @@ import { Character } from '../model/character.model';
 import { CharacterService } from '../shared/character.service';
 import { CombatService } from '../shared/combat.service';
 import { BrowserStorageService, STORAGE_KEYS } from '../shared/browser-storage.service';
+import { parseHitPoints, resolveActiveKey } from '../shared/combat-rules';
 import { LibraryFormat, LibraryImportMode } from '../shared/character.service';
 import { CardComponent } from './card/card.component';
 import {
@@ -60,7 +61,9 @@ export class DeckComponent implements OnDestroy {
   protected characters = this.characterService.characters;
   protected onFight = this.combatService.isOnCombat;
   protected round = computed(() => this.combatService.turnState().round);
-  protected activeKey = computed(() => this.combatService.turnState().activeKey);
+  protected activeParticipantKey = computed(() =>
+    resolveActiveKey(this.characters(), this.combatService.turnState().activeKey),
+  );
   protected displayMode = signal(
     typeof window !== 'undefined' &&
       new URLSearchParams(window.location.search).has('display'),
@@ -93,16 +96,10 @@ export class DeckComponent implements OnDestroy {
         (character) =>
           character.initiative >= 0 &&
           (character.isPlayer || character.maxHitPoint !== null) &&
-          (!this.hasInitiativeTie(character) ||
+          (!this.characterService.needsDexterityModifier(character) ||
             character.dexterityModifier !== null),
       )
     );
-  }
-  protected hasInitiativeTie(character: Character) {
-    if (character.initiative < 0) return false;
-    if (character.followsKey && this.characterService.find(character.followsKey))
-      return false;
-    return this.characterService.initiativeTies(character.initiative, character).length > 0;
   }
 
   protected createCharacter(name: string, hitPointValue: string, isPlayer: boolean) {
@@ -118,34 +115,19 @@ export class DeckComponent implements OnDestroy {
       this.playerNameConflict.set(playerConflict);
       return;
     }
-    const hitPoint = Number(hitPointValue);
-    const maximumHitPoints =
-      hitPointValue.trim() === ''
-        ? null
-        : Number.isFinite(hitPoint) && hitPoint >= 0
-          ? hitPoint
-          : null;
-    if (hitPointValue.trim() !== '' && maximumHitPoints === null) return;
-    if (!isPlayer && maximumHitPoints === null) return;
+    const hitPoints = parseHitPoints(hitPointValue, isPlayer);
+    if (!hitPoints.valid) return;
     if (this.onFight() && !this.canAddCharacter()) return;
-    const character = new Character(name.trim(), maximumHitPoints, isPlayer);
+    const character = new Character(name.trim(), hitPoints.value, isPlayer);
     if (this.onFight()) {
       if (this.placementKind() === 'initiative') {
-        const initiative = Number(this.initiativeInput());
-        const dexterityModifier = this.dexInput().trim() === ''
-          ? null
-          : Number(this.dexInput());
-        const tiedDexterity = Object.fromEntries(
-          this.tiedDexterityParticipants().map((tied) => [
-            tied.key,
-            Number(this.tiedDexInputs()[tied.key]),
-          ]),
-        );
+        const placement = this.combatPlacement();
+        if (placement.error || placement.initiative === null) return;
         this.characterService.addCharacterInCombat(character, {
           kind: 'initiative',
-          initiative,
-          dexterityModifier,
-          tiedDexterity,
+          initiative: placement.initiative,
+          dexterityModifier: placement.dexterityModifier,
+          tiedDexterity: placement.tiedDexterity,
         });
       } else {
         this.characterService.addCharacterInCombat(character, {
@@ -189,6 +171,11 @@ export class DeckComponent implements OnDestroy {
   protected initiativeInput = signal('');
   protected dexInput = signal('');
   protected tiedDexInputs = signal<Partial<Record<string, string>>>({});
+  protected combatPlacement = computed(() => this.characterService.validatePlacement({
+    initiative: this.initiativeInput(),
+    dexterity: this.dexInput(),
+    tiedDexterity: this.tiedDexInputs(),
+  }));
   protected leaderKey = signal('');
   protected pendingLibrary = signal(false);
   protected typeOpen = signal(false);
@@ -234,9 +221,7 @@ export class DeckComponent implements OnDestroy {
     this.tiedDexInputs.set({});
   }
   protected combatInitiativeTies() {
-    const initiative = Number(this.initiativeInput());
-    if (!Number.isFinite(initiative) || initiative < 0) return [];
-    return this.characterService.initiativeTies(initiative);
+    return this.combatPlacement().ties;
   }
   protected canAddCharacter() {
     const nameValid = this.playerName().trim().length > 0;
@@ -249,51 +234,16 @@ export class DeckComponent implements OnDestroy {
     )
       return false;
 
-    const hitPointInput = this.maxHitPointInput();
-    const hitPoint = Number(hitPointInput);
-    if (
-      (isPlayer && hitPointInput.trim() !== '' &&
-        (!Number.isFinite(hitPoint) || hitPoint < 0)) ||
-      (!isPlayer &&
-        (hitPointInput.trim() === '' || !Number.isFinite(hitPoint) || hitPoint < 0))
-    )
-      return false;
+    if (!parseHitPoints(this.maxHitPointInput(), isPlayer).valid) return false;
 
     if (!this.onFight()) return true;
     if (this.placementKind() === 'after')
       return this.characterService.find(this.leaderKey()) !== undefined;
 
-    const initiativeInput = this.initiativeInput();
-    const initiative = Number(initiativeInput);
-    if (
-      initiativeInput.trim() === '' ||
-      !Number.isFinite(initiative) ||
-      initiative < 0
-    )
-      return false;
-
-    const ties = this.characterService.initiativeTies(initiative);
-    if (ties.length > 0) {
-      const dexInput = this.dexInput();
-      if (dexInput.trim() === '' || !Number.isFinite(Number(dexInput)))
-        return false;
-      if (
-        ties.some((character) =>
-          character.dexterityModifier === null &&
-          (this.tiedDexInputs()[character.key]?.trim() === '' ||
-            !Number.isFinite(Number(this.tiedDexInputs()[character.key]))),
-        )
-      )
-        return false;
-    }
-    return true;
+    return this.combatPlacement().error === null;
   }
   protected tiedDexterityParticipants() {
-    const initiative = Number(this.initiativeInput());
-    if (!Number.isFinite(initiative) || initiative < 0) return [];
-    return this.characterService
-      .initiativeTies(initiative)
-      .filter((character) => character.dexterityModifier === null);
+    return this.combatPlacement().tiedWithoutDexterity;
   }
   protected setTiedDexterity(key: string, value: string) {
     this.tiedDexInputs.update((inputs) => ({ ...inputs, [key]: value }));
@@ -454,12 +404,7 @@ export class DeckComponent implements OnDestroy {
   }
   protected isActive(character: Character) {
     if (!this.onFight()) return false;
-    const activeKey = this.activeKey();
-    if (activeKey && this.characters().some((participant) => participant.key === activeKey))
-      return activeKey === character.key;
-    return this.characters().find(
-      (participant) => participant.canTakeTurn,
-    )?.key === character.key;
+    return this.activeParticipantKey() === character.key;
   }
   protected preparationPlayers() {
     return this.characters()

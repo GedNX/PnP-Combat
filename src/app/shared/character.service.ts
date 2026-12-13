@@ -3,6 +3,7 @@ import { Character, MonsterTemplate, PlayerTemplate } from '../model/character.m
 import { CharacterLibraryService, LibraryFormat, LibraryImportMode } from './character-library.service';
 import { CharacterStorageService } from './character-storage.service';
 import { CombatService } from './combat.service';
+import { parseInitiative, parseOptionalNumber } from './combat-rules';
 
 export type { LibraryFormat, LibraryImportMode } from './character-library.service';
 
@@ -14,6 +15,15 @@ export type CombatPlacement =
       tiedDexterity?: Record<string, number>;
     }
   | { kind: 'after'; leaderKey: string };
+
+export interface PlacementValidation {
+  initiative: number | null;
+  ties: Character[];
+  tiedWithoutDexterity: Character[];
+  dexterityModifier: number | null;
+  tiedDexterity: Record<string, number>;
+  error: 'initiative' | 'dexterity' | null;
+}
 
 @Injectable({ providedIn: 'root' })
 export class CharacterService {
@@ -54,16 +64,73 @@ export class CharacterService {
     );
   }
 
+  isActiveFollower(character: Character): boolean {
+    return character.followsKey !== null && this.find(character.followsKey) !== undefined;
+  }
+
+  needsDexterityModifier(character: Character): boolean {
+    return character.initiative >= 0 &&
+      !this.isActiveFollower(character) &&
+      this.initiativeTies(character.initiative, character).length > 0;
+  }
+
+  placementTies(initiative: number, character?: Character): Character[] {
+    if (
+      character && initiative === character.initiative && this.isActiveFollower(character)
+    )
+      return [];
+    return this.initiativeTies(initiative, character);
+  }
+
+  validatePlacement(input: {
+    initiative: string | number | null | undefined;
+    dexterity?: string | number | null;
+    tiedDexterity?: Record<string, string | number | null | undefined>;
+    character?: Character;
+  }): PlacementValidation {
+    const initiative = parseInitiative(input.initiative);
+    const dexterityModifier = parseOptionalNumber(input.dexterity);
+    if (initiative === null) {
+      return {
+        initiative: null,
+        ties: [],
+        tiedWithoutDexterity: [],
+        dexterityModifier,
+        tiedDexterity: {},
+        error: 'initiative',
+      };
+    }
+
+    const ties = this.placementTies(initiative, input.character);
+    const tiedWithoutDexterity = ties.filter((character) => character.dexterityModifier === null);
+    const tiedDexterity: Record<string, number> = {};
+    tiedWithoutDexterity.forEach((character) => {
+      const value = parseOptionalNumber(input.tiedDexterity?.[character.key]);
+      if (value !== null) tiedDexterity[character.key] = value;
+    });
+    const error = ties.length > 0 && (
+      dexterityModifier === null ||
+      tiedWithoutDexterity.some((character) => tiedDexterity[character.key] === undefined)
+    ) ? 'dexterity' : null;
+
+    return { initiative, ties, tiedWithoutDexterity, dexterityModifier, tiedDexterity, error };
+  }
+
   addCharacterInCombat(character: Character, placement: CombatPlacement): void {
     const changes: Array<[Character, (participant: Character) => void]> = [];
     if (placement.kind === 'initiative') {
-      if (!Number.isFinite(placement.initiative) || placement.initiative < 0) return;
-      character.setInitiative(placement.initiative);
-      character.dexterityModifier = placement.dexterityModifier;
-      this.initiativeTies(placement.initiative).forEach((tiedCharacter) => {
-        const dexterityModifier = placement.tiedDexterity?.[tiedCharacter.key];
-        if (typeof dexterityModifier === 'number' && Number.isFinite(dexterityModifier))
-          changes.push([tiedCharacter, (participant) => participant.dexterityModifier = dexterityModifier]);
+      const validation = this.validatePlacement({
+        initiative: placement.initiative,
+        dexterity: placement.dexterityModifier,
+        tiedDexterity: placement.tiedDexterity,
+        character,
+      });
+      if (validation.error || validation.initiative === null) return;
+      character.setInitiative(validation.initiative);
+      character.dexterityModifier = validation.dexterityModifier;
+      validation.tiedWithoutDexterity.forEach((tiedCharacter) => {
+        const dexterityModifier = validation.tiedDexterity[tiedCharacter.key];
+        changes.push([tiedCharacter, (participant) => participant.dexterityModifier = dexterityModifier]);
       });
     } else {
       const leader = this.find(placement.leaderKey);
@@ -194,31 +261,24 @@ export class CharacterService {
     dexterityModifier: number | null,
     tiedDexterity: Record<string, number>,
   ): void {
-    if (!Number.isFinite(initiative) || initiative < 0) return;
-    const isUnchangedFollower =
-      initiative === character.initiative &&
-      character.followsKey !== null &&
-      this.find(character.followsKey) !== undefined;
-    const ties = isUnchangedFollower ? [] : this.initiativeTies(initiative, character);
-    const missingDexterity = ties.filter((tied) => tied.dexterityModifier === null);
-    if (
-      ties.length > 0 &&
-      (dexterityModifier === null ||
-        !Number.isFinite(dexterityModifier) ||
-        missingDexterity.some((tied) => !Number.isFinite(tiedDexterity[tied.key])))
-    )
-      return;
+    const validation = this.validatePlacement({
+      initiative,
+      dexterity: dexterityModifier,
+      tiedDexterity,
+      character,
+    });
+    if (validation.error || validation.initiative === null) return;
 
     const changes: Array<[Character, (participant: Character) => void]> = [
       [character, (participant) => {
-        if (participant.initiative !== initiative) participant.followsKey = null;
-        participant.setInitiative(initiative);
-        if (ties.length > 0) participant.dexterityModifier = dexterityModifier;
+        if (participant.initiative !== validation.initiative) participant.followsKey = null;
+        participant.setInitiative(validation.initiative as number);
+        if (validation.ties.length > 0) participant.dexterityModifier = validation.dexterityModifier;
       }],
     ];
-    if (ties.length > 0) {
-      missingDexterity.forEach((tied) => {
-        changes.push([tied, (participant) => participant.dexterityModifier = tiedDexterity[tied.key]]);
+    if (validation.ties.length > 0) {
+      validation.tiedWithoutDexterity.forEach((tied) => {
+        changes.push([tied, (participant) => participant.dexterityModifier = validation.tiedDexterity[tied.key]]);
       });
     }
     this.commitCharacters(this.sorted(this.patch(this.characters(), changes)));

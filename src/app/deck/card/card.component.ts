@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
   signal,
@@ -8,6 +9,7 @@ import {
 import { Character } from '../../model/character.model';
 import { CharacterService } from '../../shared/character.service';
 import { CombatService } from '../../shared/combat.service';
+import { parseHitPoints, parseOptionalNumber } from '../../shared/combat-rules';
 import { LucideHeartPulse, LucidePencil, LucidePlay, LucideSkull, LucideX } from '@lucide/angular';
 
 @Component({
@@ -30,6 +32,12 @@ export class CardComponent {
   protected draftDexterity = signal('');
   protected draftTiedDexterity = signal<Partial<Record<string, string>>>({});
   protected showEditorConflict = signal(false);
+  protected placement = computed(() => this.characterService.validatePlacement({
+    initiative: this.draftInitiative(),
+    dexterity: this.draftDexterity(),
+    tiedDexterity: this.draftTiedDexterity(),
+    character: this.character(),
+  }));
 
   setInitiative(value: string) {
     const initiative = Number(value);
@@ -38,20 +46,13 @@ export class CardComponent {
   }
 
   configureHitPoints(max: string) {
-    const hp = Number(max);
-    if (max.trim() === '' && this.character().isPlayer) {
-      this.characterService.configureHitPoints(this.character(), null);
-    } else if (Number.isFinite(hp) && hp >= 0) {
-      this.characterService.configureHitPoints(this.character(), hp);
-    }
+    const hitPoints = parseHitPoints(max, this.character().isPlayer);
+    if (hitPoints.valid)
+      this.characterService.configureHitPoints(this.character(), hitPoints.value);
   }
 
   setDexterityModifier(value: string) {
-    const modifier = Number(value);
-    this.characterService.setDexterityModifier(
-      this.character(),
-      value.trim() === '' || !Number.isFinite(modifier) ? null : modifier,
-    );
+    this.characterService.setDexterityModifier(this.character(), parseOptionalNumber(value));
   }
 
   updateStatus(value: string) {
@@ -59,11 +60,7 @@ export class CardComponent {
   }
 
   needsDexterityModifier() {
-    const character = this.character();
-    if (character.followsKey && this.characterService.find(character.followsKey))
-      return false;
-    const initiative = character.initiative;
-    return initiative >= 0 && this.characterService.initiativeTies(initiative, this.character()).length > 0;
+    return this.characterService.needsDexterityModifier(this.character());
   }
 
   toggleEditing() {
@@ -99,58 +96,33 @@ export class CardComponent {
   }
 
   draftTies(): Character[] {
-    const character = this.character();
-    const input = this.draftInitiative();
-    const initiative = Number(input);
-    if (input.trim() === '' || !Number.isFinite(initiative) || initiative < 0) return [];
-    if (
-      initiative === character.initiative &&
-      character.followsKey &&
-      this.characterService.find(character.followsKey)
-    )
-      return [];
-    return this.characterService.initiativeTies(initiative, character);
+    return this.placement().ties;
   }
 
   draftTiedWithoutDexterity(): Character[] {
-    return this.draftTies().filter((character) => character.dexterityModifier === null);
+    return this.placement().tiedWithoutDexterity;
   }
 
   editorConflict(): string | null {
-    const input = this.draftInitiative();
-    const initiative = Number(input);
-    if (input.trim() === '' || !Number.isFinite(initiative) || initiative < 0)
+    const placement = this.placement();
+    if (placement.error === 'initiative')
       return 'Initiative muss eine Zahl ab 0 sein.';
-    const ties = this.draftTies();
-    if (ties.length === 0) return null;
-    const isMissing = (value: string | undefined) =>
-      value === undefined || value.trim() === '' || !Number.isFinite(Number(value));
-    if (
-      isMissing(this.draftDexterity()) ||
-      this.draftTiedWithoutDexterity().some((character) => isMissing(this.draftTiedDexterity()[character.key]))
-    )
-      return `Gleichstand mit ${ties.map((character) => character.name).join(', ')}: GE-Mod. erforderlich.`;
-    return null;
+    return placement.error === 'dexterity'
+      ? `Gleichstand mit ${placement.ties.map((character) => character.name).join(', ')}: GE-Mod. erforderlich.`
+      : null;
   }
 
   finishEditing() {
-    if (this.editorConflict()) {
+    const placement = this.placement();
+    if (placement.error || placement.initiative === null) {
       this.showEditorConflict.set(true);
       return;
     }
-    const character = this.character();
-    const initiative = Number(this.draftInitiative());
-    const ties = this.draftTies();
-    const tiedDexterity = Object.fromEntries(
-      ties
-        .filter((tied) => tied.dexterityModifier === null)
-        .map((tied) => [tied.key, Number(this.draftTiedDexterity()[tied.key])]),
-    );
     this.characterService.applyInitiativeEdit(
-      character,
-      initiative,
-      ties.length > 0 ? Number(this.draftDexterity()) : null,
-      tiedDexterity,
+      this.character(),
+      placement.initiative,
+      placement.dexterityModifier,
+      placement.tiedDexterity,
     );
     this.editing.set(false);
     this.showEditorConflict.set(false);

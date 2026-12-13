@@ -124,6 +124,68 @@ describe('CharacterService', () => {
     expect(service.initiativeTies(9, first)).toEqual([second]);
   });
 
+  it('requires dexterity modifiers for tied participants but not active followers', () => {
+    const leader = new Character('Leader', null, true);
+    const follower = new Character('Follower', 4, false, null, 1);
+    const rival = new Character('Rival', 6, false, 1, 2);
+    const orphan = new Character('Orphan', 3, false, null, 3);
+    [leader, follower, rival, orphan].forEach((character) => character.initiative = 12);
+    follower.followsKey = leader.key;
+    orphan.followsKey = 'missing:leader';
+    service.setCharacters([leader, follower, rival, orphan]);
+
+    expect(service.needsDexterityModifier(leader)).toBeTrue();
+    expect(service.needsDexterityModifier(follower)).toBeFalse();
+    expect(service.needsDexterityModifier(orphan)).toBeTrue();
+    expect(service.isActiveFollower(follower)).toBeTrue();
+    expect(service.isActiveFollower(orphan)).toBeFalse();
+
+    service.setCharacters([leader]);
+    expect(service.needsDexterityModifier(leader)).toBeFalse();
+  });
+
+  it('validates initiative and all missing dexterity modifiers for placement', () => {
+    const first = new Character('First', 5, false, null, 1);
+    const second = new Character('Second', 6, false, 2, 2);
+    first.initiative = 10;
+    second.initiative = 10;
+    service.setCharacters([first, second]);
+
+    expect(service.validatePlacement({ initiative: '' }).error).toBe('initiative');
+
+    const missingDexterity = service.validatePlacement({ initiative: '10' });
+    expect(missingDexterity.error).toBe('dexterity');
+    expect(missingDexterity.ties).toEqual([first, second]);
+    expect(missingDexterity.tiedWithoutDexterity).toEqual([first]);
+
+    const valid = service.validatePlacement({
+      initiative: '10',
+      dexterity: '3',
+      tiedDexterity: { [first.key]: '-1' },
+    });
+    expect(valid.error).toBeNull();
+    expect(valid.initiative).toBe(10);
+    expect(valid.dexterityModifier).toBe(3);
+    expect(valid.tiedDexterity).toEqual({ [first.key]: -1 });
+  });
+
+  it('does not require a dexterity tie-breaker for an unchanged active follower', () => {
+    const leader = new Character('Leader', null, true);
+    const follower = new Character('Follower', 4, false, null, 1);
+    const rival = new Character('Rival', 6, false, null, 2);
+    [leader, follower, rival].forEach((character) => character.initiative = 10);
+    follower.followsKey = leader.key;
+    service.setCharacters([leader, follower, rival]);
+
+    const placement = service.validatePlacement({
+      initiative: 10,
+      character: follower,
+    });
+
+    expect(placement.ties).toEqual([]);
+    expect(placement.error).toBeNull();
+  });
+
   it('adds an initiative-placed participant and applies supplied tie breakers', () => {
     const tied = new Character('Tied', 8, false, null, 1);
     tied.initiative = 14;
