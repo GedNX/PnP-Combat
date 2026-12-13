@@ -19,53 +19,42 @@
       <div class="placement-switch" role="group" aria-label="Platzierungsart">
         <button
           type="button"
-          [class.selected]="placementKind() === 'initiative'"
-          [attr.aria-pressed]="placementKind() === 'initiative'"
+          [class.selected]="model().placementKind === 'initiative'"
+          [attr.aria-pressed]="model().placementKind === 'initiative'"
           (click)="setPlacementKind('initiative')"
         >
           Nach Initiative
         </button>
         <button
           type="button"
-          [class.selected]="placementKind() === 'after'"
-          [attr.aria-pressed]="placementKind() === 'after'"
+          [class.selected]="model().placementKind === 'after'"
+          [attr.aria-pressed]="model().placementKind === 'after'"
           (click)="setPlacementKind('after')"
         >
           Nach Teilnehmer
         </button>
       </div>
-      @if (placementKind() === "initiative") {
+      @if (model().placementKind === "initiative") {
         <label class="placement-field">
           <span>Initiative (erforderlich)</span>
           <input
             type="number"
-            min="0"
-            required
-            [value]="initiativeInput()"
-            (input)="updateInitiativeInput($any($event.target).value)"
+            [formField]="participantForm.initiative"
+            (input)="updateInitiativeInput($event)"
           />
         </label>
         @if (combatPlacement().ties.length > 0) {
           <div class="tie-breakers">
             <label class="placement-field">
               <span>GE-Mod. neue Figur (erforderlich)</span>
-              <input
-                type="number"
-                required
-                [value]="dexInput()"
-                (input)="dexInput.set($any($event.target).value)"
-              />
+              <input type="number" [formField]="participantForm.dexterity" />
             </label>
             @for (tied of tiedDexterityParticipants(); track tied.key) {
               <label class="placement-field">
                 <span>GE-Mod. {{ tied.name }} (erforderlich)</span>
                 <input
                   type="number"
-                  required
-                  [value]="tiedDexInputs()[tied.key] ?? ''"
-                  (input)="
-                    setTiedDexterity(tied.key, $any($event.target).value)
-                  "
+                  [formField]="participantForm.tiedDexterity[tied.key]"
                 />
               </label>
             }
@@ -74,11 +63,7 @@
       } @else {
         <label class="placement-field">
           <span>Direkt nach (erforderlich)</span>
-          <select
-            required
-            [value]="leaderKey()"
-            (change)="leaderKey.set($any($event.target).value)"
-          >
+          <select [formField]="participantForm.leaderKey">
             <option value="">Teilnehmer auswählen …</option>
             @for (character of characters(); track character.key) {
               <option [value]="character.key">
@@ -101,20 +86,20 @@
         [attr.aria-expanded]="typeOpen()"
         aria-haspopup="listbox"
       >
-        {{ participantType() === "monster" ? "Monster" : "Spielerfigur" }}
+        {{ model().type === "monster" ? "Monster" : "Spielerfigur" }}
         <svg lucideChevronDown [size]="16" aria-hidden="true"></svg>
       </button>
       @if (typeOpen()) {
         <div class="type-backdrop" (click)="typeOpen.set(false)"></div>
         <div class="type-menu" role="listbox">
           <button
-            [class.selected]="participantType() === 'monster'"
+            [class.selected]="model().type === 'monster'"
             (click)="chooseType('monster')"
           >
             <svg lucideSword [size]="17" aria-hidden="true"></svg>Monster
           </button>
           <button
-            [class.selected]="participantType() === 'player'"
+            [class.selected]="model().type === 'player'"
             (click)="chooseType('player')"
           >
             <svg lucideUserRound [size]="17" aria-hidden="true"></svg
@@ -124,51 +109,33 @@
       }
     </div>
     <input
-      #name
       placeholder="Name (erforderlich)"
       type="text"
-      required
-      [value]="playerName()"
+      [formField]="participantForm.name"
       [attr.aria-label]="'Name (erforderlich)'"
       [class.existing-name]="playerNameConflict() !== null && !pendingLibrary()"
       [attr.aria-invalid]="playerNameConflict() !== null && !pendingLibrary()"
-      (input)="updatePlayerNameState(name.value)"
-      (keydown.enter)="
-        createCharacter(
-          playerName(),
-          maxHitPointInput(),
-          participantType() === 'player'
-        )
-      "
+      (input)="onNameInput()"
+      (keydown.enter)="createCharacter()"
     />
     <input
-      #hitPoint
       [placeholder]="
-        participantType() === 'monster'
+        model().type === 'monster'
           ? 'Max. TP (erforderlich)'
           : 'Max. TP (optional)'
       "
       type="number"
-      min="0"
-      [value]="maxHitPointInput()"
-      [required]="participantType() === 'monster'"
+      [formField]="participantForm.maxHitPoints"
       [attr.aria-label]="
-        participantType() === 'monster'
+        model().type === 'monster'
           ? 'Max. TP (erforderlich)'
           : 'Max. TP (optional)'
       "
-      (input)="updateMaxHitPointState(hitPoint.value)"
     />
     <button
       class="btn btn-primary"
       [disabled]="!canAddCharacter()"
-      (click)="
-        createCharacter(
-          playerName(),
-          maxHitPointInput(),
-          participantType() === 'player'
-        )
-      "
+      (click)="createCharacter()"
     >
       Hinzufügen
     </button>

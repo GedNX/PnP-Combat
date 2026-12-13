@@ -6,15 +6,29 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { FormField, form, required } from '@angular/forms/signals';
 import { Character } from '../../model/character.model';
 import { CharacterService } from '../../shared/character.service';
 import { CombatService } from '../../shared/combat.service';
 import { parseHitPoints, parseOptionalNumber } from '../../shared/combat-rules';
-import { LucideHeartPulse, LucidePencil, LucidePlay, LucideSkull, LucideX } from '@lucide/angular';
+import {
+  LucideHeartPulse,
+  LucidePencil,
+  LucidePlay,
+  LucideSkull,
+  LucideX,
+} from '@lucide/angular';
 
 @Component({
   selector: 'app-card',
-  imports: [LucideHeartPulse, LucidePencil, LucidePlay, LucideSkull, LucideX],
+  imports: [
+    FormField,
+    LucideHeartPulse,
+    LucidePencil,
+    LucidePlay,
+    LucideSkull,
+    LucideX,
+  ],
   templateUrl: './card.component.html',
   styleUrls: ['./card.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,31 +42,46 @@ export class CardComponent {
   protected character = this.participant;
   protected confirmDelete = signal(false);
   protected editing = signal(false);
-  protected draftInitiative = signal('');
-  protected draftDexterity = signal('');
-  protected draftTiedDexterity = signal<Partial<Record<string, string>>>({});
+  protected readonly editorModel = signal<InitiativeEditorModel>({
+    initiative: '',
+    dexterity: '',
+    tiedDexterity: {},
+  });
+  protected readonly editorForm = form(this.editorModel, (path) => {
+    required(path.initiative);
+    required(path.dexterity, { when: () => this.placement().ties.length > 0 });
+  });
   protected showEditorConflict = signal(false);
-  protected placement = computed(() => this.characterService.validatePlacement({
-    initiative: this.draftInitiative(),
-    dexterity: this.draftDexterity(),
-    tiedDexterity: this.draftTiedDexterity(),
-    character: this.character(),
-  }));
+  protected placement = computed(() =>
+    this.characterService.validatePlacement({
+      initiative: this.editorModel().initiative,
+      dexterity: this.editorModel().dexterity,
+      tiedDexterity: this.editorModel().tiedDexterity,
+      character: this.character(),
+    }),
+  );
 
   setInitiative(value: string) {
     const initiative = Number(value);
-    if (!Number.isFinite(initiative) || (this.isOnCombat() && initiative < 0)) return;
+    if (!Number.isFinite(initiative) || (this.isOnCombat() && initiative < 0))
+      return;
     this.characterService.setInitiative(this.character(), initiative);
   }
 
   configureHitPoints(max: string) {
     const hitPoints = parseHitPoints(max, this.character().isPlayer);
     if (hitPoints.valid)
-      this.characterService.configureHitPoints(this.character(), hitPoints.value);
+      this.characterService.configureHitPoints(
+        this.character(),
+        hitPoints.value,
+      );
   }
 
   setDexterityModifier(value: string) {
-    this.characterService.setDexterityModifier(this.character(), parseOptionalNumber(value));
+    this.characterService.setDexterityModifier(
+      this.character(),
+      parseOptionalNumber(value),
+    );
   }
 
   updateStatus(value: string) {
@@ -73,25 +102,24 @@ export class CardComponent {
       return;
     }
     const character = this.character();
-    this.draftInitiative.set(String(character.initiative));
-    this.draftDexterity.set(character.dexterityModifier === null ? '' : String(character.dexterityModifier));
-    this.draftTiedDexterity.set({});
+    this.editorModel.set({
+      initiative: String(character.initiative),
+      dexterity:
+        character.dexterityModifier === null
+          ? ''
+          : String(character.dexterityModifier),
+      tiedDexterity: Object.fromEntries(
+        this.characterService
+          .characters()
+          .filter((participant) => participant.key !== character.key)
+          .map((participant) => [participant.key, '']),
+      ),
+    });
     this.showEditorConflict.set(false);
     this.editing.set(true);
   }
 
-  updateDraftInitiative(value: string) {
-    this.draftInitiative.set(value);
-    this.showEditorConflict.set(false);
-  }
-
-  updateDraftDexterity(value: string) {
-    this.draftDexterity.set(value);
-    this.showEditorConflict.set(false);
-  }
-
-  updateDraftTiedDexterity(key: string, value: string) {
-    this.draftTiedDexterity.update((inputs) => ({ ...inputs, [key]: value }));
+  clearEditorConflict() {
     this.showEditorConflict.set(false);
   }
 
@@ -167,10 +195,18 @@ export class CardComponent {
     else this.removeCharacter();
   }
 
-  cancelRemove() { this.confirmDelete.set(false); }
+  cancelRemove() {
+    this.confirmDelete.set(false);
+  }
 
   removeCharacter() {
     this.characterService.remove(this.character());
     this.confirmDelete.set(false);
   }
+}
+
+interface InitiativeEditorModel {
+  initiative: string;
+  dexterity: string;
+  tiedDexterity: Record<string, string>;
 }

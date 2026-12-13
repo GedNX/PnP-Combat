@@ -8,13 +8,16 @@ import { CharacterService } from '../../shared/character.service';
 @Component({
   standalone: true,
   imports: [CardComponent],
-  template: '@if (character(); as participant) { <app-card [character]="participant" /> }',
+  template:
+    '@if (character(); as participant) { <app-card [character]="participant" /> }',
 })
 class CardTestHostComponent {
   readonly name = input.required<string>();
   private readonly characterService = inject(CharacterService);
   readonly character = computed(() =>
-    this.characterService.characters().find((character) => character.name === this.name()),
+    this.characterService
+      .characters()
+      .find((character) => character.name === this.name()),
   );
 }
 
@@ -31,7 +34,9 @@ describe('CardComponent', () => {
     fixture = TestBed.createComponent(CardTestHostComponent);
     fixture.componentRef.setInput('name', name);
     fixture.detectChanges();
-    component = fixture.debugElement.query(By.directive(CardComponent)).componentInstance;
+    component = fixture.debugElement.query(
+      By.directive(CardComponent),
+    ).componentInstance;
   };
 
   const element = () => fixture.nativeElement as HTMLElement;
@@ -44,7 +49,9 @@ describe('CardComponent', () => {
     fixture.detectChanges();
   };
   const pressEnter = (input: HTMLInputElement) => {
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }),
+    );
     fixture.detectChanges();
   };
   const openEditor = () => {
@@ -67,7 +74,9 @@ describe('CardComponent', () => {
   it('should create', async () => {
     localStorage.setItem(
       'pnp-combat-preparation',
-      JSON.stringify([{ name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: -1 }]),
+      JSON.stringify([
+        { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: -1 },
+      ]),
     );
     await createCard('Aria');
     expect(component).toBeTruthy();
@@ -75,14 +84,23 @@ describe('CardComponent', () => {
 
   it('updates the displayed hit points after a service change outside the card', async () => {
     await createCombatCard('Goblin', [
-      { name: 'Goblin', maxHitPoint: 7, hitPoint: 7, isPlayer: false, initiative: 10, monsterNumber: 1 },
+      {
+        name: 'Goblin',
+        maxHitPoint: 7,
+        hitPoint: 7,
+        isPlayer: false,
+        initiative: 10,
+        monsterNumber: 1,
+      },
     ]);
     const goblin = characterService.characters()[0];
 
     characterService.applyDamage(goblin, 3);
     fixture.detectChanges();
 
-    expect(element().querySelector('.hp strong')?.textContent?.trim()).toBe('4');
+    expect(element().querySelector('.hp strong')?.textContent?.trim()).toBe(
+      '4',
+    );
   });
 
   describe('initiative editor in combat', () => {
@@ -91,8 +109,21 @@ describe('CardComponent', () => {
       localStorage.setItem(
         'pnp-combat-session',
         JSON.stringify([
-          { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: 15, dexterityModifier: null },
-          { name: 'Goblin', maxHitPoint: 7, hitPoint: 7, isPlayer: false, initiative: 10, monsterNumber: 1 },
+          {
+            name: 'Aria',
+            maxHitPoint: null,
+            isPlayer: true,
+            initiative: 15,
+            dexterityModifier: null,
+          },
+          {
+            name: 'Goblin',
+            maxHitPoint: 7,
+            hitPoint: 7,
+            isPlayer: false,
+            initiative: 10,
+            monsterNumber: 1,
+          },
         ]),
       );
       await createCard('Goblin');
@@ -105,7 +136,9 @@ describe('CardComponent', () => {
       pressEnter(initiative);
 
       expect(editor()).toBeNull();
-      expect(characterService.characters().map((character) => character.name)).toEqual(['Goblin', 'Aria']);
+      expect(
+        characterService.characters().map((character) => character.name),
+      ).toEqual(['Goblin', 'Aria']);
     });
 
     it('keeps the editor open on Enter and Fertig while a tie lacks dexterity values', () => {
@@ -114,7 +147,9 @@ describe('CardComponent', () => {
 
       pressEnter(initiative);
       expect(editor()).not.toBeNull();
-      expect(element().querySelector('.editor-conflict')?.textContent).toContain('Aria');
+      expect(
+        element().querySelector('.editor-conflict')?.textContent,
+      ).toContain('Aria');
 
       clickDone();
       expect(editor()).not.toBeNull();
@@ -123,7 +158,11 @@ describe('CardComponent', () => {
       typeInto(ownDexterity, '3');
       clickDone();
       expect(editor()).not.toBeNull();
-      expect(characterService.characters().find((character) => character.name === 'Goblin')?.initiative).toBe(10);
+      expect(
+        characterService
+          .characters()
+          .find((character) => character.name === 'Goblin')?.initiative,
+      ).toBe(10);
     });
 
     it('applies the tie once all dexterity modifiers are filled in', () => {
@@ -135,8 +174,14 @@ describe('CardComponent', () => {
       clickDone();
 
       expect(editor()).toBeNull();
-      expect(characterService.characters().map((character) => [character.name, character.dexterityModifier]))
-        .toEqual([['Goblin', 3], ['Aria', 1]]);
+      expect(
+        characterService
+          .characters()
+          .map((character) => [character.name, character.dexterityModifier]),
+      ).toEqual([
+        ['Goblin', 3],
+        ['Aria', 1],
+      ]);
     });
 
     it('rejects an empty initiative', () => {
@@ -148,60 +193,147 @@ describe('CardComponent', () => {
       expect(element().querySelector('.editor-conflict')).not.toBeNull();
     });
 
+    it('updates the initiative model and reports a negative value on submit', () => {
+      const [initiative] = editorInputs();
+      typeInto(initiative, '-1');
+      clickDone();
+
+      expect(editor()).not.toBeNull();
+      expect(
+        element().querySelector('.editor-conflict')?.textContent,
+      ).toContain('Initiative muss eine Zahl ab 0 sein.');
+    });
+
     it('discards the draft with Escape', () => {
       const [initiative] = editorInputs();
       typeInto(initiative, '15');
-      initiative.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      initiative.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
       fixture.detectChanges();
 
       expect(editor()).toBeNull();
-      expect(characterService.characters().find((character) => character.name === 'Goblin')?.initiative).toBe(10);
+      expect(
+        characterService
+          .characters()
+          .find((character) => character.name === 'Goblin')?.initiative,
+      ).toBe(10);
     });
   });
 
   describe('zero hit points in combat', () => {
     it('keeps a dying player healable and shows the dying badge', async () => {
       await createCombatCard('Aria', [
-        { name: 'Aria', maxHitPoint: 10, currentHitPoint: 0, isPlayer: true, initiative: 15 },
+        {
+          name: 'Aria',
+          maxHitPoint: 10,
+          currentHitPoint: 0,
+          isPlayer: true,
+          initiative: 15,
+        },
       ]);
 
-      expect(element().querySelector('.state-badge.dying')?.getAttribute('aria-label')).toBe('Sterbend');
-      expect(element().querySelector('.state-badge.dying')?.getAttribute('title')).toBe('Sterbend');
-      expect((element().querySelector('.damage-row input') as HTMLInputElement).disabled).toBeFalse();
-      expect((element().querySelector('.btn-danger') as HTMLButtonElement).disabled).toBeTrue();
-      expect((element().querySelector('.btn-heal') as HTMLButtonElement).disabled).toBeFalse();
-      expect((element().querySelector('.initiative-chip') as HTMLButtonElement).disabled).toBeTrue();
-      expect((element().querySelector('.status-field textarea') as HTMLTextAreaElement).disabled).toBeFalse();
+      expect(
+        element()
+          .querySelector('.state-badge.dying')
+          ?.getAttribute('aria-label'),
+      ).toBe('Sterbend');
+      expect(
+        element().querySelector('.state-badge.dying')?.getAttribute('title'),
+      ).toBe('Sterbend');
+      expect(
+        (element().querySelector('.damage-row input') as HTMLInputElement)
+          .disabled,
+      ).toBeFalse();
+      expect(
+        (element().querySelector('.btn-danger') as HTMLButtonElement).disabled,
+      ).toBeTrue();
+      expect(
+        (element().querySelector('.btn-heal') as HTMLButtonElement).disabled,
+      ).toBeFalse();
+      expect(
+        (element().querySelector('.initiative-chip') as HTMLButtonElement)
+          .disabled,
+      ).toBeTrue();
+      expect(
+        (
+          element().querySelector(
+            '.status-field textarea',
+          ) as HTMLTextAreaElement
+        ).disabled,
+      ).toBeFalse();
       expect(element().querySelector('.participant-card.dying')).not.toBeNull();
     });
 
     it('reactivates combat controls and removes the badge after healing', async () => {
       await createCombatCard('Aria', [
-        { name: 'Aria', maxHitPoint: 10, currentHitPoint: 0, isPlayer: true, initiative: 15 },
+        {
+          name: 'Aria',
+          maxHitPoint: 10,
+          currentHitPoint: 0,
+          isPlayer: true,
+          initiative: 15,
+        },
       ]);
-      const input = element().querySelector('.damage-row input') as HTMLInputElement;
+      const input = element().querySelector(
+        '.damage-row input',
+      ) as HTMLInputElement;
       input.value = '3';
       (element().querySelector('.btn-heal') as HTMLButtonElement).click();
       fixture.detectChanges();
 
       expect(characterService.characters()[0].hitPoint).toBe(3);
-      expect((element().querySelector('.btn-danger') as HTMLButtonElement).disabled).toBeFalse();
-      expect((element().querySelector('.initiative-chip') as HTMLButtonElement).disabled).toBeFalse();
+      expect(
+        (element().querySelector('.btn-danger') as HTMLButtonElement).disabled,
+      ).toBeFalse();
+      expect(
+        (element().querySelector('.initiative-chip') as HTMLButtonElement)
+          .disabled,
+      ).toBeFalse();
       expect(element().querySelector('.state-badge.dying')).toBeNull();
     });
 
     it('locks a dead monster except for status notes and rejects direct healing', async () => {
       await createCombatCard('Goblin', [
-        { name: 'Goblin', maxHitPoint: 7, currentHitPoint: 0, isPlayer: false, initiative: 10, monsterNumber: 1 },
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          currentHitPoint: 0,
+          isPlayer: false,
+          initiative: 10,
+          monsterNumber: 1,
+        },
       ]);
 
-      expect(element().querySelector('.state-badge.dead')?.getAttribute('aria-label')).toBe('Tot');
-      expect(element().querySelector('.state-badge.dead')?.getAttribute('title')).toBe('Tot');
-      expect((element().querySelector('.damage-row input') as HTMLInputElement).disabled).toBeTrue();
-      expect((element().querySelector('.btn-danger') as HTMLButtonElement).disabled).toBeTrue();
-      expect((element().querySelector('.btn-heal') as HTMLButtonElement).disabled).toBeTrue();
-      expect((element().querySelector('.initiative-chip') as HTMLButtonElement).disabled).toBeTrue();
-      expect((element().querySelector('.status-field textarea') as HTMLTextAreaElement).disabled).toBeFalse();
+      expect(
+        element()
+          .querySelector('.state-badge.dead')
+          ?.getAttribute('aria-label'),
+      ).toBe('Tot');
+      expect(
+        element().querySelector('.state-badge.dead')?.getAttribute('title'),
+      ).toBe('Tot');
+      expect(
+        (element().querySelector('.damage-row input') as HTMLInputElement)
+          .disabled,
+      ).toBeTrue();
+      expect(
+        (element().querySelector('.btn-danger') as HTMLButtonElement).disabled,
+      ).toBeTrue();
+      expect(
+        (element().querySelector('.btn-heal') as HTMLButtonElement).disabled,
+      ).toBeTrue();
+      expect(
+        (element().querySelector('.initiative-chip') as HTMLButtonElement)
+          .disabled,
+      ).toBeTrue();
+      expect(
+        (
+          element().querySelector(
+            '.status-field textarea',
+          ) as HTMLTextAreaElement
+        ).disabled,
+      ).toBeFalse();
 
       component.heal('3');
       expect(characterService.characters()[0].hitPoint).toBe(0);
@@ -209,10 +341,19 @@ describe('CardComponent', () => {
 
     it('closes the initiative editor when damage reduces HP to zero', async () => {
       await createCombatCard('Goblin', [
-        { name: 'Goblin', maxHitPoint: 7, currentHitPoint: 5, isPlayer: false, initiative: 10, monsterNumber: 1 },
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          currentHitPoint: 5,
+          isPlayer: false,
+          initiative: 10,
+          monsterNumber: 1,
+        },
       ]);
       openEditor();
-      const input = element().querySelector('.damage-row input') as HTMLInputElement;
+      const input = element().querySelector(
+        '.damage-row input',
+      ) as HTMLInputElement;
       input.value = '5';
       (element().querySelector('.btn-danger') as HTMLButtonElement).click();
       fixture.detectChanges();
@@ -223,9 +364,17 @@ describe('CardComponent', () => {
 
     it('ignores Enter damage for a dying player', async () => {
       await createCombatCard('Aria', [
-        { name: 'Aria', maxHitPoint: 10, currentHitPoint: 0, isPlayer: true, initiative: 15 },
+        {
+          name: 'Aria',
+          maxHitPoint: 10,
+          currentHitPoint: 0,
+          isPlayer: true,
+          initiative: 15,
+        },
       ]);
-      const input = element().querySelector('.damage-row input') as HTMLInputElement;
+      const input = element().querySelector(
+        '.damage-row input',
+      ) as HTMLInputElement;
       input.value = '3';
       pressEnter(input);
 

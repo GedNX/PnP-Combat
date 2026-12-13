@@ -6,6 +6,7 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { FormField, form, required, validate } from '@angular/forms/signals';
 import {
   LucideChevronDown,
   LucideSword,
@@ -23,6 +24,7 @@ import { LibraryTransferComponent } from '../library-transfer/library-transfer.c
 @Component({
   selector: 'app-add-participant',
   imports: [
+    FormField,
     LucideChevronDown,
     LucideSword,
     LucideUserRound,
@@ -39,22 +41,59 @@ export class AddParticipantComponent {
   protected readonly characters = this.characterService.characters;
   protected readonly savedMonsters = this.characterService.savedMonsters;
   protected readonly savedPlayers = this.characterService.savedPlayers;
-  protected participantType = signal<'monster' | 'player'>('monster');
-  protected playerNameConflict = signal<'participant' | 'library' | null>(null);
-  protected playerName = signal('');
-  protected maxHitPointInput = signal('');
-  protected placementKind = signal<'initiative' | 'after'>('initiative');
-  protected initiativeInput = signal('');
-  protected dexInput = signal('');
-  protected tiedDexInputs = signal<Partial<Record<string, string>>>({});
-  protected combatPlacement = computed(() =>
+  protected readonly model = signal<AddParticipantModel>(
+    this.createInitialModel(),
+  );
+  protected readonly participantForm = form(this.model, (path) => {
+    required(path.name);
+    required(path.maxHitPoints, {
+      when: () => this.model().type === 'monster',
+    });
+    required(path.initiative, {
+      when: () => this.onFight() && this.model().placementKind === 'initiative',
+    });
+    required(path.dexterity, {
+      when: () =>
+        this.onFight() &&
+        this.model().placementKind === 'initiative' &&
+        this.combatPlacement().ties.length > 0,
+    });
+    required(path.leaderKey, {
+      when: () => this.onFight() && this.model().placementKind === 'after',
+    });
+    validate(path.maxHitPoints, ({ value }) =>
+      parseHitPoints(value(), this.model().type === 'player').valid
+        ? undefined
+        : { kind: 'hit-points' },
+    );
+  });
+  protected readonly playerNameConflict = computed(() =>
+    this.model().type === 'player'
+      ? this.characterService.playerNameConflict(this.model().name)
+      : null,
+  );
+  protected readonly combatPlacement = computed(() =>
     this.characterService.validatePlacement({
-      initiative: this.initiativeInput(),
-      dexterity: this.dexInput(),
-      tiedDexterity: this.tiedDexInputs(),
+      initiative: this.model().initiative,
+      dexterity: this.model().dexterity,
+      tiedDexterity: this.model().tiedDexterity,
     }),
   );
-  protected leaderKey = signal('');
+  protected readonly canAddCharacter = computed(() => {
+    const model = this.model();
+    if (!this.participantForm().valid() || !model.name.trim()) return false;
+    const isPlayer = model.type === 'player';
+    if (
+      isPlayer &&
+      (this.playerNameConflict() === 'participant' ||
+        (this.playerNameConflict() === 'library' && !this.pendingLibrary()))
+    )
+      return false;
+    if (!this.onFight()) return true;
+    if (model.placementKind === 'after')
+      return this.characterService.find(model.leaderKey) !== undefined;
+    return this.combatPlacement().error === null;
+  });
   protected pendingLibrary = signal(false);
   protected typeOpen = signal(false);
 
@@ -63,73 +102,52 @@ export class AddParticipantComponent {
   }
 
   protected chooseType(type: 'monster' | 'player') {
-    this.participantType.set(type);
+    this.model.update((model) => ({ ...model, type }));
     this.typeOpen.set(false);
     this.pendingLibrary.set(false);
-    this.updatePlayerNameState();
   }
 
-  protected updatePlayerNameState(name?: string) {
-    if (name !== undefined) {
-      this.playerName.set(name);
-      this.pendingLibrary.set(false);
-    }
-    this.playerNameConflict.set(
-      this.participantType() === 'player'
-        ? this.characterService.playerNameConflict(this.playerName())
-        : null,
-    );
-  }
-
-  protected updateMaxHitPointState(value: string) {
-    this.maxHitPointInput.set(value);
+  protected onNameInput() {
+    this.pendingLibrary.set(false);
   }
 
   protected setPlacementKind(kind: 'initiative' | 'after') {
-    this.placementKind.set(kind);
-    this.initiativeInput.set('');
-    this.dexInput.set('');
-    this.tiedDexInputs.set({});
-    this.leaderKey.set('');
+    this.model.update((model) => ({
+      ...model,
+      placementKind: kind,
+      initiative: '',
+      dexterity: '',
+      tiedDexterity: {},
+      leaderKey: '',
+    }));
   }
 
-  protected updateInitiativeInput(value: string) {
-    this.initiativeInput.set(value);
-    this.dexInput.set('');
-    this.tiedDexInputs.set({});
+  protected updateInitiativeInput(event: Event) {
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement)) return;
+    const initiative = input.value;
+    const tiedDexterity = Object.fromEntries(
+      this.characterService
+        .validatePlacement({ initiative, dexterity: '', tiedDexterity: {} })
+        .tiedWithoutDexterity.map((character) => [character.key, '']),
+    );
+    this.model.update((model) => ({
+      ...model,
+      initiative,
+      dexterity: '',
+      tiedDexterity,
+    }));
   }
 
   protected tiedDexterityParticipants() {
     return this.combatPlacement().tiedWithoutDexterity;
   }
 
-  protected setTiedDexterity(key: string, value: string) {
-    this.tiedDexInputs.update((inputs) => ({ ...inputs, [key]: value }));
-  }
-
-  protected canAddCharacter() {
-    const nameValid = this.playerName().trim().length > 0;
-    if (!nameValid) return false;
-    const isPlayer = this.participantType() === 'player';
-    if (
-      isPlayer &&
-      (this.playerNameConflict() === 'participant' ||
-        (this.playerNameConflict() === 'library' && !this.pendingLibrary()))
-    )
-      return false;
-    if (!parseHitPoints(this.maxHitPointInput(), isPlayer).valid) return false;
-    if (!this.onFight()) return true;
-    if (this.placementKind() === 'after')
-      return this.characterService.find(this.leaderKey()) !== undefined;
-    return this.combatPlacement().error === null;
-  }
-
-  protected createCharacter(
-    name: string,
-    hitPointValue: string,
-    isPlayer: boolean,
-  ) {
-    if (!name.trim()) return;
+  protected createCharacter() {
+    const model = this.model();
+    const name = model.name;
+    const isPlayer = model.type === 'player';
+    if (!this.canAddCharacter()) return;
     const playerConflict = isPlayer
       ? this.characterService.playerNameConflict(name)
       : null;
@@ -137,15 +155,13 @@ export class AddParticipantComponent {
       playerConflict === 'participant' ||
       (playerConflict === 'library' && !this.pendingLibrary())
     ) {
-      this.playerName.set(name);
-      this.playerNameConflict.set(playerConflict);
       return;
     }
-    const hitPoints = parseHitPoints(hitPointValue, isPlayer);
-    if (!hitPoints.valid || (this.onFight() && !this.canAddCharacter())) return;
+    const hitPoints = parseHitPoints(model.maxHitPoints, isPlayer);
+    if (!hitPoints.valid) return;
     const character = new Character(name.trim(), hitPoints.value, isPlayer);
     if (this.onFight()) {
-      if (this.placementKind() === 'initiative') {
+      if (model.placementKind === 'initiative') {
         const placement = this.combatPlacement();
         if (placement.error || placement.initiative === null) return;
         this.characterService.addCharacterInCombat(character, {
@@ -157,7 +173,7 @@ export class AddParticipantComponent {
       } else {
         this.characterService.addCharacterInCombat(character, {
           kind: 'after',
-          leaderKey: this.leaderKey(),
+          leaderKey: model.leaderKey,
         });
       }
       this.resetCombatAddForm();
@@ -173,23 +189,24 @@ export class AddParticipantComponent {
           (saved) => saved.name === selection.name,
         );
         if (!monster) return;
-        this.participantType.set('monster');
-        this.playerName.set(monster.name);
-        this.maxHitPointInput.set(String(monster.maxHitPoint));
-        this.playerNameConflict.set(null);
+        this.model.update((model) => ({
+          ...model,
+          type: 'monster',
+          name: monster.name,
+          maxHitPoints: String(monster.maxHitPoint),
+        }));
       } else {
         const player = this.savedPlayers().find(
           (saved) => saved.name === selection.name,
         );
         if (!player) return;
-        this.participantType.set('player');
-        this.playerName.set(player.name);
-        this.maxHitPointInput.set(
-          player.maxHitPoint === null ? '' : String(player.maxHitPoint),
-        );
-        this.playerNameConflict.set(
-          this.characterService.playerNameConflict(player.name),
-        );
+        this.model.update((model) => ({
+          ...model,
+          type: 'player',
+          name: player.name,
+          maxHitPoints:
+            player.maxHitPoint === null ? '' : String(player.maxHitPoint),
+        }));
       }
       this.pendingLibrary.set(true);
     } else if (selection.type === 'monster') {
@@ -206,13 +223,43 @@ export class AddParticipantComponent {
   }
 
   private resetCombatAddForm() {
-    this.playerName.set('');
-    this.maxHitPointInput.set('');
-    this.playerNameConflict.set(null);
+    this.model.update((model) => ({
+      ...model,
+      name: '',
+      maxHitPoints: '',
+      initiative: '',
+      dexterity: '',
+      tiedDexterity: Object.fromEntries(
+        this.characters().map((character) => [character.key, '']),
+      ),
+      leaderKey: '',
+    }));
     this.pendingLibrary.set(false);
-    this.initiativeInput.set('');
-    this.dexInput.set('');
-    this.tiedDexInputs.set({});
-    this.leaderKey.set('');
   }
+
+  private createInitialModel(): AddParticipantModel {
+    return {
+      type: 'monster',
+      name: '',
+      maxHitPoints: '',
+      placementKind: 'initiative',
+      initiative: '',
+      dexterity: '',
+      tiedDexterity: Object.fromEntries(
+        this.characters().map((character) => [character.key, '']),
+      ),
+      leaderKey: '',
+    };
+  }
+}
+
+interface AddParticipantModel {
+  type: 'monster' | 'player';
+  name: string;
+  maxHitPoints: string;
+  placementKind: 'initiative' | 'after';
+  initiative: string;
+  dexterity: string;
+  tiedDexterity: Record<string, string>;
+  leaderKey: string;
 }

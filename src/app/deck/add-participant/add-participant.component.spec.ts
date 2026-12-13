@@ -54,6 +54,114 @@ describe('AddParticipantComponent', () => {
     ).toEqual([['Aria', 18, false]]);
   });
 
+  it('requires hit points for a monster', async () => {
+    await createComponent(false);
+    const element = fixture.nativeElement as HTMLElement;
+    enterValue(
+      element.querySelector<HTMLInputElement>(
+        '.add-form input[type="text"]',
+      ) as HTMLInputElement,
+      'Orc',
+    );
+
+    expect(
+      (element.querySelector('.add-form .btn') as HTMLButtonElement).disabled,
+    ).toBeTrue();
+  });
+
+  it('rejects a player name already stored in the library', async () => {
+    localStorage.setItem(
+      'pnp-combat-players',
+      JSON.stringify([{ name: 'Aria', maxHitPoint: null }]),
+    );
+    await createComponent(false);
+    const element = fixture.nativeElement as HTMLElement;
+
+    (element.querySelector('.type-trigger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (
+      Array.from(
+        element.querySelectorAll<HTMLButtonElement>('.type-menu button'),
+      ).find((button) =>
+        button.textContent?.includes('Spielerfigur'),
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    enterValue(
+      element.querySelector<HTMLInputElement>(
+        '.add-form input[type="text"]',
+      ) as HTMLInputElement,
+      'Aria',
+    );
+
+    expect(element.querySelector('.duplicate-hint')?.textContent).toContain(
+      'bereits in der Bibliothek',
+    );
+    expect(
+      (element.querySelector('.add-form .btn') as HTMLButtonElement).disabled,
+    ).toBeTrue();
+  });
+
+  it('requires a leader for after-placement and resets the form after adding', async () => {
+    localStorage.setItem('pnp-combat-active', 'true');
+    localStorage.setItem(
+      'pnp-combat-session',
+      JSON.stringify([
+        { name: 'Aria', maxHitPoint: null, isPlayer: true, initiative: 12 },
+      ]),
+    );
+    await createComponent(true);
+    const element = fixture.nativeElement as HTMLElement;
+    (
+      element.querySelector(
+        '.placement-switch button:nth-child(2)',
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    enterValue(
+      element.querySelector<HTMLInputElement>(
+        '.add-form input[type="text"]',
+      ) as HTMLInputElement,
+      'Orc',
+    );
+    enterValue(
+      element.querySelector<HTMLInputElement>(
+        '.add-form input[type="number"]',
+      ) as HTMLInputElement,
+      '8',
+    );
+
+    const addButton = element.querySelector<HTMLButtonElement>(
+      '.add-form .btn',
+    ) as HTMLButtonElement;
+    expect(addButton.disabled).toBeTrue();
+
+    const leaderSelect = element.querySelector<HTMLSelectElement>(
+      '.placement-block select',
+    ) as HTMLSelectElement;
+    leaderSelect.value = characterService.characters()[0].key;
+    leaderSelect.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(addButton.disabled).toBeFalse();
+
+    addButton.click();
+    fixture.detectChanges();
+
+    expect(
+      characterService.characters().map((character) => character.name),
+    ).toEqual(['Aria', 'Orc']);
+    expect(
+      element.querySelector<HTMLInputElement>('.add-form input[type="text"]')
+        ?.value,
+    ).toBe('');
+    expect(
+      element.querySelector<HTMLInputElement>('.add-form input[type="number"]')
+        ?.value,
+    ).toBe('');
+    expect(leaderSelect.value).toBe('');
+    expect(addButton.disabled).toBeTrue();
+  });
+
   it('fills combat placement from the library and requires dexterity values for a tie', async () => {
     localStorage.setItem('pnp-combat-active', 'true');
     localStorage.setItem(
