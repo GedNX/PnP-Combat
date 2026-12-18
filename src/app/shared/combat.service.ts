@@ -2,6 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import { Character } from '../model/character.model';
 import { BrowserStorageService, STORAGE_KEYS } from './browser-storage.service';
 import { firstEligibleId, resolveActiveId } from './combat-rules';
+import { LibraryEditingService } from './library-editing.service';
 
 export interface TurnState {
   round: number;
@@ -17,7 +18,11 @@ export class CombatService {
   private readonly turn = signal<TurnState>({ round: 1, activeId: null });
   readonly turnState = this.turn.asReadonly();
 
-  constructor(private readonly storage: BrowserStorageService) {
+  constructor(
+    private readonly storage: BrowserStorageService,
+    private readonly libraryEditing: LibraryEditingService =
+      new LibraryEditingService(),
+  ) {
     this.reload();
   }
 
@@ -50,10 +55,19 @@ export class CombatService {
     }
   }
 
-  startCombat(characters: Character[]): void {
+  isCombatActive(): boolean {
+    return (
+      this.isOnCombat() ||
+      this.storage.readText(STORAGE_KEYS.active) === 'true'
+    );
+  }
+
+  startCombat(characters: Character[]): boolean {
+    if (this.libraryEditing.isEditing()) return false;
     this.activeState.set(true);
     this.persistState();
     this.saveTurn({ round: 1, activeId: firstEligibleId(characters) });
+    return true;
   }
 
   nextTurn(characters: Character[]): void {

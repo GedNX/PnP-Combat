@@ -9,6 +9,7 @@ export const STORAGE_KEYS = {
   players: 'pnp-combat-players',
   legacyPlayers: 'pp-combat-players',
   library: 'pnp-combat-library',
+  libraryPreparation: 'pnp-combat-library-preparation',
   theme: 'pnp-combat-theme',
   displayRotation: 'pnp-combat-display-rotation',
 } as const;

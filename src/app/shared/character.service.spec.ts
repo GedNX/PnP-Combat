@@ -23,6 +23,45 @@ describe('CharacterService', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('does not automatically save combat reinforcements to the library', () => {
+    const leader = new Character('Leader', null, true);
+    leader.setInitiative(12);
+    service.setCharacters([leader]);
+    expect(service.beginCombat()).toBe(true);
+    expect(combat.startCombat(service.characters())).toBe(true);
+    const saveLibrary = vi.spyOn(library, 'save');
+
+    service.addCharacterInCombat(new Character('Summoned', 4, false), {
+      kind: 'initiative',
+      initiative: 14,
+      dexterityModifier: null,
+    });
+    service.addCharacter(new Character('Extra', 5, false));
+
+    expect(saveLibrary).not.toHaveBeenCalled();
+    expect(library.savedMonsters).toEqual([]);
+    expect(service.characters().map(({ name }) => name)).toEqual([
+      'Summoned',
+      'Leader',
+      'Extra',
+    ]);
+  });
+
+  it('keeps deleted dead-player names blocked after reloading the shared state', () => {
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        deceasedPlayerNames: ['ada'],
+      }),
+    ).toBe(true);
+
+    service.addCharacter(new Character(' ADA ', null, true));
+
+    expect(service.characters()).toEqual([]);
+    expect(library.createPlayer('Ada')).toBeNull();
+  });
+
   it('keeps monster deaths final and advances the active turn for both death paths', () => {
     const player = new Character('Player', null, true);
     const damagedMonster = new Character('Damaged', 5, false, null, 1);
@@ -80,7 +119,7 @@ describe('CharacterService', () => {
     const setItem = Storage.prototype.setItem;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
       function (key, value) {
-        if (key === 'pnp-combat-preparation')
+        if (key === 'pnp-combat-library-preparation')
           throw new DOMException('Full', 'QuotaExceededError');
         setItem.call(localStorage, key, value);
       },
@@ -276,7 +315,11 @@ describe('CharacterService', () => {
     expect(service.characters()).toEqual([]);
     expect(combat.isOnCombat()).toBe(false);
     expect(storage.loadCurrentCharacters(false)).toEqual([]);
-    expect(localStorage.getItem('pnp-combat-preparation')).toBe('[]');
+    expect(
+      JSON.parse(
+        localStorage.getItem('pnp-combat-library-preparation') ?? '{}',
+      ).preparation,
+    ).toEqual([]);
     expect(localStorage.getItem('pnp-combat-session')).toBeNull();
     expect(service.savedPlayers()).toEqual([{ name: 'Aria', isAlive: false }]);
     expect(service.automaticCombatEndNotice()).toEqual({
@@ -319,7 +362,7 @@ describe('CharacterService', () => {
     const setItem = Storage.prototype.setItem;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
       function (key, value) {
-        if (key === 'pnp-combat-preparation')
+        if (key === 'pnp-combat-library-preparation')
           throw new DOMException('Full', 'QuotaExceededError');
         setItem.call(localStorage, key, value);
       },
@@ -366,7 +409,7 @@ describe('CharacterService', () => {
     const setItem = Storage.prototype.setItem;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
       function (key, value) {
-        if (key === 'pnp-combat-library')
+        if (key === 'pnp-combat-library-preparation')
           throw new DOMException('Full', 'QuotaExceededError');
         setItem.call(localStorage, key, value);
       },
@@ -386,9 +429,13 @@ describe('CharacterService', () => {
     service.beginCombat();
     combat.startCombat(service.characters());
     const setItem = Storage.prototype.setItem;
+    let sharedStateWrites = 0;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
       function (key, value) {
-        if (key === 'pnp-combat-preparation')
+        if (
+          key === 'pnp-combat-library-preparation' &&
+          ++sharedStateWrites === 2
+        )
           throw new DOMException('Full', 'QuotaExceededError');
         setItem.call(localStorage, key, value);
       },
@@ -413,7 +460,11 @@ describe('CharacterService', () => {
     expect(reloaded.characters()).toEqual([]);
     expect(reloadedCombat.isOnCombat()).toBe(false);
     expect(reloaded.automaticCombatEndNotice()?.name).toBe('Aria');
-    expect(localStorage.getItem('pnp-combat-preparation')).toBe('[]');
+    expect(
+      JSON.parse(
+        localStorage.getItem('pnp-combat-library-preparation') ?? '{}',
+      ).preparation,
+    ).toEqual([]);
     expect(localStorage.getItem('pnp-combat-session')).toBeNull();
   });
 
@@ -424,9 +475,13 @@ describe('CharacterService', () => {
     service.beginCombat();
     combat.startCombat(service.characters());
     const setItem = Storage.prototype.setItem;
+    let sharedStateWrites = 0;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
       function (key, value) {
-        if (key === 'pnp-combat-preparation')
+        if (
+          key === 'pnp-combat-library-preparation' &&
+          ++sharedStateWrites === 2
+        )
           throw new DOMException('Full', 'QuotaExceededError');
         setItem.call(localStorage, key, value);
       },
@@ -450,9 +505,13 @@ describe('CharacterService', () => {
     combat.startCombat(service.characters());
     expect(service.setPlayerState(first, 'dead')).toBe(true);
     const setItem = Storage.prototype.setItem;
+    let sharedStateWrites = 0;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
       function (key, value) {
-        if (key === 'pnp-combat-preparation')
+        if (
+          key === 'pnp-combat-library-preparation' &&
+          ++sharedStateWrites === 2
+        )
           throw new DOMException('Full', 'QuotaExceededError');
         setItem.call(localStorage, key, value);
       },
@@ -758,6 +817,8 @@ describe('CharacterService', () => {
   it('applies imported death markers to prepared participants immediately', () => {
     const player = new Character('Aria', null, true);
     service.setCharacters([player]);
+    expect(storage.savePreparation([player])).toBe(true);
+    service.reloadCurrentState();
 
     expect(
       service.importLibrary(
@@ -773,7 +834,7 @@ describe('CharacterService', () => {
     expect(storage.loadCurrentCharacters(false)[0].playerState).toBe('dead');
   });
 
-  it('advances the active turn when an import marks its participant dead', () => {
+  it('rejects an import during combat without changing participants or the turn', () => {
     const active = new Character('Active', null, true);
     const next = new Character('Next', null, true);
     service.setCharacters([active, next]);
@@ -791,18 +852,19 @@ describe('CharacterService', () => {
         }),
         'replace',
       ),
-    ).toBe(true);
+    ).toBe(false);
 
-    expect(service.find(active.id)?.playerState).toBe('dead');
-    expect(combat.turnState().activeId).toBe(next.id);
+    expect(service.find(active.id)?.playerState).toBe('normal');
+    expect(combat.turnState().activeId).toBe(active.id);
     expect(
       storage
         .loadCurrentCharacters(true)
         .find((character) => character.id === active.id)?.playerState,
-    ).toBe('dead');
+    ).toBe('normal');
+    expect(service.libraryImportError()).toContain('während eines Kampfes');
   });
 
-  it('automatically ends combat when an import kills the last eligible player', () => {
+  it('keeps combat active when an import attempts to kill the last eligible player', () => {
     const player = new Character('Aria', null, true);
     service.setCharacters([player]);
     service.beginCombat();
@@ -816,20 +878,20 @@ describe('CharacterService', () => {
         }),
         'replace',
       ),
-    ).toBe(true);
+    ).toBe(false);
 
-    expect(combat.isOnCombat()).toBe(false);
-    expect(service.characters()).toEqual([]);
-    expect(service.automaticCombatEndNotice()?.name).toBe('Aria');
+    expect(combat.isOnCombat()).toBe(true);
+    expect(service.find(player.id)?.playerState).toBe('normal');
+    expect(service.automaticCombatEndNotice()).toBeNull();
   });
 
-  it('does not revive a dead participant when an import restores its template', () => {
+  it('does not revive a prepared dead participant when an import restores its template', () => {
     const dead = new Character('Dead', null, true);
+    dead.playerState = 'dead';
     const living = new Character('Living', null, true);
     service.setCharacters([dead, living]);
-    service.beginCombat();
-    combat.startCombat(service.characters());
-    expect(service.setPlayerState(dead, 'dead')).toBe(true);
+    expect(storage.savePreparation([dead, living])).toBe(true);
+    service.reloadCurrentState();
 
     expect(
       service.importLibrary(
@@ -846,17 +908,18 @@ describe('CharacterService', () => {
 
     expect(service.find(dead.id)?.playerState).toBe('dead');
     expect(service.find(dead.id)?.canTakeTurn).toBe(false);
-    expect(combat.isOnCombat()).toBe(true);
+    expect(combat.isOnCombat()).toBe(false);
   });
 
-  it('reports participant storage errors after applying an imported death', () => {
+  it('reports a storage error without applying any part of an import', () => {
     const player = new Character('Aria', null, true);
     service.setCharacters([player]);
-    expect(service.persistCurrentState()).toBe(true);
+    expect(storage.savePreparation([player])).toBe(true);
+    service.reloadCurrentState();
     const setItem = Storage.prototype.setItem;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
       function (key, value) {
-        if (key === 'pnp-combat-preparation')
+        if (key === 'pnp-combat-library-preparation')
           throw new DOMException('Full', 'QuotaExceededError');
         setItem.call(localStorage, key, value);
       },
@@ -872,14 +935,13 @@ describe('CharacterService', () => {
       ),
     ).toBe(false);
 
-    expect(service.find(player.id)?.playerState).toBe('dead');
-    expect(service.savedPlayers()).toEqual([{ name: 'Aria', isAlive: false }]);
-    expect(service.persistenceError()).toContain(
-      'konnten nicht gespeichert werden',
-    );
+    expect(service.find(player.id)?.playerState).toBe('normal');
+    expect(service.savedPlayers()).toEqual([]);
+    expect(storage.loadCurrentCharacters(false)[0].playerState).toBe('normal');
+    expect(service.libraryImportError()).toContain('unverändert');
   });
 
-  it('does not overwrite a concurrent session edit during imported death synchronization', () => {
+  it('does not apply an import to a concurrent active session edit', () => {
     const active = new Character('Active', null, true);
     const next = new Character('Next', null, true);
     service.setCharacters([active, next]);
@@ -907,13 +969,11 @@ describe('CharacterService', () => {
       ),
     ).toBe(false);
 
-    expect(service.find(active.id)?.playerState).toBe('dead');
+    expect(service.find(active.id)?.playerState).toBe('normal');
     expect(
       JSON.parse(localStorage.getItem('pnp-combat-session') ?? '[]')[0].status,
     ).toBe('Changed elsewhere');
-    expect(service.persistenceError()).toContain(
-      'konnten nicht gespeichert werden',
-    );
+    expect(service.libraryImportError()).toContain('während eines Kampfes');
   });
 
   it('adds a participant directly after its leader and links it for future sorting', () => {

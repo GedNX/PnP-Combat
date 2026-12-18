@@ -8,6 +8,14 @@ export interface PlayerTemplate {
   isAlive: boolean;
 }
 
+export interface LibraryPreparationState {
+  version: 1;
+  monsters: MonsterTemplate[];
+  players: PlayerTemplate[];
+  preparation: Character[];
+  deceasedPlayerNames: string[];
+}
+
 export type PlayerState = 'normal' | 'dying' | 'stable' | 'dead';
 
 export function createCharacterId(): string {

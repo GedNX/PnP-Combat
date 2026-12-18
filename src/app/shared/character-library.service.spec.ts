@@ -135,8 +135,13 @@ describe('CharacterLibraryService', () => {
   });
 
   it('exports JSON player death markers without hit points', () => {
-    service.savedMonsters.push({ name: 'Ogre', maxHitPoint: 30 });
-    service.savedPlayers.push({ name: 'Ada', isAlive: false });
+    expect(
+      storage.saveLibrary(
+        [{ name: 'Ogre', maxHitPoint: 30 }],
+        [{ name: 'Ada', isAlive: false }],
+      ),
+    ).toBe(true);
+    service = new CharacterLibraryService(storage);
 
     const exported = JSON.parse(service.export('json')) as {
       version: number;
@@ -154,8 +159,13 @@ describe('CharacterLibraryService', () => {
   });
 
   it('exports YAML that preserves player death markers', () => {
-    service.savedMonsters.push({ name: 'Ogre', maxHitPoint: 30 });
-    service.savedPlayers.push({ name: 'Ada', isAlive: false });
+    expect(
+      storage.saveLibrary(
+        [{ name: 'Ogre', maxHitPoint: 30 }],
+        [{ name: 'Ada', isAlive: false }],
+      ),
+    ).toBe(true);
+    service = new CharacterLibraryService(storage);
     const exported = service.export('yaml');
     const imported = new CharacterLibraryService(
       new CharacterStorageService(new BrowserStorageService()),
@@ -165,6 +175,23 @@ describe('CharacterLibraryService', () => {
     expect(imported.import(exported, 'replace')).toBe(true);
     expect(imported.savedMonsters).toEqual([{ name: 'Ogre', maxHitPoint: 30 }]);
     expect(imported.savedPlayers).toEqual([{ name: 'Ada', isAlive: false }]);
+  });
+
+  it('exports and parses hidden deceased-player name locks in JSON and YAML', () => {
+    expect(storage.saveLibrary([], [])).toBe(true);
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        deceasedPlayerNames: ['ada'],
+      }),
+    ).toBe(true);
+
+    for (const format of ['json', 'yaml'] as const) {
+      const exported = service.export(format);
+      const parsed = service.parseImport(exported);
+      expect(parsed?.deceasedPlayerNames).toEqual(['ada']);
+    }
   });
 
   it('imports JSON in add mode while keeping existing entries', () => {
@@ -204,6 +231,7 @@ describe('CharacterLibraryService', () => {
       'pp-combat-players',
       JSON.stringify([{ name: 'Legacy', isAlive: true }]),
     );
+    localStorage.removeItem('pnp-combat-library-preparation');
     storage = new CharacterStorageService(new BrowserStorageService());
     service = new CharacterLibraryService(storage);
     expect(service.savedPlayers).toEqual([
@@ -289,11 +317,13 @@ describe('CharacterLibraryService', () => {
   });
 
   it('round-trips templates through JSON export and import', () => {
-    service.savedMonsters.push({ name: 'Ogre', maxHitPoint: 30 });
-    service.savedPlayers.push(
-      { name: 'Ada', isAlive: true },
-      { name: 'Borin', isAlive: false },
-    );
+    expect(
+      storage.saveLibrary([{ name: 'Ogre', maxHitPoint: 30 }], [
+        { name: 'Ada', isAlive: true },
+        { name: 'Borin', isAlive: false },
+      ]),
+    ).toBe(true);
+    service = new CharacterLibraryService(storage);
     const imported = new CharacterLibraryService(
       new CharacterStorageService(new BrowserStorageService()),
     );
@@ -370,7 +400,7 @@ describe('CharacterLibraryService', () => {
     const setItem = Storage.prototype.setItem;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
       function (key, value) {
-        if (key === 'pnp-combat-library')
+        if (key === 'pnp-combat-library-preparation')
           throw new DOMException('Full', 'QuotaExceededError');
         setItem.call(localStorage, key, value);
       },

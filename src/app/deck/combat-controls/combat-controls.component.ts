@@ -9,6 +9,7 @@ import {
 import { LucideArrowRight, LucideSpace } from '@lucide/angular';
 import { CharacterService } from '../../shared/character.service';
 import { CombatService } from '../../shared/combat.service';
+import { LibraryEditingService } from '../../shared/library-editing.service';
 
 @Component({
   selector: 'app-combat-controls',
@@ -26,6 +27,8 @@ export class CombatControlsComponent {
 
   private readonly characterService = inject(CharacterService);
   private readonly combatService = inject(CombatService);
+  private readonly libraryEditing = inject(LibraryEditingService);
+  protected readonly isLibraryEditing = this.libraryEditing.isEditing;
   protected readonly round = computed(
     () => this.combatService.turnState().round,
   );
@@ -37,10 +40,11 @@ export class CombatControlsComponent {
   protected readonly keyboardPlatform = this.detectKeyboardPlatform();
 
   protected fight() {
-    if (!this.canStart()) return;
+    if (!this.canStart() || this.isLibraryEditing()) return;
     this.characterService.sortByInitiative();
-    this.characterService.beginCombat();
-    this.combatService.startCombat(this.characterService.characters());
+    if (!this.characterService.beginCombat()) return;
+    if (!this.combatService.startCombat(this.characterService.characters()))
+      return;
     this.started.emit();
   }
 

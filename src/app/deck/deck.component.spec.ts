@@ -3,6 +3,7 @@ import { provideRouter, withHashLocation } from '@angular/router';
 
 import { DeckComponent } from './deck.component';
 import { CharacterService } from '../shared/character.service';
+import { CombatService } from '../shared/combat.service';
 
 describe('DeckComponent', () => {
   let component: DeckComponent;
@@ -45,6 +46,50 @@ describe('DeckComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('prevents combat start while the library editor is open', async () => {
+    localStorage.setItem(
+      'pnp-combat-preparation',
+      JSON.stringify([
+        {
+          name: 'Aria',
+          maxHitPoint: null,
+          isPlayer: true,
+          initiative: 15,
+          id: 'aria-id',
+        },
+      ]),
+    );
+    await createComponent();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(
+      Array.from(element.querySelectorAll('.header-actions button')).some(
+        (button) => button.textContent?.trim() === 'Bibliothek bearbeiten',
+      ),
+    ).toBe(false);
+    element.querySelector('.library-panel-toggle')?.dispatchEvent(
+      new Event('click'),
+    );
+    fixture.detectChanges();
+    const openEditor = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.library-content button'),
+    ).find((button) => button.textContent?.trim() === 'Bibliothek bearbeiten');
+    expect(openEditor).toBeTruthy();
+    openEditor!.click();
+    fixture.detectChanges();
+    expect(element.querySelector('.library-editor-dialog')).not.toBeNull();
+
+    const startButton = element.querySelector('.btn-start') as HTMLButtonElement;
+    expect(startButton.disabled).toBe(true);
+    expect(TestBed.inject(CharacterService).beginCombat()).toBe(false);
+    expect(
+      TestBed.inject(CombatService).startCombat(
+        TestBed.inject(CharacterService).characters(),
+      ),
+    ).toBe(false);
+    expect(localStorage.getItem('pnp-combat-active')).not.toBe('true');
+  });
+
   it('offers an automatic combat-end retry after a storage failure', async () => {
     localStorage.setItem('pnp-combat-active', 'true');
     localStorage.setItem(
@@ -76,7 +121,7 @@ describe('DeckComponent', () => {
     const setItem = Storage.prototype.setItem;
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
       function (key, value) {
-        if (key === 'pnp-combat-preparation')
+        if (key === 'pnp-combat-library-preparation')
           throw new DOMException('Full', 'QuotaExceededError');
         setItem.call(localStorage, key, value);
       },
@@ -417,8 +462,9 @@ describe('DeckComponent', () => {
     fixture.detectChanges();
 
     expect(
-      JSON.parse(localStorage.getItem('pnp-combat-preparation') ?? '[]')[0]
-        .initiative,
+      JSON.parse(
+        localStorage.getItem('pnp-combat-library-preparation') ?? '{}',
+      ).preparation[0].initiative,
     ).toBe(-1);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(

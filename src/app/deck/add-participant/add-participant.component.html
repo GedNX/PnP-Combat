@@ -118,8 +118,14 @@
       type="text"
       [formField]="participantForm.name"
       [attr.aria-label]="'Name (erforderlich)'"
-      [class.existing-name]="playerNameConflict() !== null && !pendingLibrary()"
-      [attr.aria-invalid]="playerNameConflict() !== null && !pendingLibrary()"
+      [class.existing-name]="
+        playerNameLocked() ||
+        (playerNameConflict() !== null && !pendingLibrary())
+      "
+      [attr.aria-invalid]="
+        playerNameLocked() ||
+        (playerNameConflict() !== null && !pendingLibrary())
+      "
       (input)="onNameInput()"
       (keydown.enter)="createCharacter()"
     />
@@ -139,7 +145,12 @@
       Hinzufügen
     </button>
   </div>
-  @if (playerNameConflict() === "participant") {
+  @if (playerNameLocked()) {
+    <p class="duplicate-hint">
+      Diese verstorbene Spielerfigur ist gesperrt und kann nicht neu angelegt
+      werden.
+    </p>
+  } @else if (playerNameConflict() === "participant") {
     <p class="duplicate-hint">
       Diese Spielerfigur wurde bereits als Teilnehmer hinzugefügt.
     </p>
@@ -156,5 +167,8 @@
     [savedPlayers]="savedPlayers()"
     (picked)="chooseSavedParticipant($event)"
   />
-  <app-library-transfer />
+  <app-library-transfer
+    [onFight]="onFight()"
+    (editRequested)="libraryEditRequested.emit()"
+  />
 </section>

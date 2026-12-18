@@ -4,6 +4,7 @@ import {
   computed,
   inject,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { FormField, form, required, validate } from '@angular/forms/signals';
@@ -37,6 +38,7 @@ import { LibraryTransferComponent } from '../library-transfer/library-transfer.c
 })
 export class AddParticipantComponent {
   readonly onFight = input.required<boolean>();
+  readonly libraryEditRequested = output<void>();
   protected readonly characterService = inject(CharacterService);
   protected readonly characters = this.characterService.characters;
   protected readonly savedMonsters = this.characterService.savedMonsters;
@@ -72,6 +74,11 @@ export class AddParticipantComponent {
       ? this.characterService.playerNameConflict(this.model().name)
       : null,
   );
+  protected readonly playerNameLocked = computed(
+    () =>
+      this.model().type === 'player' &&
+      this.characterService.hasDeceasedPlayerName(this.model().name),
+  );
   protected readonly combatPlacement = computed(() =>
     this.characterService.validatePlacement({
       initiative: this.model().initiative,
@@ -85,7 +92,8 @@ export class AddParticipantComponent {
     const isPlayer = model.type === 'player';
     if (
       isPlayer &&
-      (this.playerNameConflict() === 'participant' ||
+      (this.playerNameLocked() ||
+        this.playerNameConflict() === 'participant' ||
         (this.playerNameConflict() === 'library' && !this.pendingLibrary()))
     )
       return false;
@@ -152,6 +160,7 @@ export class AddParticipantComponent {
       ? this.characterService.playerNameConflict(name)
       : null;
     if (
+      this.playerNameLocked() ||
       playerConflict === 'participant' ||
       (playerConflict === 'library' && !this.pendingLibrary())
     ) {

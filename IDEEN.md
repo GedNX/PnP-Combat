@@ -86,8 +86,9 @@ Für jede neue Idee können die folgenden Angaben ergänzt werden:
 - **Bestätigung:** Sind weder vorbereitete Kampfteilnehmer noch Kampfvorlagen von einer Änderung am Bibliothekseintrag betroffen, ist keine Bestätigung erforderlich. Änderungen an Bibliothekseinträgen durch einen Import aktualisieren ebenfalls vorbereitete Kampfteilnehmer und Kampfvorlagen. Dafür ist keine Bestätigung mit Änderungsvorschau erforderlich. Nach dem Import wird angezeigt, welche vorbereiteten Kampfteilnehmer und Kampfvorlagen aktualisiert wurden; für jede Änderung werden der alte und der neue Wert angezeigt. Auch neu hinzugefügte, entfernte und aktualisierte Bibliothekseinträge sowie neu hinzugefügte und entfernte Kampfvorlagen werden nach dem Import angezeigt. Für Änderungen an aktualisierten Bibliothekseinträgen werden ebenfalls der alte und der neue Wert angezeigt.
 - **Import im Modus «ersetzen»:** Werden Bibliothekseinträge beim Import entfernt, werden auch die zugehörigen vorbereiteten Kampfteilnehmer entfernt. Nach dem Import wird angezeigt, welche Teilnehmer entfernt wurden. Bei einem abgelehnten Import bleiben alle Daten unverändert.
 - **Nutzen:** Bibliothekseinträge lassen sich einfacher und schneller ändern.
-- **Offene Fragen:** Keine festgehalten.
-- **Status:** 💡 Idee
+- **Umsetzungsstand:** Direkte Bearbeitung, gemeinsame Speicherung und Aktualisierung beziehungsweise Entfernung vorbereiteter Teilnehmer sind umgesetzt. Die Integration gespeicherter Kampfvorlagen ist ausdrücklich noch offen und wird mit der Vorlagenfunktion umgesetzt.
+- **Offene Fragen:** Wie die Bibliotheksänderungen auf gespeicherte Kampfvorlagen übertragen und gemeinsam bestätigt werden.
+- **Status:** 🟡 Teilweise umgesetzt
 
 ### Exportumfang auswählen
 

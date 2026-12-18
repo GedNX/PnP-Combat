@@ -10,6 +10,7 @@ import { Router } from '@angular/router';
 import { Character } from '../model/character.model';
 import { CharacterService } from '../shared/character.service';
 import { CombatService } from '../shared/combat.service';
+import { LibraryEditingService } from '../shared/library-editing.service';
 import {
   compareNames,
   monsterNumberOf,
@@ -19,6 +20,7 @@ import { ThemeToggleComponent } from '../shared/theme-toggle/theme-toggle.compon
 import { AddParticipantComponent } from './add-participant/add-participant.component';
 import { CardComponent } from './card/card.component';
 import { CombatControlsComponent } from './combat-controls/combat-controls.component';
+import { LibraryEditorComponent } from './library-editor/library-editor.component';
 import { LucideExternalLink, LucideTrophy } from '@lucide/angular';
 
 @Component({
@@ -27,6 +29,7 @@ import { LucideExternalLink, LucideTrophy } from '@lucide/angular';
     AddParticipantComponent,
     CardComponent,
     CombatControlsComponent,
+    LibraryEditorComponent,
     LucideExternalLink,
     LucideTrophy,
     ThemeToggleComponent,
@@ -38,6 +41,7 @@ import { LucideExternalLink, LucideTrophy } from '@lucide/angular';
 export class DeckComponent {
   private readonly characterService = inject(CharacterService);
   private readonly combatService = inject(CombatService);
+  private readonly libraryEditing = inject(LibraryEditingService);
   private readonly location = inject(Location);
   private readonly router = inject(Router);
   protected readonly characters = this.characterService.characters;
@@ -48,6 +52,7 @@ export class DeckComponent {
   protected readonly allMonstersDeadNotice =
     this.characterService.allMonstersDeadNotice;
   protected readonly addPanelOpen = signal(false);
+  protected readonly libraryEditorOpen = signal(false);
   private readonly activeParticipantId = computed(() =>
     resolveActiveId(this.characters(), this.combatService.turnState().activeId),
   );
@@ -61,6 +66,7 @@ export class DeckComponent {
 
   protected canStartFight() {
     return (
+      !this.libraryEditing.isEditing() &&
       this.characters().length > 0 &&
       this.characters().every(
         (character) =>
@@ -70,6 +76,18 @@ export class DeckComponent {
             character.dexterityModifier !== null),
       )
     );
+  }
+
+  protected openLibraryEditor() {
+    this.combatService.reload();
+    if (this.onFight()) return;
+    this.libraryEditing.setEditing(true);
+    this.libraryEditorOpen.set(true);
+  }
+
+  protected closeLibraryEditor() {
+    this.libraryEditorOpen.set(false);
+    this.libraryEditing.setEditing(false);
   }
 
   protected isActive(character: Character) {

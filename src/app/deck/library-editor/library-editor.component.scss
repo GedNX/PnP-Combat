@@ -1,0 +1,236 @@
+.library-editor-dialog {
+  position: relative;
+  width: min(62rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: min(88vh, 58rem);
+  overflow: auto;
+  padding: 1.5rem;
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.library-editor-dialog::backdrop {
+  background: rgb(0 0 0 / 68%);
+  backdrop-filter: blur(3px);
+}
+
+.editor-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.editor-header h2 {
+  margin-bottom: 0.4rem;
+}
+
+.editor-header .muted {
+  max-width: 42rem;
+}
+
+.editor-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+.editor-group {
+  min-width: 0;
+  padding-top: 0.9rem;
+  border-top: 3px solid var(--monster-border);
+}
+
+.editor-group h3 {
+  margin: 0 0 0.8rem;
+  color: var(--monster);
+  font-size: 1.05rem;
+}
+
+.editor-group.player-group {
+  border-color: var(--player-border);
+}
+
+.editor-group.player-group h3 {
+  color: var(--player);
+}
+
+.library-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.entry-details {
+  min-width: 0;
+}
+
+.entry-details h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
+}
+
+.entry-value {
+  margin: 0.3rem 0 0;
+  color: var(--muted);
+}
+
+.entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.45rem;
+}
+
+.entry-actions .btn {
+  padding: 0.45rem 0.7rem;
+}
+
+.hit-point-form {
+  display: grid;
+  gap: 0.7rem;
+  margin-top: 0.65rem;
+}
+
+.hit-point-form label {
+  display: grid;
+  gap: 0.3rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.hit-point-form input {
+  width: min(12rem, 100%);
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--outline);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text);
+}
+
+.editor-feedback {
+  margin: 0 0 1rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--monster-border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--raised);
+}
+
+.empty {
+  padding: 1.5rem;
+}
+
+.change-preview {
+  position: fixed;
+  z-index: 1;
+  inset: 50% auto auto 50%;
+  width: min(42rem, calc(100vw - 2rem));
+  max-height: min(75vh, 42rem);
+  overflow: auto;
+  padding: 1.25rem;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 45%);
+  transform: translate(-50%, -50%);
+}
+
+.change-preview h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.15rem;
+}
+
+.change-preview h4 {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.change-preview p {
+  color: var(--muted);
+}
+
+.change-list,
+.removed-participants {
+  display: grid;
+  gap: 0.35rem;
+  max-height: 15rem;
+  overflow: auto;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.change-list li {
+  display: grid;
+  grid-template-columns: minmax(7rem, 1fr) minmax(7rem, 1fr) auto auto auto;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.change-list li > span:first-of-type {
+  color: var(--muted);
+}
+
+.old-value {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.new-value {
+  font-weight: 700;
+}
+
+.removed-participants li {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.preview-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+@media (max-width: 720px) {
+  .library-editor-dialog {
+    padding: 1rem;
+  }
+
+  .editor-groups {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .editor-header,
+  .library-entry {
+    align-items: flex-start;
+  }
+
+  .library-entry {
+    flex-direction: column;
+  }
+
+  .entry-actions {
+    justify-content: flex-start;
+  }
+
+  .change-list li {
+    grid-template-columns: 1fr auto auto auto;
+  }
+
+  .change-list li strong {
+    grid-column: 1 / -1;
+  }
+}

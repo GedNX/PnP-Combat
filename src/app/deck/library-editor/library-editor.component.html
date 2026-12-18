@@ -1,0 +1,197 @@
+<dialog
+  #dialog
+  class="library-editor-dialog"
+  aria-modal="true"
+  aria-labelledby="library-editor-title"
+  (close)="onClose()"
+>
+  <header class="editor-header">
+    <div>
+      <p class="eyebrow">BIBLIOTHEK</p>
+      <h2 id="library-editor-title">Bibliothek bearbeiten</h2>
+      <p class="muted">
+        Namen und Todesmarkierungen bleiben unverändert. Monster-TP können
+        angepasst und Einträge gelöscht werden.
+      </p>
+    </div>
+    <button class="btn btn-outline-secondary" type="button" (click)="dismiss()">
+      Schliessen
+    </button>
+  </header>
+
+  @if (feedback(); as message) {
+    <p class="editor-feedback" role="status" aria-live="polite">
+      {{ message }}
+    </p>
+  }
+
+  <div class="editor-groups">
+    <section class="editor-group monster-group" aria-labelledby="monsters-title">
+      <h3 id="monsters-title">Monster</h3>
+      @for (monster of monsters(); track monster.name) {
+        <article class="library-entry">
+          <div class="entry-details">
+            <h4>{{ monster.name }}</h4>
+            @if (editingMonsterName() === monster.name) {
+              <form
+                class="hit-point-form"
+                (submit)="saveMonsterEdit($event, monster.name)"
+              >
+                <label>
+                  <span>Maximale TP</span>
+                  <input
+                    type="number"
+                    [formField]="hitPointForm.maxHitPoint"
+                  />
+                </label>
+                <div class="entry-actions">
+                  <button
+                    class="btn btn-primary"
+                    type="submit"
+                    [disabled]="!hitPointForm().valid()"
+                  >
+                    Speichern
+                  </button>
+                  <button
+                    class="btn btn-outline-secondary"
+                    type="button"
+                    (click)="cancelMonsterEdit()"
+                  >
+                    Abbrechen
+                  </button>
+                </div>
+              </form>
+            } @else {
+              <p class="entry-value">{{ monster.maxHitPoint }} maximale TP</p>
+            }
+          </div>
+          @if (editingMonsterName() !== monster.name) {
+            <div class="entry-actions">
+              <button
+                class="btn btn-outline-secondary"
+                type="button"
+                (click)="beginMonsterEdit(monster.name, monster.maxHitPoint)"
+                [attr.aria-label]="monster.name + ' bearbeiten'"
+              >
+                Bearbeiten
+              </button>
+              <button
+                class="btn btn-danger"
+                type="button"
+                (click)="requestDelete('monster', monster.name)"
+                [attr.aria-label]="monster.name + ' löschen'"
+              >
+                Löschen
+              </button>
+            </div>
+          }
+        </article>
+      } @empty {
+        <p class="empty">Keine Monster in der Bibliothek.</p>
+      }
+    </section>
+
+    <section class="editor-group player-group" aria-labelledby="players-title">
+      <h3 id="players-title">Spielerfiguren</h3>
+      @for (player of players(); track player.name) {
+        <article class="library-entry">
+          <div class="entry-details">
+            <h4>{{ player.name }}</h4>
+            <p class="entry-value">
+              {{ player.isAlive ? "Lebend" : "Verstorben" }}
+            </p>
+          </div>
+          <div class="entry-actions">
+            <button
+              class="btn btn-danger"
+              type="button"
+              (click)="requestDelete('player', player.name)"
+              [attr.aria-label]="player.name + ' löschen'"
+            >
+              Löschen
+            </button>
+          </div>
+        </article>
+      } @empty {
+        <p class="empty">Keine Spielerfiguren in der Bibliothek.</p>
+      }
+    </section>
+  </div>
+
+  @if (pendingChange(); as pending) {
+    <section
+      class="change-preview"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="change-preview-title"
+      aria-describedby="change-preview-description"
+    >
+      <p class="eyebrow">
+        {{ pending.kind === "delete" ? "LÖSCHVORSCHAU" : "ÄNDERUNGSVORSCHAU" }}
+      </p>
+      <h3 id="change-preview-title">
+        {{ pending.kind === "delete" ? "Eintrag löschen?" : "Änderungen übernehmen?" }}
+      </h3>
+      <p id="change-preview-description">
+        @if (pending.kind === "delete") {
+          <strong>{{ pending.name }}</strong> wird aus der Bibliothek entfernt.
+          Die unten aufgeführten vorbereiteten Teilnehmer werden ebenfalls
+          entfernt. Das Löschen in dieser Vorschau bestätigt die Aktion.
+        } @else {
+          Die folgenden Bibliotheks- und Teilnehmerwerte werden gemeinsam
+          gespeichert.
+        }
+      </p>
+
+      @if (pending.kind === "delete") {
+        @if (pending.plan.removedParticipants.length > 0) {
+          <h4>Vorbereitete Teilnehmer, die entfernt werden</h4>
+          <ul class="removed-participants">
+            @for (
+              participant of pending.plan.removedParticipants;
+              track participant.id
+            ) {
+              <li>
+                {{ participant.name }}
+                @if (participant.monsterNumber !== null) {
+                  (Monster #{{ participant.monsterNumber }})
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p>Es werden keine vorbereiteten Teilnehmer entfernt.</p>
+        }
+      } @else {
+        <ul class="change-list">
+          @for (change of previewChanges(pending); track $index) {
+            <li>
+              <strong>{{ change.name }}</strong>
+              <span>{{ fieldLabel(change.field) }}</span>
+              <span class="old-value">{{ displayValue(change.oldValue) }}</span>
+              <span aria-hidden="true">→</span>
+              <span class="new-value">{{ displayValue(change.newValue) }}</span>
+            </li>
+          }
+        </ul>
+      }
+
+      <div class="preview-actions">
+        <button
+          class="btn btn-outline-secondary"
+          type="button"
+          (click)="cancelPendingChange()"
+        >
+          Abbrechen
+        </button>
+        <button
+          class="btn btn-primary"
+          type="button"
+          (click)="confirmPendingChange()"
+        >
+          {{ pending.kind === "delete" ? "Eintrag löschen" : "Änderungen speichern" }}
+        </button>
+      </div>
+    </section>
+  }
+</dialog>

@@ -29,7 +29,7 @@
   } @else {
     <button
       class="btn btn-primary btn-start"
-      [disabled]="!canStart()"
+      [disabled]="!canStart() || isLibraryEditing()"
       (click)="fight()"
     >
       Kampf beginnen

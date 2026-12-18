@@ -93,6 +93,43 @@ describe('AddParticipantComponent', () => {
     ).toEqual([{ name: 'Aria', isAlive: true }]);
   });
 
+  it('blocks adding a player whose deleted dead-name lock is stored', async () => {
+    localStorage.setItem(
+      'pnp-combat-library-preparation',
+      JSON.stringify({
+        version: 1,
+        monsters: [],
+        players: [],
+        preparation: [],
+        deceasedPlayerNames: ['ada'],
+      }),
+    );
+    await createComponent(false);
+    const element = fixture.nativeElement as HTMLElement;
+    (element.querySelector('.type-trigger') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (
+      Array.from(
+        element.querySelectorAll<HTMLButtonElement>('.type-menu button'),
+      ).find((button) => button.textContent?.includes('Spielerfigur')) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    enterValue(
+      element.querySelector<HTMLInputElement>(
+        '.add-form input[type="text"]',
+      ) as HTMLInputElement,
+      'ADA',
+    );
+
+    expect(element.querySelector('.duplicate-hint')?.textContent).toContain(
+      'ist gesperrt',
+    );
+    expect(
+      (element.querySelector('.add-form .btn') as HTMLButtonElement).disabled,
+    ).toBe(true);
+    expect(characterService.characters()).toEqual([]);
+  });
+
   it('keeps saved players selectable after saving a monster', async () => {
     localStorage.setItem(
       'pnp-combat-players',

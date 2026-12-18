@@ -12,15 +12,31 @@
     <div id="library-content" class="library-content">
       <section class="library-section">
         <p class="muted">Teilnehmerdaten exportieren oder importieren.</p>
+        @if (characterService.isCombatActive()) {
+          <p class="import-error">Importe sind während eines Kampfes gesperrt.</p>
+        }
         <div class="library-actions">
           <div>
             <button class="library-action" (click)="exportLibrary()">
               <svg lucideUpload [size]="16" aria-hidden="true"></svg>Exportieren
             </button>
-            <button class="library-action" (click)="openImport()">
+            <button
+              class="library-action"
+              [disabled]="characterService.isCombatActive()"
+              (click)="openImport()"
+            >
               <svg lucideDownload [size]="16" aria-hidden="true"></svg
               >Importieren
             </button>
+            @if (!onFight()) {
+              <button
+                class="library-action"
+                type="button"
+                (click)="editRequested.emit()"
+              >
+                Bibliothek bearbeiten
+              </button>
+            }
           </div>
         </div>
       </section>
@@ -82,14 +98,23 @@
         <p class="import-error" role="alert">{{ error }}</p>
       }
       <div class="import-options">
-        <button (click)="confirmImport('add')">
+        <button
+          [disabled]="characterService.isCombatActive()"
+          (click)="confirmImport('add')"
+        >
           <strong>Hinzufügen</strong><small>Bestehende Einträge behalten</small>
         </button>
-        <button (click)="confirmImport('overwrite')">
+        <button
+          [disabled]="characterService.isCombatActive()"
+          (click)="confirmImport('overwrite')"
+        >
           <strong>Hinzufügen und überschreiben</strong
           ><small>Gleiche Namen werden aktualisiert</small>
         </button>
-        <button (click)="confirmImport('replace')">
+        <button
+          [disabled]="characterService.isCombatActive()"
+          (click)="confirmImport('replace')"
+        >
           <strong>Ersetzen</strong
           ><small>Alle bisherigen Bibliotheksdaten löschen</small>
         </button>
@@ -99,4 +124,84 @@
       </button>
     </div>
   </div>
+}
+@if (reportOpen()) {
+  @if (importReport(); as report) {
+    <div class="import-backdrop">
+      <section
+        class="import-dialog import-report"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="import-report-title"
+      >
+        <p class="eyebrow">BIBLIOTHEK IMPORTIEREN</p>
+        <h2 id="import-report-title">Import abgeschlossen</h2>
+        @if (hasReportChanges(report)) {
+          @if (report.addedLibraryEntries.length > 0) {
+            <h3>Hinzugefügte Bibliothekseinträge</h3>
+            <ul>
+              @for (entry of report.addedLibraryEntries; track entry.type + entry.name) {
+                <li>{{ describeEntry(entry) }}</li>
+              }
+            </ul>
+          }
+          @if (report.removedLibraryEntries.length > 0) {
+            <h3>Entfernte Bibliothekseinträge</h3>
+            <ul>
+              @for (entry of report.removedLibraryEntries; track entry.type + entry.name) {
+                <li>{{ describeEntry(entry) }}</li>
+              }
+            </ul>
+          }
+          @if (libraryUpdates(report).length > 0) {
+            <h3>Aktualisierte Bibliothekseinträge</h3>
+            <ul>
+              @for (change of libraryUpdates(report); track $index) {
+                <li>
+                  {{ change.name }} · {{ fieldLabel(change.field) }}:
+                  {{ displayValue(change.oldValue) }} →
+                  {{ displayValue(change.newValue) }}
+                </li>
+              }
+            </ul>
+          }
+          @if (participantUpdates(report).length > 0) {
+            <h3>Aktualisierte vorbereitete Teilnehmer</h3>
+            <ul>
+              @for (change of participantUpdates(report); track $index) {
+                <li>
+                  {{ change.name }} · {{ fieldLabel(change.field) }}:
+                  {{ displayValue(change.oldValue) }} →
+                  {{ displayValue(change.newValue) }}
+                </li>
+              }
+            </ul>
+          }
+          @if (report.removedParticipants.length > 0) {
+            <h3>Entfernte vorbereitete Teilnehmer</h3>
+            <ul>
+              @for (participant of report.removedParticipants; track participant.id) {
+                <li>
+                  {{ participant.name }}
+                  @if (participant.monsterNumber !== null) {
+                    (Monster #{{ participant.monsterNumber }})
+                  }
+                </li>
+              }
+            </ul>
+          }
+          @if (hasNameLockChanges(report)) {
+            <p>Versteckte Todesnamensperren wurden ebenfalls aktualisiert.</p>
+          }
+        } @else {
+          <p>Der Import hat keine Bibliothekseinträge oder Teilnehmer geändert.</p>
+        }
+        <div class="dialog-actions">
+          <button class="library-action" (click)="closeReport()">
+            Schliessen
+          </button>
+        </div>
+      </section>
+    </div>
+  }
 }

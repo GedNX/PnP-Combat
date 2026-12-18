@@ -1,6 +1,7 @@
 import { computed, Injectable, signal } from '@angular/core';
 import {
   Character,
+  LibraryPreparationState,
   legacyCharacterKey,
   MonsterTemplate,
   PlayerState,
@@ -14,6 +15,11 @@ import {
 import { CharacterStorageService } from './character-storage.service';
 import { CombatService } from './combat.service';
 import { parseInitiative, parseOptionalNumber } from './combat-rules';
+import { LibraryEditingService } from './library-editing.service';
+import {
+  LibraryChangeReport,
+  LibraryChangeService,
+} from './library-change.service';
 
 export type {
   LibraryFormat,
@@ -71,11 +77,19 @@ export class CharacterService {
   readonly savedMonsters = this.savedMonsterState.asReadonly();
   private readonly savedPlayerState = signal<PlayerTemplate[]>([]);
   readonly savedPlayers = this.savedPlayerState.asReadonly();
+  private readonly importReportState = signal<LibraryChangeReport | null>(null);
+  readonly latestImportReport = this.importReportState.asReadonly();
+  private readonly importErrorState = signal<string | null>(null);
+  readonly libraryImportError = this.importErrorState.asReadonly();
 
   constructor(
     private readonly storage: CharacterStorageService,
     private readonly library: CharacterLibraryService,
     private readonly combat: CombatService,
+    private readonly libraryEditing: LibraryEditingService =
+      new LibraryEditingService(),
+    private readonly libraryChanges: LibraryChangeService =
+      new LibraryChangeService(storage, combat, libraryEditing, library),
   ) {
     this.setCharacters(storage.loadCurrentCharacters(combat.isOnCombat()));
     this.invalidStoredState.set(storage.hasInvalidCurrentState);
@@ -202,7 +216,8 @@ export class CharacterService {
   }
 
   addCharacterInCombat(character: Character, placement: CombatPlacement): void {
-    if (this.isDeadPlayerName(character)) return;
+    if (this.libraryEditing.isEditing() || this.isDeadPlayerName(character))
+      return;
     const changes: Array<[Character, (participant: Character) => void]> = [];
     if (placement.kind === 'initiative') {
       const validation = this.validatePlacement({
@@ -232,8 +247,10 @@ export class CharacterService {
     if (!character.isPlayer && character.monsterNumber === null)
       character.monsterNumber = this.nextMonsterNumber();
     const characters = this.patch(this.characters(), changes);
-    this.library.save(character);
-    this.syncLibrary();
+    if (!this.combat.isOnCombat()) {
+      this.library.save(character);
+      this.syncLibrary();
+    }
     this.commitCharacters(this.sorted([...characters, character]));
   }
 
@@ -241,8 +258,8 @@ export class CharacterService {
     this.state.set(this.preparedCharactersAfterCombat());
   }
 
-  beginCombat(): void {
-    if (this.invalidStoredState()) return;
+  beginCombat(): boolean {
+    if (this.invalidStoredState() || this.libraryEditing.isEditing()) return false;
     this.automaticCombatEndNotice.set(null);
     this.allMonstersDeadNotice.set(false);
     this.pendingAutomaticEndCharacterName = null;
@@ -255,6 +272,7 @@ export class CharacterService {
       this.characters().filter((character) => character.isPlayer),
     );
     this.rosterWriteError.set(!sessionSaved || !preparationSaved);
+    return true;
   }
 
   finishCombat(): boolean {
@@ -286,6 +304,23 @@ export class CharacterService {
       : this.storage.savePreparation(this.characters());
     this.rosterWriteError.set(!saved);
     return saved;
+  }
+
+  applyCommittedLibraryChange(state: LibraryPreparationState): void {
+    if (this.combat.isOnCombat()) return;
+    this.library.reload();
+    this.syncLibrary();
+    this.setCharacters(state.preparation.map((character) => character.clone()));
+    this.invalidStoredState.set(false);
+    this.rosterWriteError.set(false);
+  }
+
+  isCombatActive(): boolean {
+    return this.combat.isCombatActive();
+  }
+
+  hasDeceasedPlayerName(name: string): boolean {
+    return this.library.hasDeceasedPlayerName(name);
   }
 
   setPlayerState(character: Character, playerState: PlayerState): boolean {
@@ -419,11 +454,15 @@ export class CharacterService {
   }
 
   reloadCurrentState(): void {
-    const loaded = this.storage.loadCurrentCharacters(this.combat.isOnCombat());
+    const loaded = this.storage.loadCurrentCharacters(
+      this.combat.isOnCombat(),
+      true,
+    );
     this.pendingAutomaticEndCharacterName =
       this.storage.automaticEndCharacterName;
     this.pendingAutomaticEndCharacterType =
       this.storage.automaticEndCharacterType;
+    this.library.reload();
     this.syncLibrary();
     const reconciled = this.reconcileLibraryDeaths(loaded);
     this.setCharacters(reconciled);
@@ -438,12 +477,15 @@ export class CharacterService {
   }
 
   addCharacter(character: Character): void {
-    if (this.isDeadPlayerName(character)) return;
+    if (this.libraryEditing.isEditing() || this.isDeadPlayerName(character))
+      return;
     if (!character.isPlayer && character.monsterNumber === null)
       character.monsterNumber = this.nextMonsterNumber();
     this.state.update((characters) => [...characters, character]);
-    this.library.save(character);
-    this.syncLibrary();
+    if (!this.combat.isOnCombat()) {
+      this.library.save(character);
+      this.syncLibrary();
+    }
     this.persistCurrentState();
   }
 
@@ -645,37 +687,53 @@ export class CharacterService {
   }
 
   importLibrary(json: string, mode: LibraryImportMode): boolean {
-    const previousCharacters = this.characters();
-    const imported = this.library.import(json, mode);
-    this.syncLibrary();
-    if (!imported) return false;
-
-    const reconciled = this.reconcileLibraryDeaths(previousCharacters);
-    const newlyDead = reconciled.filter(
-      (character) =>
-        character.isDead &&
-        previousCharacters.find((previous) => previous.id === character.id)
-          ?.playerState !== 'dead',
-    );
-    if (newlyDead.length === 0) return true;
-
-    this.setCharacters(reconciled);
-    if (this.combat.isOnCombat()) {
-      if (!reconciled.some((participant) => !participant.isDead)) {
-        const lastNewlyDead = newlyDead[newlyDead.length - 1];
-        return this.finishCombatAfterDeath(lastNewlyDead, reconciled);
-      }
-      const activeId = this.combat.turnState().activeId;
-      if (newlyDead.some((participant) => participant.id === activeId)) {
-        if (reconciled.some((participant) => participant.canTakeTurn))
-          this.combat.nextTurn(reconciled);
-        else this.combat.setActiveId(null);
-      }
+    this.importReportState.set(null);
+    this.importErrorState.set(null);
+    const planned = this.libraryChanges.planLibraryImport(json, mode);
+    if (!planned.ok) {
+      this.importErrorState.set(this.libraryImportMessage(planned.error));
+      return false;
     }
+    const committed = this.libraryChanges.commitLibraryChange(planned.value);
+    if (!committed.ok) {
+      this.importErrorState.set(this.libraryImportMessage(committed.error));
+      return false;
+    }
+    this.applyCommittedLibraryChange(committed.value.state);
+    this.importReportState.set(committed.value);
+    return true;
+  }
 
-    const saved = this.saveCurrentRoster(reconciled);
-    this.rosterWriteError.set(!saved);
-    return saved && !this.combat.hasWriteError();
+  private libraryImportMessage(
+    error:
+      | 'invalid-command'
+      | 'missing-state'
+      | 'missing-entry'
+      | 'ambiguous-entry'
+      | 'invalid-import'
+      | 'combat-active'
+      | 'editing-closed'
+      | 'stale-plan'
+      | 'save-failed',
+  ): string {
+    switch (error) {
+      case 'combat-active':
+        return 'Importe sind während eines Kampfes gesperrt.';
+      case 'stale-plan':
+        return 'Bibliothek oder Vorbereitung wurden zwischenzeitlich geändert. Bitte importiere erneut.';
+      case 'save-failed':
+        return 'Der Import konnte nicht gespeichert werden. Bibliothek und Vorbereitung sind unverändert.';
+      case 'missing-state':
+        return 'Der gemeinsame Bibliothekszustand ist ungültig und wurde nicht geändert.';
+      case 'invalid-import':
+        return 'Die Importdaten sind ungültig, unvollständig oder widersprüchlich.';
+      case 'invalid-command':
+      case 'missing-entry':
+      case 'ambiguous-entry':
+        return 'Die Importdaten konnten nicht eindeutig angewendet werden.';
+      case 'editing-closed':
+        return 'Die Bibliotheksbearbeitung ist nicht mehr geöffnet.';
+    }
   }
 
   private syncLibrary(): void {
@@ -897,6 +955,7 @@ export class CharacterService {
 
   private isDeadPlayerName(character: Character): boolean {
     if (!character.isPlayer) return false;
+    if (this.hasDeceasedPlayerName(character.name)) return true;
     const normalizedName = character.name.trim().toLowerCase();
     return this.savedPlayers().some(
       (player) =>
