@@ -18,8 +18,9 @@
   background: var(--monster-bg);
 }
 .participant-card.defeated {
-  opacity: 0.65;
+  opacity: 1;
   border-color: var(--defeated);
+  background: var(--down-bg);
 }
 .card-top {
   display: flex;
@@ -35,6 +36,7 @@
   color: var(--text);
   margin: 0 0 18px;
   font-size: 1.2rem;
+  overflow-wrap: break-word;
 }
 .participant-card.player h3 {
   color: var(--player);
@@ -123,8 +125,11 @@
   min-height: 0;
   padding: 12px 18px;
   display: grid;
-  grid-template-columns: minmax(150px, 1fr) auto minmax(270px, 1.6fr);
-  grid-template-areas: "name hp damage" "status status status";
+  grid-template-columns: minmax(150px, 1fr) auto minmax(270px, 1.6fr) auto;
+  grid-template-areas:
+    "name hp damage flee"
+    "editor editor editor editor"
+    "status status status status";
   align-items: center;
   column-gap: 24px;
   border-width: 1px 1px 1px 5px;
@@ -151,9 +156,16 @@
   grid-area: status;
   margin-top: 8px;
 }
+.status-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
 .participant-card.combat.no-hp {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "name" "state" "editor" "status";
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "name flee" "editor editor" "status status";
 }
 .participant-card.combat.player {
   background: var(--player-bg);
@@ -165,10 +177,13 @@
 }
 
 .participant-card.combat {
-  grid-template-areas: "name hp damage" "editor editor editor" "status status status";
+  grid-template-areas:
+    "name hp damage flee"
+    "editor editor editor editor"
+    "status status status status";
 }
 .participant-card.combat.no-hp {
-  grid-template-areas: "name damage" "editor editor" "status status";
+  grid-template-areas: "name flee" "editor editor" "status status";
 }
 .combat .card-head {
   grid-area: name;
@@ -183,7 +198,7 @@
 }
 .card-title h3 {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .card-meta {
   display: flex;
@@ -192,6 +207,34 @@
   justify-content: flex-end;
   gap: 6px;
   min-width: 0;
+}
+.fled-badge {
+  border: 1px solid var(--fled);
+  border-radius: 99px;
+  padding: 3px 8px;
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.flee-toggle {
+  border: 1px solid var(--card-border);
+  border-radius: 7px;
+  padding: 5px 8px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.75rem;
+  min-width: 6.5rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.combat .flee-toggle {
+  grid-area: flee;
+  justify-self: end;
+}
+.combat .initiative-chip {
+  font-size: 0.75rem;
 }
 .player-state-control {
   display: grid;
@@ -229,12 +272,41 @@
 }
 
 .participant-card.combat.dying {
-  opacity: var(--dying-opacity);
-  border-color: var(--down-border);
+  opacity: 1;
+  border-color: var(--dying-border);
+  background: var(--down-bg);
 }
 .participant-card.combat.dead {
-  opacity: var(--dead-opacity);
+  opacity: 1;
   border-color: var(--down-border);
+  background: var(--down-bg);
+}
+@media (max-width: 700px) {
+  .participant-card.combat {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name flee"
+      "hp hp"
+      "damage damage"
+      "editor editor"
+      "status status";
+    column-gap: 12px;
+    row-gap: 8px;
+    padding: 12px;
+  }
+  .participant-card.combat.no-hp {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name flee"
+      "editor editor"
+      "status status";
+  }
+  .combat .damage-row {
+    flex-wrap: wrap;
+  }
+  .combat .damage-row input {
+    flex: 1 1 100%;
+  }
 }
 .damage-row input:disabled,
 .damage-row .btn:disabled,

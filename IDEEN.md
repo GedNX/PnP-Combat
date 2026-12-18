@@ -34,7 +34,7 @@ Für jede neue Idee können die folgenden Angaben ergänzt werden:
 - **Pause:** Ist durch Flucht keine zugfähige Figur mehr übrig, pausiert der Kampf, damit geflüchtete Figuren zurückkehren können. Sobald eine Figur zurückkehrt, wird der Kampf automatisch fortgesetzt und die zurückgekehrte Figur ist sofort am Zug.
 - **Nutzen:** Eine vorübergehende Flucht lässt sich im Kampf abbilden, ohne die Figur endgültig auszuschliessen.
 - **Offene Fragen:** Keine festgehalten.
-- **Status:** 💡 Idee
+- **Status:** ✅ Umgesetzt
 
 ### Tags für Beschreibungen und Status
 

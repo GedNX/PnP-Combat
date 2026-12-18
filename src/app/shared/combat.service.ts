@@ -101,6 +101,10 @@ export class CombatService {
     if (turn.activeId === from) this.saveTurn({ ...turn, activeId: to });
   }
 
+  setActiveId(activeId: string | null): void {
+    this.saveTurn({ ...this.turnState(), activeId });
+  }
+
   private saveTurn(turn: TurnState): void {
     this.turn.set(turn);
     if (!this.storage.write(STORAGE_KEYS.turn, turn))

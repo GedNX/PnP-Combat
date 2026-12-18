@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Character } from '../../model/character.model';
+import { CharacterService } from '../../shared/character.service';
 import { DisplayViewComponent } from './display-view.component';
 
 describe('DisplayViewComponent', () => {
@@ -109,5 +111,23 @@ describe('DisplayViewComponent', () => {
     );
     expect(characters.length).toBe(1);
     expect(characters[0].textContent).toContain('Aria');
+  });
+
+  it('shows fled participants and a paused combat status', async () => {
+    localStorage.setItem('pnp-combat-active', 'true');
+    await createComponent();
+    const participant = new Character('Aria', null, true);
+    participant.isFled = true;
+    TestBed.inject(CharacterService).setCharacters([participant]);
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('.status')?.textContent?.trim()).toBe(
+      'KAMPF PAUSIERT',
+    );
+    expect(
+      element.querySelector('.display-character .fled-state-label')
+        ?.textContent,
+    ).toContain('Geflüchtet');
   });
 });

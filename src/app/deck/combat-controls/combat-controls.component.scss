@@ -20,6 +20,18 @@
   color: var(--text);
   font-weight: 800;
 }
+.combat-paused {
+  color: var(--muted);
+  font-weight: 700;
+}
+@media (max-width: 700px) {
+  .actions.in-combat {
+    flex-wrap: wrap;
+  }
+  .combat-paused {
+    flex-basis: 100%;
+  }
+}
 .next-turn {
   display: inline-flex;
   align-items: center;

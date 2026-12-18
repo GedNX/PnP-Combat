@@ -23,6 +23,85 @@ describe('CharacterService', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('skips fleeing participants, preserves their position, and resumes a paused fight', () => {
+    const first = new Character('First', null, true);
+    const second = new Character('Second', 10, false);
+    const third = new Character('Third', null, true);
+    service.setCharacters([first, second, third]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+
+    expect(service.setFled(second, true)).toBe(true);
+    combat.nextTurn(service.characters());
+    expect(combat.turnState()).toEqual({ round: 1, activeId: third.id });
+    expect(service.setFled(service.find(second.id)!, false)).toBe(true);
+    combat.nextTurn(service.characters());
+    expect(combat.turnState()).toEqual({ round: 2, activeId: first.id });
+    combat.nextTurn(service.characters());
+    expect(combat.turnState()).toEqual({ round: 2, activeId: second.id });
+
+    service.setFled(service.find(first.id)!, true);
+    service.setFled(service.find(third.id)!, true);
+    service.setFled(service.find(second.id)!, true);
+    expect(combat.isOnCombat()).toBe(true);
+    expect(combat.turnState().activeId).toBeNull();
+    expect(
+      storage.loadCurrentCharacters(true).every((item) => item.isFled),
+    ).toBe(true);
+    service.setFled(service.find(third.id)!, false);
+    expect(combat.turnState()).toEqual({ round: 2, activeId: third.id });
+  });
+
+  it('does not end combat on death while a fled participant can return', () => {
+    const player = new Character('Player', null, true);
+    const monster = new Character('Monster', 5, false);
+    service.setCharacters([player, monster]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    service.setFled(monster, true);
+    service.setPlayerState(player, 'dead');
+    expect(combat.isOnCombat()).toBe(true);
+    expect(combat.turnState().activeId).toBeNull();
+    service.reloadCurrentState();
+    expect(combat.isOnCombat()).toBe(true);
+    service.setFled(service.find(monster.id)!, false);
+    expect(combat.turnState().activeId).toBe(monster.id);
+  });
+
+  it('lets a returning participant act in the current round if its position is still ahead', () => {
+    const first = new Character('First', null, true);
+    const second = new Character('Second', 5, false);
+    const third = new Character('Third', null, true);
+    service.setCharacters([first, second, third]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    service.setFled(second, true);
+    service.setFled(service.find(second.id)!, false);
+    combat.nextTurn(service.characters());
+    expect(combat.turnState()).toEqual({ round: 1, activeId: second.id });
+  });
+
+  it('restores a paused fight and clears flight after manual combat end', () => {
+    const player = new Character('Player', null, true);
+    service.setCharacters([player]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    service.setFled(player, true);
+    const restoredCombat = new CombatService(browserStorage);
+    const restored = new CharacterService(
+      new CharacterStorageService(browserStorage),
+      new CharacterLibraryService(new CharacterStorageService(browserStorage)),
+      restoredCombat,
+    );
+    expect(restored.find(player.id)?.isFled).toBe(true);
+    expect(restoredCombat.turnState().activeId).toBeNull();
+    expect(restored.setFled(restored.find(player.id)!, false)).toBe(true);
+    expect(restoredCombat.turnState().activeId).toBe(player.id);
+    restored.setFled(restored.find(player.id)!, true);
+    expect(restored.finishCombat()).toBe(true);
+    expect(restored.find(player.id)?.isFled).toBe(false);
+  });
+
   it('creates stable unique ids and preserves them when cloning', () => {
     const player = new Character('  Aria  ', null, true);
     const monster = new Character('Goblin', 7, false, null, 3);
@@ -97,12 +176,12 @@ describe('CharacterService', () => {
 
     expect(combat.turnState()).toEqual({ round: 2, activeId: first.id });
     expect(service.find(last.id)?.playerState).toBe('dead');
-    expect(storage.loadCurrentCharacters(true).map((item) => item.playerState)).toEqual([
-      'dying',
-      'dead',
-      'dead',
-    ]);
-    expect(service.setPlayerState(service.find(last.id)!, 'stable')).toBe(false);
+    expect(
+      storage.loadCurrentCharacters(true).map((item) => item.playerState),
+    ).toEqual(['dying', 'dead', 'dead']);
+    expect(service.setPlayerState(service.find(last.id)!, 'stable')).toBe(
+      false,
+    );
   });
 
   it('automatically ends combat and removes all participants when nobody can act', () => {
@@ -147,9 +226,9 @@ describe('CharacterService', () => {
         initiative: -1,
       }),
     ]);
-    expect(storage.loadCurrentCharacters(false).map((item) => item.name)).toEqual([
-      'Surviving',
-    ]);
+    expect(
+      storage.loadCurrentCharacters(false).map((item) => item.name),
+    ).toEqual(['Surviving']);
   });
 
   it('keeps combat and its roster when manual preparation storage fails', () => {
@@ -181,11 +260,13 @@ describe('CharacterService', () => {
     service.beginCombat();
     combat.startCombat(service.characters());
     const removeItem = Storage.prototype.removeItem;
-    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (key) {
-      if (key === 'pnp-combat-turn')
-        throw new DOMException('Unavailable', 'UnknownError');
-      removeItem.call(localStorage, key);
-    });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(
+      function (key) {
+        if (key === 'pnp-combat-turn')
+          throw new DOMException('Unavailable', 'UnknownError');
+        removeItem.call(localStorage, key);
+      },
+    );
 
     expect(service.finishCombat()).toBe(false);
 
@@ -336,8 +417,8 @@ describe('CharacterService', () => {
     expect(combat.isOnCombat()).toBe(true);
     expect(service.automaticCombatEndNotice()).toBeNull();
     expect(
-      JSON.parse(localStorage.getItem('pnp-combat-session') ?? '{}').characters[0]
-        .playerState,
+      JSON.parse(localStorage.getItem('pnp-combat-session') ?? '{}')
+        .characters[0].playerState,
     ).toBe('dead');
 
     vi.restoreAllMocks();
@@ -372,10 +453,7 @@ describe('CharacterService', () => {
         players: [{ name: 'Dead', isAlive: false }],
       }),
     );
-    localStorage.setItem(
-      'pnp-combat-session',
-      JSON.stringify([dead, living]),
-    );
+    localStorage.setItem('pnp-combat-session', JSON.stringify([dead, living]));
     const reloadedStorage = new CharacterStorageService(
       new BrowserStorageService(),
     );
@@ -594,9 +672,7 @@ describe('CharacterService', () => {
       { name: 'Goblin', maxHitPoint: 7 },
       { name: 'Ogre', maxHitPoint: 30 },
     ]);
-    expect(service.savedPlayers()).toEqual([
-      { name: 'Ada', isAlive: true },
-    ]);
+    expect(service.savedPlayers()).toEqual([{ name: 'Ada', isAlive: true }]);
   });
 
   it('applies imported death markers to prepared participants immediately', () => {

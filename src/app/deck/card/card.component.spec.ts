@@ -431,6 +431,95 @@ describe('CardComponent', () => {
       expect(cardMeta.querySelector('.initiative-chip')).not.toBeNull();
       expect(cardMeta.querySelector('.player-state-control')).toBeNull();
     });
+
+    it('toggles a living participant between fleeing and returning', async () => {
+      await createCombatCard('Aria', [
+        {
+          name: 'Aria',
+          isPlayer: true,
+          initiative: 15,
+          playerState: 'normal',
+        },
+      ]);
+      const participant = characterService.characters()[0];
+      const setFled = vi.spyOn(characterService, 'setFled');
+
+      const fleeButton = () =>
+        element().querySelector<HTMLButtonElement>('.flee-toggle')!;
+      expect(fleeButton().textContent?.trim()).toBe('Fliehen');
+      expect(fleeButton().parentElement).toBe(
+        element().querySelector('article'),
+      );
+
+      fleeButton().click();
+      fixture.detectChanges();
+
+      expect(setFled).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({ id: participant.id }),
+        true,
+      );
+      expect(element().querySelector('.fled-badge')?.textContent?.trim()).toBe(
+        'Geflüchtet',
+      );
+      expect(
+        element().querySelector('.status-field .fled-badge'),
+      ).not.toBeNull();
+      expect(element().querySelector('.card-meta .fled-badge')).toBeNull();
+      expect(fleeButton().textContent?.trim()).toBe('Zurückkehren');
+
+      fleeButton().click();
+      fixture.detectChanges();
+
+      expect(setFled).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ id: participant.id }),
+        false,
+      );
+      expect(element().querySelector('.fled-badge')).toBeNull();
+      expect(fleeButton().textContent?.trim()).toBe('Fliehen');
+    });
+
+    it('places a monster flee button in the same card area and allows it to return', async () => {
+      await createCombatCard('Goblin', [
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          currentHitPoint: 7,
+          isPlayer: false,
+          initiative: 10,
+          monsterNumber: 1,
+        },
+      ]);
+
+      const fleeButton = () =>
+        element().querySelector<HTMLButtonElement>('.flee-toggle')!;
+      expect(fleeButton().textContent?.trim()).toBe('Fliehen');
+      expect(fleeButton().parentElement).toBe(
+        element().querySelector('article'),
+      );
+
+      fleeButton().click();
+      fixture.detectChanges();
+      expect(fleeButton().textContent?.trim()).toBe('Zurückkehren');
+
+      fleeButton().click();
+      fixture.detectChanges();
+      expect(fleeButton().textContent?.trim()).toBe('Fliehen');
+    });
+
+    it('does not offer fleeing to a dead participant', async () => {
+      await createCombatCard('Aria', [
+        {
+          name: 'Aria',
+          isPlayer: true,
+          initiative: 15,
+          playerState: 'dead',
+        },
+      ]);
+
+      expect(element().querySelector('.flee-toggle')).toBeNull();
+    });
   });
 
   describe('player state in combat', () => {
@@ -455,7 +544,9 @@ describe('CardComponent', () => {
         element().querySelector('.state-badge.dying')?.getAttribute('title'),
       ).toBe('Sterbend');
       expect(element().querySelector('.player-state-label')).toBeNull();
-      expect(element().querySelector('.player-state-control select')).not.toBeNull();
+      expect(
+        element().querySelector('.player-state-control select'),
+      ).not.toBeNull();
       expect(
         element().querySelector('.player-state-control')?.parentElement,
       ).toBe(element().querySelector('.initiative-chip')?.parentElement);
@@ -604,7 +695,10 @@ describe('CardComponent', () => {
       select.value = 'dead';
       select.dispatchEvent(new Event('change'));
       fixture.detectChanges();
-      characterService.setPlayerState(characterService.characters()[0], 'normal');
+      characterService.setPlayerState(
+        characterService.characters()[0],
+        'normal',
+      );
       await answerDialog('confirm');
 
       expect(characterService.characters()[0].playerState).toBe('normal');

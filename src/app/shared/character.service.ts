@@ -240,7 +240,10 @@ export class CharacterService {
     if (this.invalidStoredState()) return;
     this.automaticCombatEndNotice.set(null);
     this.pendingAutomaticEndCharacterName = null;
-    const sessionSaved = this.storage.saveCombatSession(this.characters(), null);
+    const sessionSaved = this.storage.saveCombatSession(
+      this.characters(),
+      null,
+    );
     const preparationSaved = this.storage.savePreparation(
       this.characters().filter((character) => character.isPlayer),
     );
@@ -285,7 +288,7 @@ export class CharacterService {
       if (playerState !== 'dead') return false;
       if (
         this.combat.isOnCombat() &&
-        !this.characters().some((participant) => participant.canTakeTurn)
+        !this.characters().some((participant) => !participant.isDead)
       )
         return this.retryAutomaticCombatEnd();
       return true;
@@ -306,7 +309,7 @@ export class CharacterService {
     if (
       playerState === 'dead' &&
       this.combat.isOnCombat() &&
-      !updated.some((participant) => participant.canTakeTurn)
+      !updated.some((participant) => !participant.isDead)
     )
       return this.finishCombatAfterDeath(current, updated);
 
@@ -316,8 +319,34 @@ export class CharacterService {
       this.combat.isOnCombat() &&
       activeId === current.id
     )
-      this.combat.nextTurn(updated);
+      if (updated.some((participant) => participant.canTakeTurn))
+        this.combat.nextTurn(updated);
+      else this.combat.setActiveId(null);
 
+    this.setCharacters(updated);
+    const saved = this.saveCurrentRoster(updated);
+    this.rosterWriteError.set(!saved);
+    return saved && !this.combat.hasWriteError();
+  }
+
+  setFled(character: Character, isFled: boolean): boolean {
+    if (this.invalidStoredState() || !this.combat.isOnCombat()) return false;
+    const current = this.find(character.id);
+    if (!current || current.isDead) return false;
+    if (current.isFled === isFled) return true;
+    const updated = this.patch(this.characters(), [
+      [current, (participant) => (participant.isFled = isFled)],
+    ]);
+    const wasPaused = !this.characters().some(
+      (participant) => participant.canTakeTurn,
+    );
+    if (isFled && this.combat.turnState().activeId === current.id) {
+      if (updated.some((participant) => participant.canTakeTurn))
+        this.combat.nextTurn(updated);
+      else this.combat.setActiveId(null);
+    } else if (!isFled && wasPaused) {
+      this.combat.setActiveId(current.id);
+    }
     this.setCharacters(updated);
     const saved = this.saveCurrentRoster(updated);
     this.rosterWriteError.set(!saved);
@@ -331,8 +360,10 @@ export class CharacterService {
   retryAutomaticCombatEnd(): boolean {
     if (!this.combat.isOnCombat()) return false;
     const participants = this.characters();
-    if (participants.some((participant) => participant.canTakeTurn)) return false;
-    const pendingName = this.pendingAutomaticEndCharacterName?.trim().toLowerCase();
+    if (participants.some((participant) => !participant.isDead)) return false;
+    const pendingName = this.pendingAutomaticEndCharacterName
+      ?.trim()
+      .toLowerCase();
     const deadCharacter =
       participants.find(
         (participant) =>
@@ -582,13 +613,16 @@ export class CharacterService {
 
     this.setCharacters(reconciled);
     if (this.combat.isOnCombat()) {
-      if (!reconciled.some((participant) => participant.canTakeTurn)) {
+      if (!reconciled.some((participant) => !participant.isDead)) {
         const lastNewlyDead = newlyDead[newlyDead.length - 1];
         return this.finishCombatAfterDeath(lastNewlyDead, reconciled);
       }
       const activeId = this.combat.turnState().activeId;
-      if (newlyDead.some((participant) => participant.id === activeId))
-        this.combat.nextTurn(reconciled);
+      if (newlyDead.some((participant) => participant.id === activeId)) {
+        if (reconciled.some((participant) => participant.canTakeTurn))
+          this.combat.nextTurn(reconciled);
+        else this.combat.setActiveId(null);
+      }
     }
 
     const saved = this.saveCurrentRoster(reconciled);
@@ -615,10 +649,10 @@ export class CharacterService {
         character,
         (participant: Character) => {
           participant.followsId = null;
+          participant.isFled = false;
           if (participant.isPlayer) {
             participant.setInitiative(-1);
-            if (!participant.isDead)
-              participant.playerState = 'normal';
+            if (!participant.isDead) participant.playerState = 'normal';
           }
         },
       ]),
@@ -690,8 +724,10 @@ export class CharacterService {
   private recoverAutomaticCombatEnd(): void {
     if (!this.combat.isOnCombat()) return;
     const participants = this.characters();
-    if (participants.some((participant) => participant.canTakeTurn)) return;
-    const pendingName = this.pendingAutomaticEndCharacterName?.trim().toLowerCase();
+    if (participants.some((participant) => !participant.isDead)) return;
+    const pendingName = this.pendingAutomaticEndCharacterName
+      ?.trim()
+      .toLowerCase();
     const deadPlayers = participants.filter(
       (participant) =>
         participant.isPlayer &&
@@ -705,22 +741,20 @@ export class CharacterService {
     );
     const deadCharacter =
       deadPlayers.find(
-        (participant) =>
-          participant.name.trim().toLowerCase() === pendingName,
+        (participant) => participant.name.trim().toLowerCase() === pendingName,
       ) ?? deadPlayers[0];
-    if (deadCharacter)
-      this.finishCombatAfterDeath(deadCharacter, participants);
+    if (deadCharacter) this.finishCombatAfterDeath(deadCharacter, participants);
   }
 
   private recoverActiveTurnAfterDeath(): void {
     if (!this.combat.isOnCombat()) return;
     const active = this.find(this.combat.turnState().activeId ?? '');
-    if (
-      active &&
-      !active.canTakeTurn &&
-      this.characters().some((participant) => participant.canTakeTurn)
-    )
-      this.combat.nextTurn(this.characters());
+    if (active && !active.canTakeTurn) {
+      if (this.characters().some((participant) => participant.canTakeTurn))
+        this.combat.nextTurn(this.characters());
+      else if (this.characters().some((participant) => !participant.isDead))
+        this.combat.setActiveId(null);
+    }
   }
 
   private isPlayerState(value: unknown): value is PlayerState {
@@ -746,8 +780,7 @@ export class CharacterService {
     const normalizedName = character.name.trim().toLowerCase();
     return this.savedPlayers().some(
       (player) =>
-        !player.isAlive &&
-        player.name.trim().toLowerCase() === normalizedName,
+        !player.isAlive && player.name.trim().toLowerCase() === normalizedName,
     );
   }
 

@@ -43,6 +43,10 @@
 .combat-end-notice p {
   margin: 0;
 }
+.status.paused {
+  color: var(--muted);
+  border-color: var(--muted);
+}
 .hero {
   display: flex;
   flex-wrap: wrap;
@@ -131,6 +135,7 @@
     gap: 15px;
   }
   .section-heading {
+    flex-wrap: wrap;
     gap: 10px;
   }
   .count {

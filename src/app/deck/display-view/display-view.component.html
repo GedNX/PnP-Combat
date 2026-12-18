@@ -9,9 +9,18 @@
       <p class="eyebrow">PNP COMBAT</p>
       <h1>{{ onFight() ? "Initiativereihenfolge" : "Spielerfiguren" }}</h1>
     </div>
-    <span class="status" [class.active]="onFight()">{{
-      onFight() ? "KAMPF LÄUFT" : "VORBEREITUNG"
-    }}</span>
+    <span
+      class="status"
+      [class.active]="onFight() && hasTurnEligibleParticipants()"
+      [class.paused]="onFight() && !hasTurnEligibleParticipants()"
+      >{{
+        onFight()
+          ? hasTurnEligibleParticipants()
+            ? "KAMPF LÄUFT"
+            : "KAMPF PAUSIERT"
+          : "VORBEREITUNG"
+      }}</span
+    >
     @if (onFight()) {
       <span class="display-round">Runde {{ round() }}</span>
     }
@@ -39,9 +48,10 @@
         [class.defeated]="character.isDefeated"
         [class.dying]="character.isDying"
         [class.dead]="character.isDead"
+        [class.fled]="isFled(character)"
         [class.active]="isActive(character)"
       >
-        <span>
+        <span class="character-name">
           {{ character.name }}
           @if (monsterNumber(character) !== null) {
             <small class="monster-number"
@@ -59,6 +69,9 @@
           >
             {{ playerStateLabel(character.playerState) }}
           </small>
+        }
+        @if (isFled(character)) {
+          <small class="fled-state-label" role="status">Geflüchtet</small>
         }
         @if (character.isDying) {
           <span

@@ -97,9 +97,8 @@ describe('DeckComponent', () => {
     expect(localStorage.getItem('pnp-combat-active')).toBe('false');
     expect(localStorage.getItem('pnp-combat-session')).toBeNull();
     expect(
-      (fixture.nativeElement as HTMLElement).querySelector(
-        '.combat-end-notice',
-      )?.textContent,
+      (fixture.nativeElement as HTMLElement).querySelector('.combat-end-notice')
+        ?.textContent,
     ).toContain('Aria');
   });
 
@@ -200,10 +199,48 @@ describe('DeckComponent', () => {
       expect(activeId()).toBe('aria-id');
     });
 
+    it('shows a paused fight without offering a combat-end retry while a participant fled', () => {
+      const characterService = TestBed.inject(CharacterService);
+      const player = characterService
+        .characters()
+        .find((item) => item.isPlayer)!;
+      const monster = characterService
+        .characters()
+        .find((item) => !item.isPlayer)!;
+      characterService.setPlayerState(player, 'dead');
+      characterService.setFled(monster, true);
+      fixture.detectChanges();
+
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.querySelector('.hero .status')?.textContent?.trim()).toBe(
+        'KAMPF PAUSIERT',
+      );
+      expect(element.querySelector('.combat-paused')).not.toBeNull();
+      expect(
+        element.querySelector<HTMLButtonElement>('.next-turn')?.disabled,
+      ).toBe(true);
+      expect(element.querySelector('.combat-end-retry')).toBeNull();
+
+      characterService.setFled(characterService.find(monster.id)!, false);
+      fixture.detectChanges();
+
+      expect(element.querySelector('.hero .status')?.textContent?.trim()).toBe(
+        'KAMPF LÄUFT',
+      );
+      expect(element.querySelector('.combat-paused')).toBeNull();
+      expect(
+        element.querySelector<HTMLButtonElement>('.next-turn')?.disabled,
+      ).toBe(false);
+    });
+
     it('shows and dismisses a complete automatic combat end message', () => {
       const characterService = TestBed.inject(CharacterService);
-      const player = characterService.characters().find((item) => item.isPlayer)!;
-      const monster = characterService.characters().find((item) => !item.isPlayer)!;
+      const player = characterService
+        .characters()
+        .find((item) => item.isPlayer)!;
+      const monster = characterService
+        .characters()
+        .find((item) => !item.isPlayer)!;
       characterService.applyDamage(monster, 7);
       characterService.setPlayerState(player, 'dead');
       fixture.detectChanges();

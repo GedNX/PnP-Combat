@@ -86,6 +86,15 @@ export class CardComponent {
     }),
   );
 
+  protected isFled(character = this.character()): boolean {
+    return character.isFled;
+  }
+
+  protected toggleFled(): void {
+    const character = this.character();
+    this.characterService.setFled(character, !this.isFled(character));
+  }
+
   setInitiative(event: Event) {
     const value = this.fieldsModel().initiative;
     const initiative = value.trim() === '' ? -1 : Number(value);
@@ -101,10 +110,7 @@ export class CardComponent {
       this.restoreField('maxHitPoints', event);
       return;
     }
-    const hitPoints = parseHitPoints(
-      this.fieldsModel().maxHitPoints,
-      false,
-    );
+    const hitPoints = parseHitPoints(this.fieldsModel().maxHitPoints, false);
     if (hitPoints.valid && hitPoints.value === 0) {
       const current = this.character();
       if (current.maxHitPoint !== 0) {
@@ -300,14 +306,13 @@ export class CardComponent {
           character.currentHitPoint !== null &&
           amount >= character.currentHitPoint
         ) {
-          const confirmed =
-            await this.confirmationDialog.requestConfirmation(
-              'Monster als tot markieren?',
-              'Soll',
-              character.name,
-              ' durch diesen Schaden als tot markiert werden?',
-              'Als tot markieren',
-            );
+          const confirmed = await this.confirmationDialog.requestConfirmation(
+            'Monster als tot markieren?',
+            'Soll',
+            character.name,
+            ' durch diesen Schaden als tot markiert werden?',
+            'Als tot markieren',
+          );
           const latest = this.characterService.find(character.id);
           if (
             !confirmed ||

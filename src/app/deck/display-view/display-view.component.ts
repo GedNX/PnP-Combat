@@ -53,6 +53,9 @@ export class DisplayViewComponent {
   protected readonly activeId = computed(() =>
     resolveActiveId(this.characters(), this.combatService.turnState().activeId),
   );
+  protected readonly hasTurnEligibleParticipants = computed(() =>
+    this.characters().some((character) => character.canTakeTurn),
+  );
   protected readonly displayRotation = signal<0 | 90 | 180 | 270>(
     this.loadDisplayRotation(),
   );
@@ -84,6 +87,10 @@ export class DisplayViewComponent {
 
   protected isActive(character: Character) {
     return this.onFight() && this.activeId() === character.id;
+  }
+
+  protected isFled(character: Character): boolean {
+    return character.isFled;
   }
 
   protected playerStateLabel(playerState: PlayerState): string {

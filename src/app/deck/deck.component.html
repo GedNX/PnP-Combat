@@ -7,9 +7,19 @@
         Kampf vorbereiten, Initiative festlegen und den Überblick behalten.
       </p>
     </div>
-    <span class="status" [class.active]="onFight()">{{
-      onFight() ? "KAMPF LÄUFT" : "VORBEREITUNG"
-    }}</span>
+    <span
+      class="status"
+      [class.active]="onFight() && hasTurnEligibleParticipants()"
+      [class.paused]="onFight() && !hasTurnEligibleParticipants()"
+      role="status"
+      >{{
+        onFight()
+          ? hasTurnEligibleParticipants()
+            ? "KAMPF LÄUFT"
+            : "KAMPF PAUSIERT"
+          : "VORBEREITUNG"
+      }}</span
+    >
     <div class="header-actions">
       <app-theme-toggle />
       <button

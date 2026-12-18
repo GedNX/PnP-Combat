@@ -144,8 +144,8 @@ export class CharacterStorageService {
 
   saveCombatSession(
     characters: Character[],
-    automaticEndCharacterName: string | null =
-      this.lastAutomaticEndCharacterName,
+    automaticEndCharacterName: string | null = this
+      .lastAutomaticEndCharacterName,
   ): boolean {
     const value = automaticEndCharacterName
       ? { characters, automaticEndCharacterName }
@@ -212,6 +212,7 @@ export class CharacterStorageService {
         typeof item?.name === 'string' &&
         item.name.trim().length > 0 &&
         typeof item.isPlayer === 'boolean' &&
+        (item.isFled === undefined || typeof item.isFled === 'boolean') &&
         (item.isPlayer ||
           item.maxHitPoint === null ||
           (Number.isFinite(item.maxHitPoint) && item.maxHitPoint >= 0)) &&
@@ -262,6 +263,7 @@ export class CharacterStorageService {
       character.initiative =
         typeof item.initiative === 'number' ? item.initiative : -1;
       character.status = typeof item.status === 'string' ? item.status : '';
+      character.isFled = item.isFled === true;
       if (item.isPlayer) {
         character.playerState = item.playerState ?? 'normal';
         character.setCurrentHitPoint(null);
@@ -374,9 +376,7 @@ export class CharacterStorageService {
       legacyPlayersMigrated: true,
       legacyStoragesMigrated: true,
     };
-    if (
-      !this.storage.writeIfUnchanged(key, writtenLibrary, migratedLibrary)
-    )
+    if (!this.storage.writeIfUnchanged(key, writtenLibrary, migratedLibrary))
       return { monsters, players };
     this.snapshots.set(key, JSON.stringify(migratedLibrary));
     this.legacyStoragesMigrationComplete = true;
@@ -390,8 +390,7 @@ export class CharacterStorageService {
     if (raw === null) return { templates: [], safeToRemove: true };
     try {
       const stored: unknown = JSON.parse(raw);
-      if (!Array.isArray(stored))
-        return { templates: [], safeToRemove: false };
+      if (!Array.isArray(stored)) return { templates: [], safeToRemove: false };
       return {
         templates: stored.filter(isTemplate),
         safeToRemove: stored.every(isTemplate),

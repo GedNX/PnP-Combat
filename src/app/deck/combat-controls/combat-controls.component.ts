@@ -29,6 +29,11 @@ export class CombatControlsComponent {
   protected readonly round = computed(
     () => this.combatService.turnState().round,
   );
+  protected readonly hasTurnEligibleParticipants = computed(() =>
+    this.characterService
+      .characters()
+      .some((character) => character.canTakeTurn),
+  );
   protected readonly keyboardPlatform = this.detectKeyboardPlatform();
 
   protected fight() {
@@ -40,6 +45,7 @@ export class CombatControlsComponent {
   }
 
   protected nextTurn() {
+    if (!this.hasTurnEligibleParticipants()) return;
     this.combatService.nextTurn(this.characterService.characters());
   }
 
@@ -69,6 +75,7 @@ export class CombatControlsComponent {
       return;
     if (
       !this.onFight() ||
+      !this.hasTurnEligibleParticipants() ||
       document.querySelector('[role="dialog"], [role="listbox"]')
     )
       return;

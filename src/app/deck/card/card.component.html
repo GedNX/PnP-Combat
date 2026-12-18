@@ -2,7 +2,9 @@
   class="participant-card"
   [class.player]="character().isPlayer"
   [class.combat]="isOnCombat()"
-  [class.no-hp]="isOnCombat() && character().maxHitPoint === null"
+  [class.no-hp]="
+    isOnCombat() && (character().isPlayer || character().maxHitPoint === null)
+  "
   [class.defeated]="character().isDefeated"
   [class.dying]="character().isDying"
   [class.dead]="character().isDead"
@@ -91,6 +93,20 @@
         <p class="following-hint">Folgt {{ leaderName }}</p>
       }
     </div>
+    @if (!character().isDead) {
+      <button
+        class="flee-toggle"
+        type="button"
+        [attr.aria-label]="
+          isFled()
+            ? 'Rückkehr von ' + character().name + ' ermöglichen'
+            : character().name + ' fliehen lassen'
+        "
+        (click)="toggleFled()"
+      >
+        {{ isFled() ? "Zurückkehren" : "Fliehen" }}
+      </button>
+    }
   } @else {
     <h3>
       {{ character().name }}
@@ -100,8 +116,7 @@
     </h3>
   }
   @if (
-    !character().isPlayer &&
-    (!isOnCombat() || character().maxHitPoint !== null)
+    !character().isPlayer && (!isOnCombat() || character().maxHitPoint !== null)
   ) {
     <div class="hp">
       <span>TP</span><strong>{{ character().currentHitPoint ?? "—" }}</strong>
@@ -179,8 +194,14 @@
         </button>
       </div>
     }
-    <label class="status-field"
-      >Status / Notizen<textarea
+    <label class="status-field">
+      <span class="status-heading">
+        <span>Status / Notizen</span>
+        @if (isFled()) {
+          <span class="fled-badge" role="status">Geflüchtet</span>
+        }
+      </span>
+      <textarea
         rows="2"
         [formField]="fieldsForm.status"
         placeholder="z. B. vergiftet, konzentriert …"
@@ -248,6 +269,4 @@
     </div>
   </div>
 }
-<app-confirmation-dialog
-  [dialogId]="'card-confirmation-' + character().id"
-/>
+<app-confirmation-dialog [dialogId]="'card-confirmation-' + character().id" />

@@ -48,6 +48,9 @@ export class DeckComponent {
   private readonly activeParticipantId = computed(() =>
     resolveActiveId(this.characters(), this.combatService.turnState().activeId),
   );
+  protected readonly hasTurnEligibleParticipants = computed(() =>
+    this.characters().some((character) => character.canTakeTurn),
+  );
 
   constructor() {
     this.characterService.persistCurrentState();
@@ -88,8 +91,10 @@ export class DeckComponent {
     const participants = this.characters();
     return (
       this.onFight() &&
-      participants.some((character) => character.isPlayer && character.isDead) &&
-      !participants.some((character) => character.canTakeTurn)
+      participants.some(
+        (character) => character.isPlayer && character.isDead,
+      ) &&
+      participants.every((character) => character.isDead)
     );
   }
 

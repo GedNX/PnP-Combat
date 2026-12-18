@@ -31,6 +31,7 @@ export class Character {
   public initiative: number = -1;
   public currentHitPoint: number | null;
   public playerState: PlayerState = 'normal';
+  public isFled = false;
   public status = '';
   public followsId: string | null = null;
 
@@ -58,7 +59,7 @@ export class Character {
     return this.isPlayer ? this.isDead : this.currentHitPoint === 0;
   }
   get canTakeTurn(): boolean {
-    return !this.isDead;
+    return !this.isDead && !this.isFled;
   }
 
   clone(): Character {
@@ -73,6 +74,7 @@ export class Character {
     character.initiative = this.initiative;
     character.currentHitPoint = this.currentHitPoint;
     character.playerState = this.playerState;
+    character.isFled = this.isFled;
     character.status = this.status;
     character.followsId = this.followsId;
     return character;

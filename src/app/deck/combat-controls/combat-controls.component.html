@@ -1,8 +1,14 @@
 <footer class="actions" [class.in-combat]="onFight()">
   @if (onFight()) {
     <span class="round-counter">Runde {{ round() }}</span>
+    @if (!hasTurnEligibleParticipants()) {
+      <span class="combat-paused" role="status">
+        Kampf pausiert – keine zugfähige Figur.
+      </span>
+    }
     <button
       class="btn btn-primary next-turn"
+      [disabled]="!hasTurnEligibleParticipants()"
       (click)="nextTurn()"
       aria-keyshortcuts="Space"
       title="Nächster Zug (Leertaste)"
