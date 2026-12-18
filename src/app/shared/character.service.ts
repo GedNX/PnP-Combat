@@ -30,9 +30,10 @@ export type CombatPlacement =
   | { kind: 'after'; leaderId: string };
 
 export interface AutomaticCombatEndNotice {
-  name: string;
+  name: string | null;
   reason: string;
   removedParticipantCount: number;
+  allMonstersDead?: boolean;
 }
 
 export interface PlacementValidation {
@@ -52,9 +53,11 @@ export class CharacterService {
   private readonly rosterWriteError = signal(false);
   private readonly libraryWriteError = signal(false);
   private pendingAutomaticEndCharacterName: string | null = null;
+  private pendingAutomaticEndCharacterType: 'player' | 'monster' | null = null;
   readonly automaticCombatEndNotice = signal<AutomaticCombatEndNotice | null>(
     null,
   );
+  readonly allMonstersDeadNotice = signal(false);
   readonly persistenceError = computed(() => {
     if (this.invalidStoredState())
       return 'Gespeicherte Teilnehmerdaten sind ungültig und wurden nicht überschrieben. Sichere oder repariere die gespeicherten Daten vor weiteren Änderungen.';
@@ -77,6 +80,8 @@ export class CharacterService {
     this.setCharacters(storage.loadCurrentCharacters(combat.isOnCombat()));
     this.invalidStoredState.set(storage.hasInvalidCurrentState);
     this.pendingAutomaticEndCharacterName = storage.automaticEndCharacterName;
+    this.pendingAutomaticEndCharacterType =
+      storage.automaticEndCharacterType;
     this.syncLibrary();
     const loaded = this.characters();
     const reconciled = this.reconcileLibraryDeaths(loaded);
@@ -239,7 +244,9 @@ export class CharacterService {
   beginCombat(): void {
     if (this.invalidStoredState()) return;
     this.automaticCombatEndNotice.set(null);
+    this.allMonstersDeadNotice.set(false);
     this.pendingAutomaticEndCharacterName = null;
+    this.pendingAutomaticEndCharacterType = null;
     const sessionSaved = this.storage.saveCombatSession(
       this.characters(),
       null,
@@ -266,7 +273,9 @@ export class CharacterService {
     this.rosterWriteError.set(!sessionCleared);
     if (!sessionCleared) return false;
     this.pendingAutomaticEndCharacterName = null;
+    this.pendingAutomaticEndCharacterType = null;
     this.automaticCombatEndNotice.set(null);
+    this.allMonstersDeadNotice.set(false);
     return true;
   }
 
@@ -357,9 +366,39 @@ export class CharacterService {
     this.automaticCombatEndNotice.set(null);
   }
 
-  retryAutomaticCombatEnd(): boolean {
+  clearAllMonstersDeadNotice(): void {
+    this.allMonstersDeadNotice.set(false);
+  }
+
+  canRetryAutomaticCombatEnd(): boolean {
     if (!this.combat.isOnCombat()) return false;
     const participants = this.characters();
+    if (this.pendingAutomaticEndCharacterType === 'monster')
+      return this.canFinishAfterLastMonsterDeath(participants);
+    return (
+      participants.length > 0 &&
+      participants.every((participant) => participant.isDead) &&
+      participants.some((participant) => participant.isPlayer)
+    );
+  }
+
+  retryAutomaticCombatEnd(): boolean {
+    const participants = this.characters();
+    if (!this.canRetryAutomaticCombatEnd()) return false;
+    if (this.pendingAutomaticEndCharacterType === 'monster') {
+      const pendingName = this.pendingAutomaticEndCharacterName
+        ?.trim()
+        .toLowerCase();
+      const deadMonster = participants.find(
+        (participant) =>
+          !participant.isPlayer &&
+          participant.isDead &&
+          participant.name.trim().toLowerCase() === pendingName,
+      );
+      return deadMonster
+        ? this.finishCombatAfterDeath(deadMonster, participants, true)
+        : false;
+    }
     if (participants.some((participant) => !participant.isDead)) return false;
     const pendingName = this.pendingAutomaticEndCharacterName
       ?.trim()
@@ -383,6 +422,8 @@ export class CharacterService {
     const loaded = this.storage.loadCurrentCharacters(this.combat.isOnCombat());
     this.pendingAutomaticEndCharacterName =
       this.storage.automaticEndCharacterName;
+    this.pendingAutomaticEndCharacterType =
+      this.storage.automaticEndCharacterType;
     this.syncLibrary();
     const reconciled = this.reconcileLibraryDeaths(loaded);
     this.setCharacters(reconciled);
@@ -441,8 +482,11 @@ export class CharacterService {
     const updated = this.patch(characters, [
       [character, (participant) => participant.takeDamage(amount)],
     ]);
-    this.commitCharacters(updated);
-    return updated[index];
+    const damaged = updated[index];
+    if (!character.isDead && damaged.isDead && this.combat.isOnCombat())
+      this.handleMonsterDeath(damaged, updated);
+    else this.commitCharacters(updated);
+    return damaged;
   }
 
   applyHeal(character: Character, amount: number): void {
@@ -468,17 +512,21 @@ export class CharacterService {
       (maxHitPoint === null && !character.isPlayer)
     )
       return;
-    this.commitCharacters(
-      this.patch(this.characters(), [
-        [
-          character,
-          (participant) => {
-            participant.maxHitPoint = maxHitPoint;
-            participant.setCurrentHitPoint(maxHitPoint);
-          },
-        ],
-      ]),
-    );
+    const current = this.find(character.id);
+    if (!current || current.isDead) return;
+    const updated = this.patch(this.characters(), [
+      [
+        current,
+        (participant) => {
+          participant.maxHitPoint = maxHitPoint;
+          participant.setCurrentHitPoint(maxHitPoint);
+        },
+      ],
+    ]);
+    const configured = updated.find((participant) => participant.id === current.id);
+    if (configured?.isDead && this.combat.isOnCombat())
+      this.handleMonsterDeath(configured, updated);
+    else this.commitCharacters(updated);
   }
 
   setInitiative(character: Character, initiative: number): void {
@@ -667,10 +715,21 @@ export class CharacterService {
   private finishCombatAfterDeath(
     deadCharacter: Character,
     participants: Character[],
+    allMonstersDead = false,
   ): boolean {
     this.pendingAutomaticEndCharacterName = deadCharacter.name;
+    this.pendingAutomaticEndCharacterType = deadCharacter.isPlayer
+      ? 'player'
+      : 'monster';
+    this.allMonstersDeadNotice.set(false);
     this.setCharacters(participants);
-    if (!this.storage.saveCombatSession(participants, deadCharacter.name)) {
+    if (
+      !this.storage.saveCombatSession(
+        participants,
+        deadCharacter.name,
+        this.pendingAutomaticEndCharacterType,
+      )
+    ) {
       this.rosterWriteError.set(true);
       return false;
     }
@@ -691,11 +750,15 @@ export class CharacterService {
     const sessionCleared = this.storage.clearCombatSession();
     this.rosterWriteError.set(!sessionCleared);
     this.automaticCombatEndNotice.set({
-      name: deadCharacter.name,
+      name: allMonstersDead ? null : deadCharacter.name,
       reason: 'Es gibt keine zugfähige Figur mehr.',
       removedParticipantCount: participants.length,
+      ...(allMonstersDead ? { allMonstersDead: true } : {}),
     });
-    if (sessionCleared) this.pendingAutomaticEndCharacterName = null;
+    if (sessionCleared) {
+      this.pendingAutomaticEndCharacterName = null;
+      this.pendingAutomaticEndCharacterType = null;
+    }
     return sessionCleared;
   }
 
@@ -724,6 +787,21 @@ export class CharacterService {
   private recoverAutomaticCombatEnd(): void {
     if (!this.combat.isOnCombat()) return;
     const participants = this.characters();
+    if (this.pendingAutomaticEndCharacterType === 'monster') {
+      if (!this.canFinishAfterLastMonsterDeath(participants)) return;
+      const pendingName = this.pendingAutomaticEndCharacterName
+        ?.trim()
+        .toLowerCase();
+      const deadMonster = participants.find(
+        (participant) =>
+          !participant.isPlayer &&
+          participant.isDead &&
+          participant.name.trim().toLowerCase() === pendingName,
+      );
+      if (deadMonster)
+        this.finishCombatAfterDeath(deadMonster, participants, true);
+      return;
+    }
     if (participants.some((participant) => !participant.isDead)) return;
     const pendingName = this.pendingAutomaticEndCharacterName
       ?.trim()
@@ -744,6 +822,48 @@ export class CharacterService {
         (participant) => participant.name.trim().toLowerCase() === pendingName,
       ) ?? deadPlayers[0];
     if (deadCharacter) this.finishCombatAfterDeath(deadCharacter, participants);
+  }
+
+  private handleMonsterDeath(
+    deadMonster: Character,
+    participants: Character[],
+  ): void {
+    const allMonstersDead = this.areAllMonstersDead(participants);
+    if (allMonstersDead && !participants.some((participant) => participant.canTakeTurn)) {
+      this.finishCombatAfterDeath(deadMonster, participants, true);
+      return;
+    }
+
+    if (this.combat.turnState().activeId === deadMonster.id) {
+      if (participants.some((participant) => participant.canTakeTurn))
+        this.combat.nextTurn(participants);
+      else this.combat.setActiveId(null);
+    }
+    this.setCharacters(participants);
+    const saved = this.saveCurrentRoster(participants);
+    this.rosterWriteError.set(!saved);
+    this.allMonstersDeadNotice.set(allMonstersDead);
+  }
+
+  private canFinishAfterLastMonsterDeath(participants: Character[]): boolean {
+    const pendingName = this.pendingAutomaticEndCharacterName
+      ?.trim()
+      .toLowerCase();
+    return (
+      this.areAllMonstersDead(participants) &&
+      !participants.some((participant) => participant.canTakeTurn) &&
+      participants.some(
+        (participant) =>
+          !participant.isPlayer &&
+          participant.isDead &&
+          participant.name.trim().toLowerCase() === pendingName,
+      )
+    );
+  }
+
+  private areAllMonstersDead(participants: Character[]): boolean {
+    const monsters = participants.filter((participant) => !participant.isPlayer);
+    return monsters.length > 0 && monsters.every((monster) => monster.isDead);
   }
 
   private recoverActiveTurnAfterDeath(): void {

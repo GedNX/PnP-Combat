@@ -47,18 +47,69 @@
       </button>
     </aside>
   }
+  @if (allMonstersDeadNotice()) {
+    <aside
+      class="combat-end-notice victory-notice all-monsters-dead-notice"
+      role="status"
+      aria-live="polite"
+    >
+      <div class="victory-content">
+        <span class="victory-icon">
+          <svg lucideTrophy [size]="24" aria-hidden="true"></svg>
+        </span>
+        <div>
+          <h2 class="victory-heading">Sieg!</h2>
+          <p>Alle Monster sind besiegt. Der Kampf ist gewonnen.</p>
+        </div>
+      </div>
+      <button
+        class="btn btn-outline-secondary"
+        type="button"
+        aria-label="Meldung über tote Monster schliessen"
+        (click)="dismissAllMonstersDeadNotice()"
+      >
+        Schliessen
+      </button>
+    </aside>
+  }
   @if (automaticCombatEndNotice(); as notice) {
-    <aside class="combat-end-notice" role="status" aria-live="polite">
-      <p>
-        Der Kampf endet automatisch. <strong>{{ notice.name }}</strong> ist tot.
-        {{ notice.reason }}
-        @if (notice.removedParticipantCount === 1) {
-          Der Kampfteilnehmer wurde entfernt.
-        } @else {
-          Alle {{ notice.removedParticipantCount }} Kampfteilnehmer wurden
-          entfernt.
-        }
-      </p>
+    <aside
+      class="combat-end-notice"
+      [class.victory-notice]="notice.allMonstersDead"
+      role="status"
+      aria-live="polite"
+    >
+      @if (notice.allMonstersDead) {
+        <div class="victory-content">
+          <span class="victory-icon">
+            <svg lucideTrophy [size]="24" aria-hidden="true"></svg>
+          </span>
+          <div>
+            <h2 class="victory-heading">Sieg!</h2>
+            <p>
+              Alle Monster sind besiegt. Der Kampf endet automatisch.
+              {{ notice.reason }}
+              @if (notice.removedParticipantCount === 1) {
+                Der Kampfteilnehmer wurde entfernt.
+              } @else {
+                Alle {{ notice.removedParticipantCount }} Kampfteilnehmer wurden
+                entfernt.
+              }
+            </p>
+          </div>
+        </div>
+      } @else {
+        <p>
+          Der Kampf endet automatisch. <strong>{{ notice.name }}</strong> ist
+          tot. {{ notice.reason }}
+          @if (notice.removedParticipantCount === 1) {
+            Der Kampfteilnehmer wurde entfernt.
+          } @else {
+            Alle {{ notice.removedParticipantCount }} Kampfteilnehmer wurden
+            entfernt.
+          }
+        </p>
+      }
       <button
         class="btn btn-outline-secondary"
         type="button"

@@ -43,6 +43,33 @@
 .combat-end-notice p {
   margin: 0;
 }
+.victory-notice {
+  border-color: var(--turn);
+  background: color-mix(in srgb, var(--turn) 12%, var(--panel));
+  box-shadow: 0 0 24px var(--turn-glow);
+}
+.victory-content {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.victory-icon {
+  display: grid;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--turn-text);
+  background: var(--turn);
+}
+.victory-heading {
+  margin: 0 0 4px;
+  color: var(--turn);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
 .status.paused {
   color: var(--muted);
   border-color: var(--muted);
@@ -133,6 +160,12 @@
   }
   .hero {
     gap: 15px;
+  }
+  .victory-notice {
+    flex-wrap: wrap;
+  }
+  .victory-notice > button {
+    margin-left: auto;
   }
   .section-heading {
     flex-wrap: wrap;

@@ -56,14 +56,14 @@ Für jede neue Idee können die folgenden Angaben ergänzt werden:
 
 ### Tod von Monstern bestätigen
 
-- **Teilumsetzung:** Tödlicher Schaden und das Setzen maximaler Monster-TP auf null werden in der Karte modal bestätigt; bei Abbruch bleiben die bisherigen Trefferpunkte erhalten. Weitere Anforderungen dieser Idee sind noch offen.
 - **Beschreibung:** Verliert ein Monster so viele Trefferpunkte, dass es stirbt, muss sein Tod zuerst bestätigt werden. Wird die Bestätigung abgebrochen, wird der gesamte Schaden verworfen. Der Tod eines Monsters ist endgültig.
+- **Bestätigung:** Auch das Setzen maximaler Monster-TP auf null wird in der Karte modal bestätigt; bei Abbruch bleiben die bisherigen Trefferpunkte erhalten.
 - **Sichtbarkeit:** Tote Monster bleiben bis zum Kampfende sichtbar.
 - **Zugwechsel:** Stirbt das aktuell aktive Monster, ist automatisch die nächste Figur am Zug.
 - **Alle Monster tot:** Sind alle Monster tot, erscheint eine entsprechende Mitteilung; allein deswegen endet der Kampf nicht automatisch. Ist nach dem Tod des letzten Monsters keine zugfähige Figur mehr übrig, endet der Kampf automatisch und die Kampfteilnehmer werden entfernt. Eine gemeinsame Meldung informiert darüber, dass alle Monster tot sind, der Kampf mangels zugfähiger Figuren endet und die Kampfteilnehmer entfernt wurden. Die Meldung muss den Namen des zuletzt verstorbenen Monsters nicht nennen.
 - **Nutzen:** Ein endgültiger Tod wird nicht versehentlich ausgelöst.
 - **Offene Fragen:** Keine festgehalten.
-- **Status:** 🟡 Teilweise umgesetzt
+- **Status:** ✅ Umgesetzt
 
 ### Vorlagen für zukünftige Kämpfe
 

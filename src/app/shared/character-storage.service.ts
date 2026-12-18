@@ -15,6 +15,7 @@ export class CharacterStorageService {
   private invalidLibraryRecord = false;
   private legacyStoragesMigrationComplete = false;
   private lastAutomaticEndCharacterName: string | null = null;
+  private lastAutomaticEndCharacterType: 'player' | 'monster' | null = null;
 
   constructor(private readonly storage: BrowserStorageService) {}
 
@@ -24,6 +25,10 @@ export class CharacterStorageService {
 
   get automaticEndCharacterName(): string | null {
     return this.lastAutomaticEndCharacterName;
+  }
+
+  get automaticEndCharacterType(): 'player' | 'monster' | null {
+    return this.lastAutomaticEndCharacterType;
   }
 
   loadLibrary(): { monsters: MonsterTemplate[]; players: PlayerTemplate[] } {
@@ -122,6 +127,7 @@ export class CharacterStorageService {
   loadCurrentCharacters(combatActive: boolean): Character[] {
     this.invalidCurrentState = false;
     this.lastAutomaticEndCharacterName = null;
+    this.lastAutomaticEndCharacterType = null;
     if (combatActive) {
       const session = this.loadCharacters(STORAGE_KEYS.session);
       if (session.status === 'valid') return session.characters;
@@ -146,12 +152,23 @@ export class CharacterStorageService {
     characters: Character[],
     automaticEndCharacterName: string | null = this
       .lastAutomaticEndCharacterName,
+    automaticEndCharacterType: 'player' | 'monster' | null = this
+      .lastAutomaticEndCharacterType,
   ): boolean {
     const value = automaticEndCharacterName
-      ? { characters, automaticEndCharacterName }
+      ? {
+          characters,
+          automaticEndCharacterName,
+          ...(automaticEndCharacterType === 'monster'
+            ? { automaticEndCharacterType }
+            : {}),
+        }
       : characters;
     if (!this.saveSnapshot(STORAGE_KEYS.session, value)) return false;
     this.lastAutomaticEndCharacterName = automaticEndCharacterName;
+    this.lastAutomaticEndCharacterType = automaticEndCharacterName
+      ? (automaticEndCharacterType ?? 'player')
+      : null;
     return true;
   }
 
@@ -164,6 +181,7 @@ export class CharacterStorageService {
       return false;
     this.snapshots.set(key, null);
     this.lastAutomaticEndCharacterName = null;
+    this.lastAutomaticEndCharacterType = null;
     return true;
   }
 
@@ -191,16 +209,22 @@ export class CharacterStorageService {
       const session = stored as {
         characters?: unknown;
         automaticEndCharacterName?: unknown;
+        automaticEndCharacterType?: unknown;
       };
       if (
         !Array.isArray(session.characters) ||
         typeof session.automaticEndCharacterName !== 'string' ||
-        session.automaticEndCharacterName.trim().length === 0
+        session.automaticEndCharacterName.trim().length === 0 ||
+        (session.automaticEndCharacterType !== undefined &&
+          session.automaticEndCharacterType !== 'player' &&
+          session.automaticEndCharacterType !== 'monster')
       )
         return { status: 'invalid', characters: [] };
       storedCharacters = session.characters;
       this.lastAutomaticEndCharacterName =
         session.automaticEndCharacterName.trim();
+      this.lastAutomaticEndCharacterType =
+        session.automaticEndCharacterType === 'monster' ? 'monster' : 'player';
     }
     if (!Array.isArray(storedCharacters))
       return { status: 'invalid', characters: [] };

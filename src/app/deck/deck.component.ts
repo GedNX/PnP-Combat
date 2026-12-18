@@ -19,7 +19,7 @@ import { ThemeToggleComponent } from '../shared/theme-toggle/theme-toggle.compon
 import { AddParticipantComponent } from './add-participant/add-participant.component';
 import { CardComponent } from './card/card.component';
 import { CombatControlsComponent } from './combat-controls/combat-controls.component';
-import { LucideExternalLink } from '@lucide/angular';
+import { LucideExternalLink, LucideTrophy } from '@lucide/angular';
 
 @Component({
   selector: 'app-deck',
@@ -28,6 +28,7 @@ import { LucideExternalLink } from '@lucide/angular';
     CardComponent,
     CombatControlsComponent,
     LucideExternalLink,
+    LucideTrophy,
     ThemeToggleComponent,
   ],
   templateUrl: './deck.component.html',
@@ -44,6 +45,8 @@ export class DeckComponent {
   protected readonly persistenceError = this.characterService.persistenceError;
   protected readonly automaticCombatEndNotice =
     this.characterService.automaticCombatEndNotice;
+  protected readonly allMonstersDeadNotice =
+    this.characterService.allMonstersDeadNotice;
   protected readonly addPanelOpen = signal(false);
   private readonly activeParticipantId = computed(() =>
     resolveActiveId(this.characters(), this.combatService.turnState().activeId),
@@ -87,15 +90,12 @@ export class DeckComponent {
     this.characterService.clearAutomaticCombatEndNotice();
   }
 
+  protected dismissAllMonstersDeadNotice() {
+    this.characterService.clearAllMonstersDeadNotice();
+  }
+
   protected canRetryAutomaticCombatEnd() {
-    const participants = this.characters();
-    return (
-      this.onFight() &&
-      participants.some(
-        (character) => character.isPlayer && character.isDead,
-      ) &&
-      participants.every((character) => character.isDead)
-    );
+    return this.characterService.canRetryAutomaticCombatEnd();
   }
 
   protected retryAutomaticCombatEnd() {

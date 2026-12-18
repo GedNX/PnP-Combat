@@ -797,6 +797,12 @@ describe('CardComponent', () => {
           initiative: 10,
           monsterNumber: 1,
         },
+        {
+          name: 'Aria',
+          maxHitPoint: null,
+          isPlayer: true,
+          initiative: 15,
+        },
       ]);
       openEditor();
       const input = element().querySelector(

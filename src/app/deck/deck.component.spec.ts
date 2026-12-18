@@ -100,6 +100,9 @@ describe('DeckComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector('.combat-end-notice')
         ?.textContent,
     ).toContain('Aria');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('.victory-notice'),
+    ).toBeNull();
   });
 
   describe('in combat', () => {
@@ -249,6 +252,7 @@ describe('DeckComponent', () => {
         '.combat-end-notice',
       );
       expect(notice?.textContent).toContain('Aria ist tot');
+      expect(notice?.classList.contains('victory-notice')).toBe(false);
       expect(notice?.textContent).toContain(
         'Es gibt keine zugfähige Figur mehr.',
       );
@@ -263,6 +267,52 @@ describe('DeckComponent', () => {
           '.combat-end-notice',
         ),
       ).toBeNull();
+    });
+
+    it('shows a dismissible all-monsters-dead notice while combat continues', () => {
+      const characterService = TestBed.inject(CharacterService);
+      const monster = characterService.characters().find((item) => !item.isPlayer)!;
+
+      characterService.applyDamage(monster, 7);
+      fixture.detectChanges();
+
+      const element = fixture.nativeElement as HTMLElement;
+      const notice = element.querySelector('.all-monsters-dead-notice');
+      expect(notice?.textContent).toContain('Sieg!');
+      expect(notice?.textContent).toContain('Alle Monster sind besiegt.');
+      expect(notice?.querySelector('.victory-icon svg')).not.toBeNull();
+      expect(notice?.textContent).not.toContain('endet automatisch');
+      expect(notice?.classList.contains('victory-notice')).toBe(true);
+      expect(element.querySelector('.combat-end-notice:not(.all-monsters-dead-notice)')).toBeNull();
+      expect(localStorage.getItem('pnp-combat-active')).toBe('true');
+      expect(element.querySelectorAll('.participant-card')).toHaveLength(2);
+
+      (notice?.querySelector('button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      expect(element.querySelector('.all-monsters-dead-notice')).toBeNull();
+    });
+
+    it('shows the combined automatic ending when the last monster dies and no one can act', () => {
+      const characterService = TestBed.inject(CharacterService);
+      const player = characterService.characters().find((item) => item.isPlayer)!;
+      const monster = characterService.characters().find((item) => !item.isPlayer)!;
+
+      characterService.setPlayerState(player, 'dead');
+      characterService.applyDamage(characterService.find(monster.id)!, 7);
+      fixture.detectChanges();
+
+      const notice = (fixture.nativeElement as HTMLElement).querySelector(
+        '.combat-end-notice:not(.all-monsters-dead-notice)',
+      );
+      expect(notice?.textContent).toContain('Sieg!');
+      expect(notice?.textContent).toContain('Alle Monster sind besiegt.');
+      expect(notice?.textContent).toContain('Der Kampf endet automatisch.');
+      expect(notice?.textContent).toContain('Es gibt keine zugfähige Figur mehr.');
+      expect(notice?.textContent).toContain('Alle 2 Kampfteilnehmer wurden entfernt.');
+      expect(notice?.textContent).not.toContain('Goblin ist tot');
+      expect(notice?.querySelector('.victory-icon svg')).not.toBeNull();
+      expect(characterService.characters()).toEqual([]);
+      expect(localStorage.getItem('pnp-combat-active')).toBe('false');
     });
   });
 

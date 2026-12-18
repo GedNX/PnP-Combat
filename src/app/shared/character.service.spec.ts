@@ -23,6 +23,86 @@ describe('CharacterService', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('keeps monster deaths final and advances the active turn for both death paths', () => {
+    const player = new Character('Player', null, true);
+    const damagedMonster = new Character('Damaged', 5, false, null, 1);
+    const zeroHpMonster = new Character('Zero HP', 3, false, null, 2);
+    service.setCharacters([player, damagedMonster, zeroHpMonster]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    combat.setActiveId(damagedMonster.id);
+
+    service.applyDamage(damagedMonster, 5);
+
+    expect(combat.turnState().activeId).toBe(zeroHpMonster.id);
+    expect(service.find(damagedMonster.id)?.isDead).toBe(true);
+    service.applyHeal(service.find(damagedMonster.id)!, 5);
+    service.configureHitPoints(service.find(damagedMonster.id)!, 10);
+    expect(service.find(damagedMonster.id)?.currentHitPoint).toBe(0);
+    expect(service.find(damagedMonster.id)?.maxHitPoint).toBe(5);
+
+    combat.setActiveId(zeroHpMonster.id);
+    service.configureHitPoints(zeroHpMonster, 0);
+
+    expect(combat.turnState().activeId).toBe(player.id);
+    expect(service.find(zeroHpMonster.id)?.isDead).toBe(true);
+    expect(service.allMonstersDeadNotice()).toBe(true);
+    expect(combat.isOnCombat()).toBe(true);
+  });
+
+  it('automatically ends combat after the last monster dies when no participant can act', () => {
+    const player = new Character('Fled player', null, true);
+    const monster = new Character('Last monster', 5, false, null, 1);
+    service.setCharacters([player, monster]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    service.setFled(player, true);
+
+    service.applyDamage(service.find(monster.id)!, 5);
+
+    expect(combat.isOnCombat()).toBe(false);
+    expect(service.characters()).toEqual([]);
+    expect(service.automaticCombatEndNotice()).toEqual({
+      name: null,
+      reason: 'Es gibt keine zugfähige Figur mehr.',
+      removedParticipantCount: 2,
+      allMonstersDead: true,
+    });
+  });
+
+  it('recovers a failed automatic monster-death combat end from the saved session', () => {
+    const player = new Character('Fled player', null, true);
+    const monster = new Character('Last monster', 5, false, null, 1);
+    service.setCharacters([player, monster]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    service.setFled(player, true);
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
+      function (key, value) {
+        if (key === 'pnp-combat-preparation')
+          throw new DOMException('Full', 'QuotaExceededError');
+        setItem.call(localStorage, key, value);
+      },
+    );
+
+    service.applyDamage(service.find(monster.id)!, 5);
+    expect(combat.isOnCombat()).toBe(true);
+
+    vi.restoreAllMocks();
+    const restoredStorage = new CharacterStorageService(browserStorage);
+    const restoredCombat = new CombatService(browserStorage);
+    const restored = new CharacterService(
+      restoredStorage,
+      new CharacterLibraryService(restoredStorage),
+      restoredCombat,
+    );
+
+    expect(restoredCombat.isOnCombat()).toBe(false);
+    expect(restored.characters()).toEqual([]);
+    expect(restored.automaticCombatEndNotice()?.allMonstersDead).toBe(true);
+  });
+
   it('skips fleeing participants, preserves their position, and resumes a paused fight', () => {
     const first = new Character('First', null, true);
     const second = new Character('Second', 10, false);
