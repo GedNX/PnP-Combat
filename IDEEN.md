@@ -96,3 +96,19 @@ Für jede neue Idee können die folgenden Angaben ergänzt werden:
 - **Nutzen:** Es werden nur die benötigten Daten exportiert.
 - **Offene Fragen:** Keine festgehalten.
 - **Status:** 💡 Idee
+
+### IndexedDB als Browserspeicher prüfen
+
+- **Beschreibung:** IndexedDB als mögliche Alternative zu `localStorage` für die ausschliessliche Speicherung von Daten im Browser prüfen, beispielsweise für Bibliothek, Kampfvorlagen und Tags.
+- **Nutzen:** Grössere strukturierte Datenmengen, gezielte Abfragen und Transaktionen für zusammengehörige Änderungen wären möglich, ohne einen Server zu benötigen.
+- **Aufwand und Grenzen:** Die Zugriffe sind asynchron; die bestehende Speicherung und die Übernahme vorhandener Daten müssten angepasst werden. Browserdaten können weiterhin gelöscht werden; Export und Backups bleiben wichtig. Eine automatische Synchronisierung zwischen Geräten erfolgt nicht.
+- **Offene Fragen:** Ob und wann sich eine Umstellung lohnt und wie vorhandene Daten übernommen werden sollen.
+- **Status:** 💡 Idee
+
+### Demo-Daten erstellen
+
+- **Beschreibung:** Ein Button in der Bibliothek erstellt Demo-Daten. Dabei kann ausgewählt werden, ob nur die Bibliothek befüllt, zusätzlich ein Kampf vorbereitet oder ein laufender Kampf mit den unterschiedlichen Ausprägungen während des Kampfes erstellt wird.
+- **Import und Kennzeichnung:** Demo-Daten können unabhängig vom Inhalt der Bibliothek importiert werden, ohne bestehende Daten zu überschreiben. Existiert ein Demo-Name bereits, wird die betreffende Figur nicht erneut importiert. Das Reagenzglas-Emoji 🧪 im Namen kennzeichnet jeden Demo-Eintrag, damit er leichter wieder gelöscht werden kann. Bearbeitete Demo-Einträge bleiben Demo-Daten.
+- **Nutzen:** Die Anwendung und ihre Funktionen lassen sich schnell anhand von Beispieldaten kennenlernen und ausprobieren.
+- **Offene Fragen:** Sollen die Demo-Daten vorgeneriert mitgeliefert oder dynamisch generiert werden?
+- **Status:** 💡 Idee
