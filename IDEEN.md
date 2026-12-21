@@ -107,10 +107,12 @@ Für jede neue Idee können die folgenden Angaben ergänzt werden:
 
 ### Demo-Daten erstellen
 
-- **Beschreibung:** Ein Button in der Bibliothek erstellt Demo-Daten. Dabei kann ausgewählt werden, ob nur die Bibliothek befüllt, zusätzlich ein Kampf vorbereitet oder ein laufender Kampf mit den unterschiedlichen Ausprägungen während des Kampfes erstellt wird.
-- **Import und Kennzeichnung:** Demo-Daten können unabhängig vom Inhalt der Bibliothek importiert werden, ohne bestehende Daten zu überschreiben. Existiert ein Demo-Name bereits, wird die betreffende Figur nicht erneut importiert. Das Reagenzglas-Emoji 🧪 im Namen kennzeichnet jeden Demo-Eintrag, damit er leichter wieder gelöscht werden kann. Bearbeitete Demo-Einträge bleiben Demo-Daten.
+- **Beschreibung:** Ein Button in der Bibliothek erstellt feste Demo-Daten. Dabei kann ausgewählt werden, ob nur die Bibliothek befüllt, zusätzlich ein Kampf vorbereitet oder ein laufender Kampf mit unterschiedlichen Zuständen, Flucht und Monster-TP erstellt wird. Für eine Vorbereitung oder einen laufenden Kampf muss die aktuelle Aufstellung leer sein.
+- **Import und Kennzeichnung:** Demo-Daten können unabhängig vom Inhalt der Bibliothek hinzugefügt werden, ohne bestehende Daten zu überschreiben. Existiert ein Demo-Name bereits, wird die betreffende Figur nicht erneut importiert. Das Reagenzglas-Emoji 🧪 im Namen kennzeichnet jeden Demo-Eintrag, damit er leichter wieder gelöscht werden kann. Bearbeitete Demo-Einträge bleiben Demo-Daten; verstorbene oder gesperrte Spielerfiguren werden nicht wiederbelebt.
 - **Nutzen:** Die Anwendung und ihre Funktionen lassen sich schnell anhand von Beispieldaten kennenlernen und ausprobieren.
-- **Offene Fragen:** Sollen die Demo-Daten vorgeneriert mitgeliefert oder dynamisch generiert werden?
+- **Offene Fragen:** Keine festgehalten.
+- **Status:** ✅ Umgesetzt
+
 ### Oberfläche mit Tastaturkürzeln bedienen
 
 - **Beschreibung:** Die gesamte Oberfläche soll mit Tastaturkürzeln bedienbar sein.
