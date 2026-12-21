@@ -111,4 +111,19 @@ Für jede neue Idee können die folgenden Angaben ergänzt werden:
 - **Import und Kennzeichnung:** Demo-Daten können unabhängig vom Inhalt der Bibliothek importiert werden, ohne bestehende Daten zu überschreiben. Existiert ein Demo-Name bereits, wird die betreffende Figur nicht erneut importiert. Das Reagenzglas-Emoji 🧪 im Namen kennzeichnet jeden Demo-Eintrag, damit er leichter wieder gelöscht werden kann. Bearbeitete Demo-Einträge bleiben Demo-Daten.
 - **Nutzen:** Die Anwendung und ihre Funktionen lassen sich schnell anhand von Beispieldaten kennenlernen und ausprobieren.
 - **Offene Fragen:** Sollen die Demo-Daten vorgeneriert mitgeliefert oder dynamisch generiert werden?
+### Oberfläche mit Tastaturkürzeln bedienen
+
+- **Beschreibung:** Die gesamte Oberfläche soll mit Tastaturkürzeln bedienbar sein.
+- **Anpassbarkeit:** Individuell anpassbare Tastaturkürzel sind möglicherweise für eine spätere Version vorgesehen.
+- **Nutzen:** Die Anwendung lässt sich ohne Maus und schneller bedienen.
+- **Offene Fragen:** Welche Tastaturkürzel sollen für die einzelnen Funktionen gelten?
+- **Status:** 💡 Idee
+
+### Mehrere Bibliothekseinträge löschen
+
+- **Beschreibung:** Unter «Bibliothek bearbeiten» können mehrere Einträge ausgewählt und gemeinsam gelöscht werden. Spielerfiguren und Monster können gleichzeitig ausgewählt werden.
+- **Auswahl:** Tastaturbedienbare Checkboxen stehen neben jedem Eintrag. Ein Zähler zeigt die Anzahl ausgewählter Einträge; daneben befindet sich «Auswahl löschen». «Alle auswählen» und das Aufheben der Auswahl erleichtern die Bedienung.
+- **Löschen:** Vor dem Löschen werden betroffene vorbereitete Teilnehmer angezeigt. Monster, die in Kampfvorlagen vorkommen, bleiben gegen Löschen gesperrt.
+- **Nutzen:** Mehrere nicht mehr benötigte Einträge lassen sich schneller entfernen.
+- **Offene Fragen:** Keine festgehalten.
 - **Status:** 💡 Idee
