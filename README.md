@@ -2,6 +2,8 @@
 
 PnP Combat ist eine browserbasierte Kampfverwaltung für Pen-and-Paper-Runden, insbesondere für Pathfinder und Dungeons & Dragons. Sie unterstützt Spielleitungen dabei, Teilnehmer vorzubereiten und während des Kampfes Initiative, Züge, Spielerzustände und Monster-Trefferpunkte im Blick zu behalten.
 
+Technische Orientierung für KI-Werkzeuge und Entwicklungsarbeiten bietet die [KI-Projektdokumentation](docs/ai-project-guide.md).
+
 ## Funktionen
 
 - 🧙 Spielerfiguren und Monster anlegen und aus einer durchsuchbaren Bibliothek auswählen.
@@ -18,21 +20,27 @@ PnP Combat ist eine browserbasierte Kampfverwaltung für Pen-and-Paper-Runden, i
 
 ### Kampfverwaltung
 
-![Laufender Kampf mit Initiativereihenfolge, Trefferpunkten und Statusnotizen](docs/screenshots/kampfverwaltung.png)
+![Laufender Demo-Kampf mit Initiativereihenfolge, Monster-Trefferpunkten und Spielerzuständen](docs/screenshots/kampfverwaltung.png)
 
-_Runde und aktive Figur bleiben zusammen mit Zuständen, Monster-TP und Notizen im Blick. ⚠️ Die Abbildung zeigt noch die frühere Darstellung mit Spieler-TP._
+_Runde und aktive Figur bleiben zusammen mit Spielerzuständen, Monster-TP und Notizen im Blick._
 
 ### Bibliothek
 
-![Bibliotheksexport mit YAML-Vorschau und JSON-Option](docs/screenshots/bibliothek.png)
+![Bibliotheksbearbeitung mit Monster- und Spielervorlagen](docs/screenshots/bibliothek.png)
 
-_Der Bibliothekstext kann als YAML oder JSON kopiert und gesichert werden._
+_Monster-TP lassen sich anpassen; die Spielerfiguren werden mit ihrem Lebensstatus aufgeführt._
+
+### Demo-Vorbereitung
+
+![Vorbereitete Demo-Begegnung mit Spielerfiguren und Monstern](docs/screenshots/demo-vorbereitung.png)
+
+_Die Begegnung zeigt Initiativen, Monster-Trefferpunkte und Statusnotizen vor dem Kampfstart._
 
 ### Zusatzfenster
 
-![Separate Anzeige mit Runde, aktivem Zug und Teilnehmern](docs/screenshots/zusatzfenster.png)
+![Zusatzfenster mit Initiativereihenfolge und Demo-Spielerzuständen](docs/screenshots/zusatzfenster.png)
 
-_Die kompakte Anzeige eignet sich als separate Übersicht für die Spielrunde._
+_Die kompakte Anzeige zeigt die Teilnehmenden und ihre Zustände als separate Übersicht für die Spielrunde._
 
 ## Erste Schritte
 
@@ -90,7 +98,7 @@ npm run prettier:check        # Formatierung prüfen
 
 ## Mitwirken
 
-Beiträge und Verbesserungsvorschläge sind willkommen. Änderungen können über GitHub als Issue oder Pull Request eingebracht werden.
+Beiträge und Verbesserungsvorschläge sind willkommen. In [`IDEEN.md`](IDEEN.md) sammeln wir mögliche und teilweise umgesetzte Weiterentwicklungen samt Status. Änderungen können über GitHub als Issue oder Pull Request eingebracht werden.
 
 ## Lizenz
 
