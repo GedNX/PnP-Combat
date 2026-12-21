@@ -24,9 +24,9 @@ describe('LibraryTransferComponent', () => {
     const editRequested = vi.fn();
     fixture.componentInstance.editRequested.subscribe(editRequested);
     const element = fixture.nativeElement as HTMLElement;
-    element.querySelector('.library-panel-toggle')?.dispatchEvent(
-      new Event('click'),
-    );
+    element
+      .querySelector('.library-panel-toggle')
+      ?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
 
     const editButton = Array.from(
@@ -41,9 +41,9 @@ describe('LibraryTransferComponent', () => {
     fixture.componentRef.setInput('onFight', true);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    element.querySelector('.library-panel-toggle')?.dispatchEvent(
-      new Event('click'),
-    );
+    element
+      .querySelector('.library-panel-toggle')
+      ?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
 
     expect(
@@ -51,6 +51,67 @@ describe('LibraryTransferComponent', () => {
         (button) => button.textContent?.trim() === 'Bibliothek bearbeiten',
       ),
     ).toBe(false);
+    expect(
+      Array.from(
+        element.querySelectorAll<HTMLButtonElement>('.library-content button'),
+      ).find((button) => button.textContent?.includes('Demo-Daten erstellen'))
+        ?.disabled,
+    ).toBe(true);
+  });
+
+  it('offers the three demo-data variants and reports successful creation', () => {
+    const element = fixture.nativeElement as HTMLElement;
+    (
+      element.querySelector('.library-panel-toggle') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    Array.from(element.querySelectorAll('button'))
+      .find((button) => button.textContent?.includes('Demo-Daten erstellen'))
+      ?.click();
+    fixture.detectChanges();
+
+    const dialog = element.querySelector('[aria-labelledby="demo-title"]');
+    expect(dialog?.textContent).toContain('Nur Bibliothek');
+    expect(dialog?.textContent).toContain('Bibliothek und Vorbereitung');
+    expect(dialog?.textContent).toContain('Laufenden Demo-Kampf');
+    Array.from(dialog?.querySelectorAll('button') ?? [])
+      .find((button) => button.textContent?.includes('Nur Bibliothek'))
+      ?.click();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[aria-labelledby="demo-title"]')).toBeNull();
+    expect(element.querySelector('[role="status"]')?.textContent).toContain(
+      '3 Spielerfiguren und 3 Monster',
+    );
+    expect(characterService.savedMonsters()).toHaveLength(3);
+    expect(characterService.savedPlayers()).toHaveLength(3);
+  });
+
+  it('shows why a demo preparation is refused when participants already exist', () => {
+    characterService.addCharacter(
+      new Character('Already prepared', null, true),
+    );
+    const element = fixture.nativeElement as HTMLElement;
+    (
+      element.querySelector('.library-panel-toggle') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    Array.from(element.querySelectorAll('button'))
+      .find((button) => button.textContent?.includes('Demo-Daten erstellen'))
+      ?.click();
+    fixture.detectChanges();
+    const dialog = element.querySelector('[aria-labelledby="demo-title"]');
+    Array.from(dialog?.querySelectorAll('button') ?? [])
+      .find((button) =>
+        button.textContent?.includes('Bibliothek und Vorbereitung'),
+      )
+      ?.click();
+    fixture.detectChanges();
+
+    expect(dialog?.querySelector('[role="alert"]')?.textContent).toContain(
+      'Aufstellung leer',
+    );
+    expect(characterService.savedMonsters()).toEqual([]);
   });
 
   it('opens a YAML export with the saved library contents', () => {
@@ -135,9 +196,9 @@ describe('LibraryTransferComponent', () => {
     characterService.addCharacter(new Character('Ogre', 10, false));
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    element.querySelector('.library-panel-toggle')?.dispatchEvent(
-      new Event('click'),
-    );
+    element
+      .querySelector('.library-panel-toggle')
+      ?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
     Array.from(element.querySelectorAll('button'))
       .find((button) => button.textContent?.includes('Importieren'))
@@ -152,12 +213,18 @@ describe('LibraryTransferComponent', () => {
     });
     textarea.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    element.querySelectorAll<HTMLButtonElement>('.import-options button')[1].click();
+    element
+      .querySelectorAll<HTMLButtonElement>('.import-options button')[1]
+      .click();
     fixture.detectChanges();
 
-    const report = element.querySelector('[aria-labelledby="import-report-title"]');
+    const report = element.querySelector(
+      '[aria-labelledby="import-report-title"]',
+    );
     expect(report?.textContent).toContain('Aktualisierte Bibliothekseinträge');
-    expect(report?.textContent).toContain('Aktualisierte vorbereitete Teilnehmer');
+    expect(report?.textContent).toContain(
+      'Aktualisierte vorbereitete Teilnehmer',
+    );
     expect(report?.textContent).toContain('10 → 20');
     expect(characterService.savedMonsters()).toEqual([
       { name: 'Ogre', maxHitPoint: 20 },

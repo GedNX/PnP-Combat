@@ -20,8 +20,7 @@ export class CombatService {
 
   constructor(
     private readonly storage: BrowserStorageService,
-    private readonly libraryEditing: LibraryEditingService =
-      new LibraryEditingService(),
+    private readonly libraryEditing: LibraryEditingService = new LibraryEditingService(),
   ) {
     this.reload();
   }
@@ -57,16 +56,32 @@ export class CombatService {
 
   isCombatActive(): boolean {
     return (
-      this.isOnCombat() ||
-      this.storage.readText(STORAGE_KEYS.active) === 'true'
+      this.isOnCombat() || this.storage.readText(STORAGE_KEYS.active) === 'true'
     );
   }
 
   startCombat(characters: Character[]): boolean {
     if (this.libraryEditing.isEditing()) return false;
+    this.storageWriteFailed.set(false);
+    const previousTurn = this.turnState();
+    const previousTurnRaw = this.storage.readText(STORAGE_KEYS.turn);
+    const turn = { round: 1, activeId: firstEligibleId(characters) };
+    if (!this.storage.write(STORAGE_KEYS.turn, turn)) {
+      this.storageWriteFailed.set(true);
+      return false;
+    }
+    if (!this.storage.writeText(STORAGE_KEYS.active, 'true')) {
+      if (previousTurnRaw === null) this.storage.remove(STORAGE_KEYS.turn);
+      else this.storage.writeText(STORAGE_KEYS.turn, previousTurnRaw);
+      this.activeState.set(
+        this.storage.readText(STORAGE_KEYS.active) === 'true',
+      );
+      this.turn.set(previousTurn);
+      this.storageWriteFailed.set(true);
+      return false;
+    }
     this.activeState.set(true);
-    this.persistState();
-    this.saveTurn({ round: 1, activeId: firstEligibleId(characters) });
+    this.turn.set(turn);
     return true;
   }
 
@@ -122,11 +137,6 @@ export class CombatService {
   private saveTurn(turn: TurnState): void {
     this.turn.set(turn);
     if (!this.storage.write(STORAGE_KEYS.turn, turn))
-      this.storageWriteFailed.set(true);
-  }
-
-  private persistState() {
-    if (!this.storage.writeText(STORAGE_KEYS.active, String(this.isOnCombat())))
       this.storageWriteFailed.set(true);
   }
 }

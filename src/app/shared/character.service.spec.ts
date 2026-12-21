@@ -4,12 +4,14 @@ import { CharacterLibraryService } from './character-library.service';
 import { CharacterService } from './character.service';
 import { CharacterStorageService } from './character-storage.service';
 import { CombatService } from './combat.service';
+import { LibraryEditingService } from './library-editing.service';
 
 describe('CharacterService', () => {
   let storage: CharacterStorageService;
   let library: CharacterLibraryService;
   let browserStorage: BrowserStorageService;
   let combat: CombatService;
+  let libraryEditing: LibraryEditingService;
   let service: CharacterService;
 
   beforeEach(() => {
@@ -18,7 +20,8 @@ describe('CharacterService', () => {
     storage = new CharacterStorageService(browserStorage);
     library = new CharacterLibraryService(storage);
     combat = new CombatService(browserStorage);
-    service = new CharacterService(storage, library, combat);
+    libraryEditing = new LibraryEditingService();
+    service = new CharacterService(storage, library, combat, libraryEditing);
   });
 
   afterEach(() => vi.restoreAllMocks());
@@ -316,9 +319,8 @@ describe('CharacterService', () => {
     expect(combat.isOnCombat()).toBe(false);
     expect(storage.loadCurrentCharacters(false)).toEqual([]);
     expect(
-      JSON.parse(
-        localStorage.getItem('pnp-combat-library-preparation') ?? '{}',
-      ).preparation,
+      JSON.parse(localStorage.getItem('pnp-combat-library-preparation') ?? '{}')
+        .preparation,
     ).toEqual([]);
     expect(localStorage.getItem('pnp-combat-session')).toBeNull();
     expect(service.savedPlayers()).toEqual([{ name: 'Aria', isAlive: false }]);
@@ -461,9 +463,8 @@ describe('CharacterService', () => {
     expect(reloadedCombat.isOnCombat()).toBe(false);
     expect(reloaded.automaticCombatEndNotice()?.name).toBe('Aria');
     expect(
-      JSON.parse(
-        localStorage.getItem('pnp-combat-library-preparation') ?? '{}',
-      ).preparation,
+      JSON.parse(localStorage.getItem('pnp-combat-library-preparation') ?? '{}')
+        .preparation,
     ).toEqual([]);
     expect(localStorage.getItem('pnp-combat-session')).toBeNull();
   });
@@ -1256,5 +1257,258 @@ describe('CharacterService', () => {
         .loadCurrentCharacters(combat.isOnCombat())
         .map((character) => character.name),
     ).toEqual(['Follower', 'Leader', 'Other']);
+  });
+
+  it('adds demo entries without overwriting existing names and is repeatable', () => {
+    const first = service.createDemoData('library');
+    expect(first).toMatchObject({
+      ok: true,
+      addedMonsters: 3,
+      addedPlayers: 3,
+      reason: null,
+    });
+
+    const state = storage.loadLibraryPreparationState()!;
+    state.monsters.find((monster) =>
+      monster.name.includes('Goblin'),
+    )!.maxHitPoint = 22;
+    expect(storage.saveLibraryPreparationState(state)).toBe(true);
+
+    const repeated = service.createDemoData('library');
+
+    expect(repeated).toMatchObject({
+      ok: true,
+      addedMonsters: 0,
+      addedPlayers: 0,
+      reason: null,
+    });
+    expect(
+      storage
+        .loadLibraryPreparationState()!
+        .monsters.find((monster) => monster.name.includes('Goblin'))
+        ?.maxHitPoint,
+    ).toBe(22);
+    expect(service.characters()).toEqual([]);
+  });
+
+  it('leaves a saved preparation unchanged when creating only library demos', () => {
+    service.addCharacter(new Character('Existing preparation', null, true));
+    const preparationBefore =
+      storage.loadLibraryPreparationState()!.preparation;
+
+    const result = service.createDemoData('library');
+
+    expect(result.ok).toBe(true);
+    expect(service.characters().map((character) => character.name)).toEqual([
+      'Existing preparation',
+    ]);
+    expect(
+      storage
+        .loadLibraryPreparationState()!
+        .preparation.map((character) => character.name),
+    ).toEqual(preparationBefore.map((character) => character.name));
+  });
+
+  it('uses existing demo values and does not restore a deceased demo player', () => {
+    const state = storage.loadLibraryPreparationState()!;
+    state.monsters.push({ name: '🧪 Ork', maxHitPoint: 22 });
+    state.players.push(
+      { name: '🧪 Mira', isAlive: true },
+      { name: '🧪 Taro', isAlive: false },
+    );
+    state.deceasedPlayerNames.push('🧪 taro');
+    expect(storage.saveLibraryPreparationState(state)).toBe(true);
+
+    const result = service.createDemoData('preparation');
+    const goblin = service
+      .characters()
+      .find((character) => character.name.toLowerCase().includes('goblin'));
+
+    expect(result).toMatchObject({
+      ok: true,
+      addedMonsters: 2,
+      addedPlayers: 1,
+    });
+    expect(goblin?.maxHitPoint).toBe(7);
+    expect(
+      storage
+        .loadLibraryPreparationState()!
+        .monsters.find((monster) => monster.name.includes('Ork'))?.maxHitPoint,
+    ).toBe(22);
+    expect(
+      service.characters().some((character) => character.name.includes('Taro')),
+    ).toBe(false);
+    expect(
+      storage
+        .loadLibraryPreparationState()!
+        .players.find((player) => player.name.includes('Taro'))?.isAlive,
+    ).toBe(false);
+  });
+
+  it('recognizes demo-name conflicts regardless of case and surrounding spaces', () => {
+    const state = storage.loadLibraryPreparationState()!;
+    state.monsters.push({ name: '🧪 GOBLIN', maxHitPoint: 22 });
+    expect(storage.saveLibraryPreparationState(state)).toBe(true);
+
+    const result = service.createDemoData('library');
+
+    expect(result).toMatchObject({ ok: true, addedMonsters: 2 });
+    expect(
+      storage
+        .loadLibraryPreparationState()!
+        .monsters.filter((monster) =>
+          monster.name.toLowerCase().includes('goblin'),
+        ),
+    ).toHaveLength(1);
+    expect(
+      storage
+        .loadLibraryPreparationState()!
+        .monsters.find((monster) => monster.name.includes('GOBLIN'))
+        ?.maxHitPoint,
+    ).toBe(22);
+  });
+
+  it('requires an empty preparation and keeps existing participants unchanged', () => {
+    const existing = new Character('Existing', null, true);
+    service.addCharacter(existing);
+    const before = localStorage.getItem('pnp-combat-library-preparation');
+
+    const result = service.createDemoData('preparation');
+
+    expect(result).toMatchObject({
+      ok: false,
+      addedMonsters: 0,
+      addedPlayers: 0,
+      reason: 'preparation-not-empty',
+    });
+    expect(localStorage.getItem('pnp-combat-library-preparation')).toBe(before);
+    expect(service.characters().map((character) => character.name)).toEqual([
+      'Existing',
+    ]);
+  });
+
+  it('does not replace participants that have not yet been persisted', () => {
+    const existing = new Character('Unsaved participant', null, true);
+    service.setCharacters([existing]);
+
+    const result = service.createDemoData('combat');
+
+    expect(result.reason).toBe('preparation-not-empty');
+    expect(service.characters()).toEqual([existing]);
+    expect(combat.isOnCombat()).toBe(false);
+  });
+
+  it('creates a running demo combat with varied states and saved initiative', () => {
+    const result = service.createDemoData('combat');
+    const participants = service.characters();
+    const player = participants.find((character) =>
+      character.name.includes('Taro'),
+    );
+    const fledPlayer = participants.find((character) =>
+      character.name.includes('Nera'),
+    );
+    const damagedMonster = participants.find((character) =>
+      character.name.includes('Goblin'),
+    );
+    const defeatedMonster = participants.find((character) =>
+      character.name.includes('Schleim'),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(combat.isOnCombat()).toBe(true);
+    expect(combat.turnState()).toEqual({
+      round: 1,
+      activeId: participants.find((character) =>
+        character.name.includes('Mira'),
+      )?.id,
+    });
+    expect(player?.playerState).toBe('dying');
+    expect(fledPlayer).toMatchObject({ playerState: 'stable', isFled: true });
+    expect(damagedMonster).toMatchObject({
+      currentHitPoint: 4,
+      status: 'Leicht verletzt',
+    });
+    expect(defeatedMonster?.isDead).toBe(true);
+    expect(
+      storage
+        .loadCurrentCharacters(true)
+        .map((character) => character.initiative),
+    ).toEqual(participants.map((character) => character.initiative));
+
+    const restoredStorage = new CharacterStorageService(browserStorage);
+    const restoredCombat = new CombatService(browserStorage);
+    const restored = new CharacterService(
+      restoredStorage,
+      new CharacterLibraryService(restoredStorage),
+      restoredCombat,
+    );
+    expect(restoredCombat.isOnCombat()).toBe(true);
+    expect(restoredCombat.turnState().activeId).toBe(
+      combat.turnState().activeId,
+    );
+    expect(restored.characters().map((character) => character.name)).toEqual(
+      participants.map((character) => character.name),
+    );
+  });
+
+  it('does not create demo data during combat or library editing', () => {
+    combat.startCombat([new Character('Active', null, true)]);
+    expect(service.createDemoData('library').reason).toBe('combat-active');
+    expect(storage.loadLibraryPreparationState()!.monsters).toEqual([]);
+
+    combat.finishCombat();
+    libraryEditing.setEditing(true);
+    expect(service.createDemoData('library').reason).toBe('library-editing');
+    expect(storage.loadLibraryPreparationState()!.monsters).toEqual([]);
+  });
+
+  it('protects concurrent library changes with the shared-state snapshot', () => {
+    const save = storage.saveLibraryPreparationState.bind(storage);
+    vi.spyOn(storage, 'saveLibraryPreparationState').mockImplementation(
+      (nextState, expectedSnapshot) => {
+        const raw = JSON.parse(
+          localStorage.getItem('pnp-combat-library-preparation')!,
+        ) as { players: Array<{ name: string; isAlive: boolean }> };
+        raw.players.push({ name: 'Other tab', isAlive: true });
+        localStorage.setItem(
+          'pnp-combat-library-preparation',
+          JSON.stringify(raw),
+        );
+        return save(nextState, expectedSnapshot);
+      },
+    );
+
+    const result = service.createDemoData('library');
+
+    expect(result.reason).toBe('stale-state');
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-library-preparation')!)
+        .players,
+    ).toEqual([{ name: 'Other tab', isAlive: true }]);
+    expect(service.savedMonsters()).toEqual([]);
+  });
+
+  it('reports a combat start storage failure without claiming the fight started', () => {
+    vi.spyOn(storage, 'saveCombatSession').mockReturnValue(false);
+
+    const result = service.createDemoData('combat');
+
+    expect(result).toMatchObject({ ok: false, reason: 'combat-start-failed' });
+    expect(combat.isOnCombat()).toBe(false);
+    expect(service.characters().length).toBeGreaterThan(0);
+    expect(storage.loadLibraryPreparationState()!.monsters).toHaveLength(3);
+    expect(service.persistenceError()).not.toBeNull();
+  });
+
+  it('keeps the existing library unchanged when saving demo data fails', () => {
+    const before = localStorage.getItem('pnp-combat-library-preparation');
+    vi.spyOn(storage, 'saveLibraryPreparationState').mockReturnValue(false);
+
+    const result = service.createDemoData('library');
+
+    expect(result).toMatchObject({ ok: false, reason: 'storage-error' });
+    expect(localStorage.getItem('pnp-combat-library-preparation')).toBe(before);
+    expect(service.savedMonsters()).toEqual([]);
+    expect(service.savedPlayers()).toEqual([]);
   });
 });

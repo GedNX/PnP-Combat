@@ -13,7 +13,12 @@
       <section class="library-section">
         <p class="muted">Teilnehmerdaten exportieren oder importieren.</p>
         @if (characterService.isCombatActive()) {
-          <p class="import-error">Importe sind während eines Kampfes gesperrt.</p>
+          <p class="import-error">
+            Importe sind während eines Kampfes gesperrt.
+          </p>
+        }
+        @if (demoNotice(); as notice) {
+          <p class="demo-notice" role="status">{{ notice }}</p>
         }
         <div class="library-actions">
           <div>
@@ -37,12 +42,60 @@
                 Bibliothek bearbeiten
               </button>
             }
+            <button
+              class="library-action"
+              type="button"
+              [disabled]="characterService.isCombatActive() || onFight()"
+              (click)="openDemoDialog()"
+            >
+              🧪 Demo-Daten erstellen
+            </button>
           </div>
         </div>
       </section>
     </div>
   }
 </section>
+@if (demoOpen()) {
+  <div class="import-backdrop">
+    <section
+      class="import-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="demo-title"
+    >
+      <p class="eyebrow">DEMO-DATEN</p>
+      <h2 id="demo-title">Was möchtest du erstellen?</h2>
+      <p class="import-help">
+        Demo-Einträge sind mit 🧪 markiert. Bestehende Einträge bleiben
+        unverändert; Vorbereitung und Demo-Kampf benötigen eine leere
+        Aufstellung.
+      </p>
+      <div class="import-options">
+        <button (click)="createDemoData('library')">
+          <strong>Nur Bibliothek</strong>
+          <small>Demo-Spielerfiguren und Monster ergänzen</small>
+        </button>
+        <button (click)="createDemoData('preparation')">
+          <strong>Bibliothek und Vorbereitung</strong>
+          <small>Eine Begegnung mit Initiativen vorbereiten</small>
+        </button>
+        <button (click)="createDemoData('combat')">
+          <strong>Laufenden Demo-Kampf</strong>
+          <small
+            >Mit verschiedenen Zuständen, Flucht und Monster-TP starten</small
+          >
+        </button>
+      </div>
+      @if (demoNotice(); as notice) {
+        <p class="import-error" role="alert">{{ notice }}</p>
+      }
+      <button class="import-cancel" (click)="demoOpen.set(false)">
+        Abbrechen
+      </button>
+    </section>
+  </div>
+}
 @if (exportOpen()) {
   <div class="import-backdrop">
     <div class="import-dialog" role="dialog" aria-modal="true">
@@ -140,7 +193,10 @@
           @if (report.addedLibraryEntries.length > 0) {
             <h3>Hinzugefügte Bibliothekseinträge</h3>
             <ul>
-              @for (entry of report.addedLibraryEntries; track entry.type + entry.name) {
+              @for (
+                entry of report.addedLibraryEntries;
+                track entry.type + entry.name
+              ) {
                 <li>{{ describeEntry(entry) }}</li>
               }
             </ul>
@@ -148,7 +204,10 @@
           @if (report.removedLibraryEntries.length > 0) {
             <h3>Entfernte Bibliothekseinträge</h3>
             <ul>
-              @for (entry of report.removedLibraryEntries; track entry.type + entry.name) {
+              @for (
+                entry of report.removedLibraryEntries;
+                track entry.type + entry.name
+              ) {
                 <li>{{ describeEntry(entry) }}</li>
               }
             </ul>
@@ -180,7 +239,10 @@
           @if (report.removedParticipants.length > 0) {
             <h3>Entfernte vorbereitete Teilnehmer</h3>
             <ul>
-              @for (participant of report.removedParticipants; track participant.id) {
+              @for (
+                participant of report.removedParticipants;
+                track participant.id
+              ) {
                 <li>
                   {{ participant.name }}
                   @if (participant.monsterNumber !== null) {
@@ -194,7 +256,9 @@
             <p>Versteckte Todesnamensperren wurden ebenfalls aktualisiert.</p>
           }
         } @else {
-          <p>Der Import hat keine Bibliothekseinträge oder Teilnehmer geändert.</p>
+          <p>
+            Der Import hat keine Bibliothekseinträge oder Teilnehmer geändert.
+          </p>
         }
         <div class="dialog-actions">
           <button class="library-action" (click)="closeReport()">

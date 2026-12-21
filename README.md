@@ -12,6 +12,7 @@ PnP Combat ist eine browserbasierte Kampfverwaltung für Pen-and-Paper-Runden, i
 - 🕯️ Todesmarkierungen bestätigen und verstorbene Spielerfiguren in der Bibliothek sichtbar halten.
 - 🖥️ Eine separate Anzeige für die Spielrunde öffnen und bei Bedarf drehen.
 - 📦 Die Bibliothek als JSON oder YAML exportieren und importieren.
+- 🧪 Gekennzeichnete Demo-Daten für Bibliothek, Vorbereitung oder einen laufenden Beispielkampf erstellen.
 
 ## Screenshots
 
@@ -40,6 +41,10 @@ _Die kompakte Anzeige eignet sich als separate Übersicht für die Spielrunde._
 3. Den Kampf starten. Die Anwendung sortiert die Teilnehmer nach Initiative und zeigt die aktuelle Runde und den aktiven Zug an.
 4. Züge weiterschalten, Monster-Schaden und -Heilung erfassen und bei Bedarf Spielerzustände oder Notizen ändern. Weitere Teilnehmer können auch während des Kampfes hinzugefügt werden.
 5. Optional die separate Anzeige für die Spielrunde öffnen. Beim manuellen Kampfende bleiben überlebende Spielerfiguren vorbereitet; tote Spielerfiguren und Monster werden aus der Aufstellung entfernt.
+
+## Demo-Daten
+
+In der aufgeklappten Bibliothek lassen sich Demo-Spielerfiguren und Monster nur zur Bibliothek hinzufügen, zusätzlich als Begegnung vorbereiten oder direkt als laufenden Demo-Kampf starten. Alle Demo-Namen tragen das 🧪-Emoji. Vorhandene Bibliothekseinträge werden nicht überschrieben; bei einer Vorbereitung oder einem Demo-Kampf muss die aktuelle Aufstellung leer sein. Verstorbene oder gesperrte Spielerfiguren werden nicht wiederbelebt.
 
 ## Spielerzustände und Kampfende
 

@@ -17,6 +17,7 @@ import {
   LibraryFormat,
   LibraryImportMode,
 } from '../../shared/character.service';
+import { DemoDataMode } from '../../shared/demo-data';
 import {
   Change,
   LibraryChangeReport,
@@ -38,11 +39,13 @@ export class LibraryTransferComponent {
   protected importOpen = signal(false);
   protected exportOpen = signal(false);
   protected reportOpen = signal(false);
+  protected demoOpen = signal(false);
   protected importJson = signal('');
   protected readonly importForm = form(this.importJson);
   protected readonly importReport = this.characterService.latestImportReport;
   protected exportFormat = signal<LibraryFormat>('yaml');
   protected importError = signal<string | null>(null);
+  protected demoNotice = signal<string | null>(null);
 
   protected toggle() {
     this.expanded.update((expanded) => !expanded);
@@ -65,6 +68,71 @@ export class LibraryTransferComponent {
     this.importJson.set('');
     this.importError.set(null);
     this.importOpen.set(true);
+  }
+
+  protected openDemoDialog(): void {
+    this.demoNotice.set(null);
+    this.demoOpen.set(true);
+  }
+
+  protected createDemoData(mode: DemoDataMode): void {
+    const result = this.characterService.createDemoData(mode);
+    if (!result.ok) {
+      switch (result.reason) {
+        case 'combat-active':
+          this.demoNotice.set(
+            'Während eines laufenden Kampfes sind Demo-Daten gesperrt.',
+          );
+          break;
+        case 'library-editing':
+          this.demoNotice.set(
+            'Schliesse zuerst die Bibliotheksbearbeitung ab.',
+          );
+          break;
+        case 'preparation-not-empty':
+          this.demoNotice.set(
+            'Für eine Demo-Vorbereitung muss die aktuelle Aufstellung leer sein.',
+          );
+          break;
+        case 'stale-state':
+          this.demoNotice.set(
+            'Bibliothek oder Vorbereitung wurden zwischenzeitlich geändert. Demo-Daten wurden nicht gespeichert; bitte erneut versuchen.',
+          );
+          break;
+        case 'combat-start-failed':
+          this.demoNotice.set(
+            'Demo-Bibliothek und Vorbereitung wurden gespeichert, aber der Demo-Kampf konnte nicht sicher gestartet werden. Prüfe den Speicherstatus und versuche es erneut.',
+          );
+          break;
+        case 'storage-error':
+          this.demoNotice.set(
+            'Demo-Daten konnten nicht gespeichert werden. Bibliothek und Vorbereitung blieben unverändert.',
+          );
+          break;
+        default:
+          this.demoNotice.set(
+            'Der gespeicherte Zustand ist ungültig. Demo-Daten wurden nicht erstellt.',
+          );
+      }
+      return;
+    }
+
+    const additions = [
+      result.addedPlayers > 0 ? `${result.addedPlayers} Spielerfiguren` : '',
+      result.addedMonsters > 0 ? `${result.addedMonsters} Monster` : '',
+    ].filter(Boolean);
+    const added =
+      additions.length > 0
+        ? `${additions.join(' und ')} neu zur Bibliothek hinzugefügt.`
+        : 'Alle Demo-Einträge waren bereits vorhanden.';
+    this.demoNotice.set(
+      mode === 'combat'
+        ? `Der Demo-Kampf läuft. ${added} Bestehende Einträge wurden nicht überschrieben.`
+        : mode === 'preparation'
+          ? `Die Demo-Aufstellung ist vorbereitet. ${added} Bestehende Einträge wurden nicht überschrieben.`
+          : `${added} Bestehende Einträge wurden nicht überschrieben.`,
+    );
+    this.demoOpen.set(false);
   }
 
   protected confirmImport(mode: LibraryImportMode) {
@@ -102,7 +170,9 @@ export class LibraryTransferComponent {
   }
 
   protected hasNameLockChanges(report: LibraryChangeReport): boolean {
-    return report.libraryChanges.some((change) => change.entity === 'death-lock');
+    return report.libraryChanges.some(
+      (change) => change.entity === 'death-lock',
+    );
   }
 
   protected fieldLabel(field: string): string {

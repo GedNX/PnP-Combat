@@ -20,6 +20,12 @@ import {
   LibraryChangeReport,
   LibraryChangeService,
 } from './library-change.service';
+import {
+  createDemoParticipants,
+  DEMO_MONSTERS,
+  DEMO_PLAYERS,
+  DemoDataMode,
+} from './demo-data';
 
 export type {
   LibraryFormat,
@@ -49,6 +55,21 @@ export interface PlacementValidation {
   dexterityModifier: number | null;
   tiedDexterity: Record<string, number>;
   error: 'initiative' | 'dexterity' | null;
+}
+
+export interface DemoDataResult {
+  ok: boolean;
+  addedMonsters: number;
+  addedPlayers: number;
+  reason:
+    | 'combat-active'
+    | 'library-editing'
+    | 'invalid-state'
+    | 'preparation-not-empty'
+    | 'stale-state'
+    | 'storage-error'
+    | 'combat-start-failed'
+    | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -86,16 +107,18 @@ export class CharacterService {
     private readonly storage: CharacterStorageService,
     private readonly library: CharacterLibraryService,
     private readonly combat: CombatService,
-    private readonly libraryEditing: LibraryEditingService =
-      new LibraryEditingService(),
-    private readonly libraryChanges: LibraryChangeService =
-      new LibraryChangeService(storage, combat, libraryEditing, library),
+    private readonly libraryEditing: LibraryEditingService = new LibraryEditingService(),
+    private readonly libraryChanges: LibraryChangeService = new LibraryChangeService(
+      storage,
+      combat,
+      libraryEditing,
+      library,
+    ),
   ) {
     this.setCharacters(storage.loadCurrentCharacters(combat.isOnCombat()));
     this.invalidStoredState.set(storage.hasInvalidCurrentState);
     this.pendingAutomaticEndCharacterName = storage.automaticEndCharacterName;
-    this.pendingAutomaticEndCharacterType =
-      storage.automaticEndCharacterType;
+    this.pendingAutomaticEndCharacterType = storage.automaticEndCharacterType;
     this.syncLibrary();
     const loaded = this.characters();
     const reconciled = this.reconcileLibraryDeaths(loaded);
@@ -259,7 +282,8 @@ export class CharacterService {
   }
 
   beginCombat(): boolean {
-    if (this.invalidStoredState() || this.libraryEditing.isEditing()) return false;
+    if (this.invalidStoredState() || this.libraryEditing.isEditing())
+      return false;
     this.automaticCombatEndNotice.set(null);
     this.allMonstersDeadNotice.set(false);
     this.pendingAutomaticEndCharacterName = null;
@@ -272,7 +296,117 @@ export class CharacterService {
       this.characters().filter((character) => character.isPlayer),
     );
     this.rosterWriteError.set(!sessionSaved || !preparationSaved);
-    return true;
+    return sessionSaved && preparationSaved;
+  }
+
+  createDemoData(mode: DemoDataMode): DemoDataResult {
+    const result = (
+      reason: DemoDataResult['reason'],
+      addedMonsters = 0,
+      addedPlayers = 0,
+    ): DemoDataResult => ({
+      ok: reason === null,
+      addedMonsters,
+      addedPlayers,
+      reason,
+    });
+    if (this.combat.isCombatActive()) return result('combat-active');
+    if (this.libraryEditing.isEditing()) return result('library-editing');
+    if (this.invalidStoredState()) return result('invalid-state');
+
+    const snapshot = this.storage.loadLibraryPreparationSnapshot();
+    if (!snapshot) return result('invalid-state');
+    const state = snapshot.state;
+    if (
+      mode !== 'library' &&
+      (state.preparation.length > 0 || this.characters().length > 0)
+    )
+      return result('preparation-not-empty');
+
+    const normalizeName = (name: string) =>
+      name.trim().normalize('NFKC').toLowerCase();
+    const deceased = new Set(state.deceasedPlayerNames.map(normalizeName));
+    const monsters = state.monsters.map((monster) => ({ ...monster }));
+    const players = state.players.map((player) => ({ ...player }));
+    const addedMonsters = DEMO_MONSTERS.filter(
+      (demo) =>
+        !monsters.some(
+          (monster) => normalizeName(monster.name) === normalizeName(demo.name),
+        ),
+    );
+    const addedPlayers = DEMO_PLAYERS.filter(
+      (demo) =>
+        !deceased.has(normalizeName(demo.name)) &&
+        !players.some(
+          (player) => normalizeName(player.name) === normalizeName(demo.name),
+        ),
+    );
+    monsters.push(...addedMonsters.map((monster) => ({ ...monster })));
+    players.push(...addedPlayers.map((player) => ({ ...player })));
+    const participants =
+      mode === 'library'
+        ? state.preparation.map((character) => character.clone())
+        : this.sorted(
+            createDemoParticipants(
+              monsters,
+              players,
+              state.deceasedPlayerNames,
+              mode === 'combat',
+            ),
+          );
+    const nextState = {
+      ...state,
+      monsters,
+      players,
+      preparation: mode === 'library' ? state.preparation : participants,
+    };
+
+    if (this.combat.isCombatActive()) return result('combat-active');
+    if (this.libraryEditing.isEditing()) return result('library-editing');
+    if (
+      addedMonsters.length > 0 ||
+      addedPlayers.length > 0 ||
+      mode !== 'library'
+    ) {
+      if (
+        !this.storage.saveLibraryPreparationState(nextState, snapshot.snapshot)
+      ) {
+        const latest = this.storage.loadLibraryPreparationSnapshot();
+        return result(
+          latest?.snapshot === snapshot.snapshot
+            ? 'storage-error'
+            : 'stale-state',
+        );
+      }
+    }
+
+    this.library.reload();
+    this.syncLibrary();
+    if (mode === 'library')
+      return result(null, addedMonsters.length, addedPlayers.length);
+
+    this.setCharacters(participants);
+    this.invalidStoredState.set(false);
+    this.rosterWriteError.set(false);
+    if (mode === 'preparation')
+      return result(null, addedMonsters.length, addedPlayers.length);
+
+    if (!this.beginCombat())
+      return result(
+        'combat-start-failed',
+        addedMonsters.length,
+        addedPlayers.length,
+      );
+    if (!this.combat.startCombat(this.characters())) {
+      this.rosterWriteError.set(true);
+      return result(
+        'combat-start-failed',
+        addedMonsters.length,
+        addedPlayers.length,
+      );
+    }
+    this.rosterWriteError.set(false);
+    return result(null, addedMonsters.length, addedPlayers.length);
   }
 
   finishCombat(): boolean {
@@ -565,7 +699,9 @@ export class CharacterService {
         },
       ],
     ]);
-    const configured = updated.find((participant) => participant.id === current.id);
+    const configured = updated.find(
+      (participant) => participant.id === current.id,
+    );
     if (configured?.isDead && this.combat.isOnCombat())
       this.handleMonsterDeath(configured, updated);
     else this.commitCharacters(updated);
@@ -887,7 +1023,10 @@ export class CharacterService {
     participants: Character[],
   ): void {
     const allMonstersDead = this.areAllMonstersDead(participants);
-    if (allMonstersDead && !participants.some((participant) => participant.canTakeTurn)) {
+    if (
+      allMonstersDead &&
+      !participants.some((participant) => participant.canTakeTurn)
+    ) {
       this.finishCombatAfterDeath(deadMonster, participants, true);
       return;
     }
@@ -920,7 +1059,9 @@ export class CharacterService {
   }
 
   private areAllMonstersDead(participants: Character[]): boolean {
-    const monsters = participants.filter((participant) => !participant.isPlayer);
+    const monsters = participants.filter(
+      (participant) => !participant.isPlayer,
+    );
     return monsters.length > 0 && monsters.every((monster) => monster.isDead);
   }
 

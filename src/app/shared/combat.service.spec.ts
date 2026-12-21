@@ -33,6 +33,43 @@ describe('CombatService', () => {
     expect(service.turnState()).toEqual({ round: 2, activeId: player.id });
   });
 
+  it('does not report combat started when the turn state cannot be saved', () => {
+    const player = new Character('Player', null, true);
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
+      function (key, value) {
+        if (key === 'pnp-combat-turn')
+          throw new DOMException('Full', 'QuotaExceededError');
+        setItem.call(localStorage, key, value);
+      },
+    );
+
+    expect(service.startCombat([player])).toBe(false);
+    expect(service.isOnCombat()).toBe(false);
+    expect(service.hasWriteError()).toBe(true);
+    expect(localStorage.getItem('pnp-combat-active')).toBeNull();
+    expect(localStorage.getItem('pnp-combat-turn')).toBeNull();
+  });
+
+  it('restores the previous turn state when the active flag cannot be saved', () => {
+    const player = new Character('Player', null, true);
+    const setItem = Storage.prototype.setItem;
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(
+      function (key, value) {
+        if (key === 'pnp-combat-active')
+          throw new DOMException('Full', 'QuotaExceededError');
+        setItem.call(localStorage, key, value);
+      },
+    );
+
+    expect(service.startCombat([player])).toBe(false);
+    expect(service.isOnCombat()).toBe(false);
+    expect(service.turnState()).toEqual({ round: 1, activeId: null });
+    expect(service.hasWriteError()).toBe(true);
+    expect(localStorage.getItem('pnp-combat-active')).toBeNull();
+    expect(localStorage.getItem('pnp-combat-turn')).toBeNull();
+  });
+
   it('updates combat and turn signals and resets them when combat ends', () => {
     const player = new Character('Player', null, true);
     service.startCombat([player]);
