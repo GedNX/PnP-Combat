@@ -61,6 +61,14 @@ describe('CharacterLibraryService', () => {
     ]);
   });
 
+  it('matches Unicode-normalized names when marking players dead', () => {
+    service.save(new Character('Ada', null, true));
+
+    expect(service.markPlayerDead('Ａda')).toBe(true);
+    expect(service.createPlayer('Ada')).toBeNull();
+    expect(service.savedPlayers).toEqual([{ name: 'Ada', isAlive: false }]);
+  });
+
   it('saves new monsters and updates existing names case-insensitively', () => {
     storage.saveMonsters([{ name: 'Ogre', maxHitPoint: 30 }]);
     service = new CharacterLibraryService(storage);
@@ -101,9 +109,7 @@ describe('CharacterLibraryService', () => {
     service.save(new Character('Borin', null, true));
     expect(service.markPlayerDead('Ada')).toBe(true);
 
-    expect(service.savedMonsters).toEqual([
-      { name: 'Ogre', maxHitPoint: 30 },
-    ]);
+    expect(service.savedMonsters).toEqual([{ name: 'Ogre', maxHitPoint: 30 }]);
     expect(service.savedPlayers).toEqual([
       { name: 'Ada', isAlive: false },
       { name: 'Borin', isAlive: true },
@@ -222,6 +228,23 @@ describe('CharacterLibraryService', () => {
     );
   });
 
+  it('rejects compatibility-equivalent names within an import', () => {
+    const monsterImport = JSON.stringify({
+      monsters: [
+        { name: 'Ada', maxHitPoint: 10 },
+        { name: 'Ａda', maxHitPoint: 12 },
+      ],
+      players: [],
+    });
+    const playerImport = JSON.stringify({
+      monsters: [],
+      players: [{ name: 'Ada' }, { name: 'Ａda' }],
+    });
+
+    expect(service.parseImport(monsterImport)).toBeNull();
+    expect(service.parseImport(playerImport)).toBeNull();
+  });
+
   it('does not restore legacy players after replacing the library by import', () => {
     localStorage.setItem(
       'pnp-combat-library',
@@ -234,9 +257,7 @@ describe('CharacterLibraryService', () => {
     localStorage.removeItem('pnp-combat-library-preparation');
     storage = new CharacterStorageService(new BrowserStorageService());
     service = new CharacterLibraryService(storage);
-    expect(service.savedPlayers).toEqual([
-      { name: 'Legacy', isAlive: true },
-    ]);
+    expect(service.savedPlayers).toEqual([{ name: 'Legacy', isAlive: true }]);
 
     expect(
       service.import(
@@ -266,9 +287,7 @@ describe('CharacterLibraryService', () => {
 
     expect(service.import(content, 'replace')).toBe(true);
     expect(service.savedMonsters).toEqual([{ name: 'Troll', maxHitPoint: 44 }]);
-    expect(service.savedPlayers).toEqual([
-      { name: 'Guest', isAlive: true },
-    ]);
+    expect(service.savedPlayers).toEqual([{ name: 'Guest', isAlive: true }]);
   });
 
   it('overwrites existing entries case-insensitively and adds new entries', () => {
@@ -292,6 +311,23 @@ describe('CharacterLibraryService', () => {
     ]);
   });
 
+  it('merges compatibility-equivalent imported names into existing entries', () => {
+    storage.saveMonsters([{ name: 'Ogre', maxHitPoint: 30 }]);
+    service = new CharacterLibraryService(storage);
+
+    expect(
+      service.import(
+        JSON.stringify({
+          monsters: [{ name: 'Ｏgre', maxHitPoint: 44 }],
+          players: [],
+        }),
+        'overwrite',
+      ),
+    ).toBe(true);
+
+    expect(service.savedMonsters).toEqual([{ name: 'Ｏgre', maxHitPoint: 44 }]);
+  });
+
   it('replaces all saved entries in replace mode', () => {
     storage.saveMonsters([{ name: 'Ogre', maxHitPoint: 30 }]);
     storage.savePlayers([{ name: 'Ada', isAlive: false }]);
@@ -308,9 +344,7 @@ describe('CharacterLibraryService', () => {
     ).toBe(true);
 
     expect(service.savedMonsters).toEqual([{ name: 'Troll', maxHitPoint: 44 }]);
-    expect(service.savedPlayers).toEqual([
-      { name: 'Guest', isAlive: true },
-    ]);
+    expect(service.savedPlayers).toEqual([{ name: 'Guest', isAlive: true }]);
     expect(new CharacterLibraryService(storage).savedMonsters).toEqual(
       service.savedMonsters,
     );
@@ -318,10 +352,13 @@ describe('CharacterLibraryService', () => {
 
   it('round-trips templates through JSON export and import', () => {
     expect(
-      storage.saveLibrary([{ name: 'Ogre', maxHitPoint: 30 }], [
-        { name: 'Ada', isAlive: true },
-        { name: 'Borin', isAlive: false },
-      ]),
+      storage.saveLibrary(
+        [{ name: 'Ogre', maxHitPoint: 30 }],
+        [
+          { name: 'Ada', isAlive: true },
+          { name: 'Borin', isAlive: false },
+        ],
+      ),
     ).toBe(true);
     service = new CharacterLibraryService(storage);
     const imported = new CharacterLibraryService(
@@ -417,9 +454,7 @@ describe('CharacterLibraryService', () => {
     ).toBe(false);
 
     expect(localStorage.getItem('pnp-combat-library')).toBe(original);
-    expect(service.savedPlayers).toEqual([
-      { name: 'Existing', isAlive: true },
-    ]);
+    expect(service.savedPlayers).toEqual([{ name: 'Existing', isAlive: true }]);
     expect(service.hasWriteError).toBe(true);
   });
 

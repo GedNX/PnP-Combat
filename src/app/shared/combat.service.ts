@@ -135,8 +135,11 @@ export class CombatService {
   }
 
   private saveTurn(turn: TurnState): void {
-    this.turn.set(turn);
-    if (!this.storage.write(STORAGE_KEYS.turn, turn))
+    if (!this.storage.write(STORAGE_KEYS.turn, turn)) {
       this.storageWriteFailed.set(true);
+      return;
+    }
+    this.turn.set(turn);
+    this.storageWriteFailed.set(false);
   }
 }

@@ -85,6 +85,36 @@ describe('CombatService', () => {
     expect(service.turnState()).toEqual({ round: 1, activeId: null });
   });
 
+  it('keeps the previous turn when saving fails and advances after a retry', () => {
+    const player = new Character('Player', null, true);
+    service.startCombat([player]);
+    const storedTurn = localStorage.getItem('pnp-combat-turn');
+    const setItem = Storage.prototype.setItem;
+    const setItemSpy = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(function (key, value) {
+        if (key === 'pnp-combat-turn')
+          throw new DOMException('Full', 'QuotaExceededError');
+        setItem.call(localStorage, key, value);
+      });
+
+    service.nextTurn([player]);
+
+    expect(service.turnState()).toEqual({ round: 1, activeId: player.id });
+    expect(localStorage.getItem('pnp-combat-turn')).toBe(storedTurn);
+    expect(service.hasWriteError()).toBe(true);
+
+    setItemSpy.mockRestore();
+    service.nextTurn([player]);
+
+    expect(service.turnState()).toEqual({ round: 2, activeId: player.id });
+    expect(JSON.parse(localStorage.getItem('pnp-combat-turn')!)).toEqual({
+      round: 2,
+      activeId: player.id,
+    });
+    expect(service.hasWriteError()).toBe(false);
+  });
+
   it('does not report combat finished when persisting the inactive state fails', () => {
     const player = new Character('Player', null, true);
     service.startCombat([player]);

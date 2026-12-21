@@ -65,7 +65,9 @@ describe('AddParticipantComponent', () => {
     (
       Array.from(
         element.querySelectorAll<HTMLButtonElement>('.type-menu button'),
-      ).find((button) => button.textContent?.includes('Spielerfigur')) as HTMLButtonElement
+      ).find((button) =>
+        button.textContent?.includes('Spielerfigur'),
+      ) as HTMLButtonElement
     ).click();
     fixture.detectChanges();
 
@@ -111,7 +113,9 @@ describe('AddParticipantComponent', () => {
     (
       Array.from(
         element.querySelectorAll<HTMLButtonElement>('.type-menu button'),
-      ).find((button) => button.textContent?.includes('Spielerfigur')) as HTMLButtonElement
+      ).find((button) =>
+        button.textContent?.includes('Spielerfigur'),
+      ) as HTMLButtonElement
     ).click();
     fixture.detectChanges();
     enterValue(
@@ -157,22 +161,25 @@ describe('AddParticipantComponent', () => {
     fixture.detectChanges();
     const savedPlayer = Array.from(
       element.querySelectorAll<HTMLButtonElement>('.library-item'),
-    ).find((button) => button.querySelector('span')?.textContent?.trim() === 'Aria');
+    ).find(
+      (button) => button.querySelector('span')?.textContent?.trim() === 'Aria',
+    );
 
     expect(savedPlayer).toBeDefined();
     savedPlayer?.click();
     fixture.detectChanges();
 
-    expect(characterService.characters().map((character) => character.name)).toEqual([
-      'Goblin',
-      'Aria',
-    ]);
+    expect(
+      characterService.characters().map((character) => character.name),
+    ).toEqual(['Goblin', 'Aria']);
 
     (element.querySelector('.library-trigger') as HTMLButtonElement).click();
     fixture.detectChanges();
     const alreadyAddedPlayer = Array.from(
       element.querySelectorAll<HTMLButtonElement>('.library-item'),
-    ).find((button) => button.querySelector('span')?.textContent?.trim() === 'Aria');
+    ).find(
+      (button) => button.querySelector('span')?.textContent?.trim() === 'Aria',
+    );
     expect(alreadyAddedPlayer).toBeDefined();
     expect(alreadyAddedPlayer?.disabled).toBe(true);
     expect(alreadyAddedPlayer?.textContent).toContain('Bereits hinzugefügt');

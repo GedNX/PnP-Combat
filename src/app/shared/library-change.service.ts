@@ -12,6 +12,7 @@ import {
   LibraryImportMode,
 } from './character-library.service';
 import { LibraryEditingService } from './library-editing.service';
+import { normalizeLibraryName } from './library-rules';
 
 export interface Change {
   entity: 'library' | 'participant' | 'death-lock';
@@ -57,8 +58,10 @@ export interface LibraryChangePlan {
   nextState: LibraryPreparationState;
 }
 
-export interface LibraryChangeReport
-  extends Omit<LibraryChangePlan, 'baseSnapshot' | 'nextState'> {
+export interface LibraryChangeReport extends Omit<
+  LibraryChangePlan,
+  'baseSnapshot' | 'nextState'
+> {
   state: LibraryPreparationState;
 }
 
@@ -110,7 +113,8 @@ export class LibraryChangeService {
 
     if (command.type === 'update-monster-hit-points') {
       const matches = state.monsters.filter(
-        (monster) => this.normalizeName(monster.name) === this.normalizeName(command.name),
+        (monster) =>
+          this.normalizeName(monster.name) === this.normalizeName(command.name),
       );
       if (matches.length === 0) return { ok: false, error: 'missing-entry' };
       if (matches.length > 1) return { ok: false, error: 'ambiguous-entry' };
@@ -168,7 +172,9 @@ export class LibraryChangeService {
       const deletingPlayer = command.type === 'delete-player';
       const templates = deletingPlayer ? state.players : state.monsters;
       const matches = templates.filter(
-        (template) => this.normalizeName(template.name) === this.normalizeName(command.name),
+        (template) =>
+          this.normalizeName(template.name) ===
+          this.normalizeName(command.name),
       );
       if (matches.length === 0) return { ok: false, error: 'missing-entry' };
       if (matches.length > 1) return { ok: false, error: 'ambiguous-entry' };
@@ -186,13 +192,18 @@ export class LibraryChangeService {
         (character) => !matchingParticipants.includes(character),
       );
       if (deletingPlayer) {
-        state.players = state.players.filter((candidate) => candidate !== template);
+        state.players = state.players.filter(
+          (candidate) => candidate !== template,
+        );
         removedLibraryEntries.push({
           type: 'player',
           name: template.name,
           value: { ...template } as PlayerTemplate,
         });
-        if (!(template as PlayerTemplate).isAlive && !state.deceasedPlayerNames.includes(normalizedName)) {
+        if (
+          !(template as PlayerTemplate).isAlive &&
+          !state.deceasedPlayerNames.includes(normalizedName)
+        ) {
           state.deceasedPlayerNames.push(normalizedName);
           libraryChanges.push({
             entity: 'death-lock',
@@ -204,7 +215,9 @@ export class LibraryChangeService {
           });
         }
       } else {
-        state.monsters = state.monsters.filter((candidate) => candidate !== template);
+        state.monsters = state.monsters.filter(
+          (candidate) => candidate !== template,
+        );
         removedLibraryEntries.push({
           type: 'monster',
           name: template.name,
@@ -322,7 +335,8 @@ export class LibraryChangeService {
       const shouldRemove = character.isPlayer
         ? removedPlayerNames.has(name) || importedLocks.has(name)
         : removedMonsterNames.has(name);
-      if (shouldRemove) removedParticipants.push(this.participantRef(character));
+      if (shouldRemove)
+        removedParticipants.push(this.participantRef(character));
       return !shouldRemove;
     });
     const updatedMonsters = new Map(
@@ -490,7 +504,7 @@ export class LibraryChangeService {
   }
 
   private normalizeName(name: string): string {
-    return name.trim().normalize('NFKC').toLowerCase();
+    return normalizeLibraryName(name);
   }
 
   private getEditGuardError(): 'combat-active' | 'editing-closed' | null {

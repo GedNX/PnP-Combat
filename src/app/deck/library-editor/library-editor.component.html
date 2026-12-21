@@ -26,7 +26,10 @@
   }
 
   <div class="editor-groups">
-    <section class="editor-group monster-group" aria-labelledby="monsters-title">
+    <section
+      class="editor-group monster-group"
+      aria-labelledby="monsters-title"
+    >
       <h3 id="monsters-title">Monster</h3>
       @for (monster of monsters(); track monster.name) {
         <article class="library-entry">
@@ -39,10 +42,7 @@
               >
                 <label>
                   <span>Maximale TP</span>
-                  <input
-                    type="number"
-                    [formField]="hitPointForm.maxHitPoint"
-                  />
+                  <input type="number" [formField]="hitPointForm.maxHitPoint" />
                 </label>
                 <div class="entry-actions">
                   <button
@@ -130,7 +130,11 @@
         {{ pending.kind === "delete" ? "LÖSCHVORSCHAU" : "ÄNDERUNGSVORSCHAU" }}
       </p>
       <h3 id="change-preview-title">
-        {{ pending.kind === "delete" ? "Eintrag löschen?" : "Änderungen übernehmen?" }}
+        {{
+          pending.kind === "delete"
+            ? "Eintrag löschen?"
+            : "Änderungen übernehmen?"
+        }}
       </h3>
       <p id="change-preview-description">
         @if (pending.kind === "delete") {
@@ -189,7 +193,11 @@
           type="button"
           (click)="confirmPendingChange()"
         >
-          {{ pending.kind === "delete" ? "Eintrag löschen" : "Änderungen speichern" }}
+          {{
+            pending.kind === "delete"
+              ? "Eintrag löschen"
+              : "Änderungen speichern"
+          }}
         </button>
       </div>
     </section>

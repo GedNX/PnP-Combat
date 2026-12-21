@@ -99,21 +99,25 @@ describe('LibraryEditorComponent', () => {
     expect(element().textContent).toContain('Ada');
     expect(element().textContent).toContain('Verstorben');
     expect(element().querySelectorAll('.player-group input')).toHaveLength(0);
-    expect(element().querySelectorAll('.player-group .btn-outline-secondary')).toHaveLength(
-      0,
-    );
+    expect(
+      element().querySelectorAll('.player-group .btn-outline-secondary'),
+    ).toHaveLength(0);
   });
 
   it('previews all participant HP changes and cancel leaves the shared state unchanged', async () => {
     await createEditor();
     button('Bearbeiten').click();
     fixture.detectChanges();
-    const input = element().querySelector('input[type="number"]') as HTMLInputElement;
+    const input = element().querySelector(
+      'input[type="number"]',
+    ) as HTMLInputElement;
     input.value = '20';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
     const form = element().querySelector('.hit-point-form') as HTMLFormElement;
-    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    form.dispatchEvent(
+      new Event('submit', { bubbles: true, cancelable: true }),
+    );
     fixture.detectChanges();
 
     expect(element().textContent).toContain('Änderungen übernehmen?');
@@ -133,7 +137,9 @@ describe('LibraryEditorComponent', () => {
     await createEditor();
     button('Bearbeiten').click();
     fixture.detectChanges();
-    const input = element().querySelector('input[type="number"]') as HTMLInputElement;
+    const input = element().querySelector(
+      'input[type="number"]',
+    ) as HTMLInputElement;
     input.value = '20';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
@@ -161,7 +167,9 @@ describe('LibraryEditorComponent', () => {
 
     expect(element().textContent).toContain('LÖSCHVORSCHAU');
     expect(element().textContent).toContain('Ada');
-    expect(element().textContent).toContain('Vorbereitete Teilnehmer, die entfernt werden');
+    expect(element().textContent).toContain(
+      'Vorbereitete Teilnehmer, die entfernt werden',
+    );
     button('Eintrag löschen').click();
     fixture.detectChanges();
 
@@ -181,7 +189,9 @@ describe('LibraryEditorComponent', () => {
     await createEditor();
     button('Bearbeiten').click();
     fixture.detectChanges();
-    const input = element().querySelector('input[type="number"]') as HTMLInputElement;
+    const input = element().querySelector(
+      'input[type="number"]',
+    ) as HTMLInputElement;
     input.value = '12';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();

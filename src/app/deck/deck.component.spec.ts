@@ -67,9 +67,9 @@ describe('DeckComponent', () => {
         (button) => button.textContent?.trim() === 'Bibliothek bearbeiten',
       ),
     ).toBe(false);
-    element.querySelector('.library-panel-toggle')?.dispatchEvent(
-      new Event('click'),
-    );
+    element
+      .querySelector('.library-panel-toggle')
+      ?.dispatchEvent(new Event('click'));
     fixture.detectChanges();
     const openEditor = Array.from(
       element.querySelectorAll<HTMLButtonElement>('.library-content button'),
@@ -79,7 +79,9 @@ describe('DeckComponent', () => {
     fixture.detectChanges();
     expect(element.querySelector('.library-editor-dialog')).not.toBeNull();
 
-    const startButton = element.querySelector('.btn-start') as HTMLButtonElement;
+    const startButton = element.querySelector(
+      '.btn-start',
+    ) as HTMLButtonElement;
     expect(startButton.disabled).toBe(true);
     expect(TestBed.inject(CharacterService).beginCombat()).toBe(false);
     expect(
@@ -316,7 +318,9 @@ describe('DeckComponent', () => {
 
     it('shows a dismissible all-monsters-dead notice while combat continues', () => {
       const characterService = TestBed.inject(CharacterService);
-      const monster = characterService.characters().find((item) => !item.isPlayer)!;
+      const monster = characterService
+        .characters()
+        .find((item) => !item.isPlayer)!;
 
       characterService.applyDamage(monster, 7);
       fixture.detectChanges();
@@ -328,7 +332,11 @@ describe('DeckComponent', () => {
       expect(notice?.querySelector('.victory-icon svg')).not.toBeNull();
       expect(notice?.textContent).not.toContain('endet automatisch');
       expect(notice?.classList.contains('victory-notice')).toBe(true);
-      expect(element.querySelector('.combat-end-notice:not(.all-monsters-dead-notice)')).toBeNull();
+      expect(
+        element.querySelector(
+          '.combat-end-notice:not(.all-monsters-dead-notice)',
+        ),
+      ).toBeNull();
       expect(localStorage.getItem('pnp-combat-active')).toBe('true');
       expect(element.querySelectorAll('.participant-card')).toHaveLength(2);
 
@@ -339,8 +347,12 @@ describe('DeckComponent', () => {
 
     it('shows the combined automatic ending when the last monster dies and no one can act', () => {
       const characterService = TestBed.inject(CharacterService);
-      const player = characterService.characters().find((item) => item.isPlayer)!;
-      const monster = characterService.characters().find((item) => !item.isPlayer)!;
+      const player = characterService
+        .characters()
+        .find((item) => item.isPlayer)!;
+      const monster = characterService
+        .characters()
+        .find((item) => !item.isPlayer)!;
 
       characterService.setPlayerState(player, 'dead');
       characterService.applyDamage(characterService.find(monster.id)!, 7);
@@ -352,8 +364,12 @@ describe('DeckComponent', () => {
       expect(notice?.textContent).toContain('Sieg!');
       expect(notice?.textContent).toContain('Alle Monster sind besiegt.');
       expect(notice?.textContent).toContain('Der Kampf endet automatisch.');
-      expect(notice?.textContent).toContain('Es gibt keine zugfähige Figur mehr.');
-      expect(notice?.textContent).toContain('Alle 2 Kampfteilnehmer wurden entfernt.');
+      expect(notice?.textContent).toContain(
+        'Es gibt keine zugfähige Figur mehr.',
+      );
+      expect(notice?.textContent).toContain(
+        'Alle 2 Kampfteilnehmer wurden entfernt.',
+      );
       expect(notice?.textContent).not.toContain('Goblin ist tot');
       expect(notice?.querySelector('.victory-icon svg')).not.toBeNull();
       expect(characterService.characters()).toEqual([]);
@@ -462,9 +478,8 @@ describe('DeckComponent', () => {
     fixture.detectChanges();
 
     expect(
-      JSON.parse(
-        localStorage.getItem('pnp-combat-library-preparation') ?? '{}',
-      ).preparation[0].initiative,
+      JSON.parse(localStorage.getItem('pnp-combat-library-preparation') ?? '{}')
+        .preparation[0].initiative,
     ).toBe(-1);
     expect(
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(

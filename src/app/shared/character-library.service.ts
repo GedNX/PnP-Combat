@@ -6,6 +6,11 @@ import {
 } from '../model/character.model';
 import { CharacterStorageService } from './character-storage.service';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
+import {
+  isMonsterTemplate,
+  isPlayerTemplate,
+  normalizeLibraryName,
+} from './library-rules';
 
 export type LibraryImportMode = 'add' | 'overwrite' | 'replace';
 export type LibraryFormat = 'json' | 'yaml';
@@ -46,13 +51,15 @@ export class CharacterLibraryService {
     return (
       this.storage
         .loadLibraryPreparationSnapshot()
-        ?.state.deceasedPlayerNames.includes(this.normalizeName(name)) ?? false
+        ?.state.deceasedPlayerNames.includes(normalizeLibraryName(name)) ??
+      false
     );
   }
 
   createMonster(name: string): Character | null {
     const monster = this.savedMonsters.find(
-      (saved) => this.normalizeName(saved.name) === this.normalizeName(name),
+      (saved) =>
+        normalizeLibraryName(saved.name) === normalizeLibraryName(name),
     );
     return monster
       ? new Character(monster.name, monster.maxHitPoint, false)
@@ -61,7 +68,8 @@ export class CharacterLibraryService {
 
   createPlayer(name: string): Character | null {
     const player = this.savedPlayers.find(
-      (saved) => this.normalizeName(saved.name) === this.normalizeName(name),
+      (saved) =>
+        normalizeLibraryName(saved.name) === normalizeLibraryName(name),
     );
     return player && player.isAlive && !this.hasDeceasedPlayerName(name)
       ? new Character(player.name, null, true)
@@ -124,8 +132,8 @@ export class CharacterLibraryService {
       if (!Array.isArray(parsed?.monsters) || !Array.isArray(parsed?.players))
         return null;
 
-      const monsters = parsed.monsters.filter(this.isMonsterTemplate);
-      const parsedPlayers = parsed.players.filter(this.isPlayerTemplate);
+      const monsters = parsed.monsters.filter(isMonsterTemplate);
+      const parsedPlayers = parsed.players.filter(isPlayerTemplate);
       if (
         monsters.length !== parsed.monsters.length ||
         parsedPlayers.length !== parsed.players.length
@@ -156,7 +164,7 @@ export class CharacterLibraryService {
         )
           return null;
         deceasedPlayerNames = parsed.deceasedPlayerNames.map((name) =>
-          this.normalizeName(name as string),
+          normalizeLibraryName(name as string),
         );
         if (new Set(deceasedPlayerNames).size !== deceasedPlayerNames.length)
           return null;
@@ -165,7 +173,8 @@ export class CharacterLibraryService {
       if (
         normalizedPlayers.some(
           (player) =>
-            player.isAlive && deceasedNames.has(this.normalizeName(player.name)),
+            player.isAlive &&
+            deceasedNames.has(normalizeLibraryName(player.name)),
         )
       )
         return null;
@@ -176,7 +185,7 @@ export class CharacterLibraryService {
         deceasedPlayerNames,
         explicitlyAlivePlayerNames: parsedPlayers
           .filter((player) => player.isAlive === true)
-          .map((player) => this.normalizeName(player.name)),
+          .map((player) => normalizeLibraryName(player.name)),
       };
     } catch {
       return null;
@@ -185,12 +194,11 @@ export class CharacterLibraryService {
 
   markPlayerDead(name: string): boolean {
     const players = [...this.savedPlayers];
-    const normalizedName = this.normalizeName(name);
+    const normalizedName = normalizeLibraryName(name);
     const existing = players.findIndex(
-      (player) => this.normalizeName(player.name) === normalizedName,
+      (player) => normalizeLibraryName(player.name) === normalizedName,
     );
-    if (existing < 0)
-      players.push({ name: name.trim(), isAlive: false });
+    if (existing < 0) players.push({ name: name.trim(), isAlive: false });
     else {
       if (!players[existing].isAlive) return true;
       players[existing] = { ...players[existing], isAlive: false };
@@ -200,9 +208,9 @@ export class CharacterLibraryService {
 
   private saveMonster(character: Character): boolean {
     const monsters = [...this.savedMonsters];
-    const normalizedName = this.normalizeName(character.name);
+    const normalizedName = normalizeLibraryName(character.name);
     const existing = monsters.findIndex(
-      (monster) => this.normalizeName(monster.name) === normalizedName,
+      (monster) => normalizeLibraryName(monster.name) === normalizedName,
     );
     if (existing >= 0)
       monsters[existing] = {
@@ -220,9 +228,9 @@ export class CharacterLibraryService {
   private savePlayer(character: Character): boolean {
     if (this.hasDeceasedPlayerName(character.name)) return false;
     const players = [...this.savedPlayers];
-    const normalizedName = this.normalizeName(character.name);
+    const normalizedName = normalizeLibraryName(character.name);
     const existing = players.findIndex(
-      (player) => this.normalizeName(player.name) === normalizedName,
+      (player) => normalizeLibraryName(player.name) === normalizedName,
     );
     if (existing >= 0) return true;
     players.push({ name: character.name.trim(), isAlive: true });
@@ -247,7 +255,6 @@ export class CharacterLibraryService {
     return true;
   }
 
-
   private parseDocument(content: string): unknown {
     try {
       return JSON.parse(content);
@@ -263,10 +270,10 @@ export class CharacterLibraryService {
   ): T[] {
     const result = current.map((item) => ({ ...item }));
     const indices = new Map(
-      result.map((item, index) => [this.normalizeName(item.name), index]),
+      result.map((item, index) => [normalizeLibraryName(item.name), index]),
     );
     incoming.forEach((item) => {
-      const key = this.normalizeName(item.name);
+      const key = normalizeLibraryName(item.name);
       const index = indices.get(key);
       if (index === undefined) {
         indices.set(key, result.length);
@@ -279,33 +286,10 @@ export class CharacterLibraryService {
   private hasDuplicateNames<T extends { name: string }>(entries: T[]): boolean {
     const names = new Set<string>();
     for (const entry of entries) {
-      const key = this.normalizeName(entry.name);
+      const key = normalizeLibraryName(entry.name);
       if (names.has(key)) return true;
       names.add(key);
     }
     return false;
-  }
-
-  private normalizeName(name: string): string {
-    return name.trim().toLowerCase();
-  }
-
-  private isMonsterTemplate(value: unknown): value is MonsterTemplate {
-    const monster = value as MonsterTemplate;
-    return (
-      typeof monster?.name === 'string' &&
-      monster.name.trim().length > 0 &&
-      Number.isFinite(monster.maxHitPoint) &&
-      monster.maxHitPoint >= 0
-    );
-  }
-
-  private isPlayerTemplate(value: unknown): value is PlayerTemplate {
-    const player = value as PlayerTemplate & { isAlive?: unknown };
-    return (
-      typeof player?.name === 'string' &&
-      player.name.trim().length > 0 &&
-      (player.isAlive === undefined || typeof player.isAlive === 'boolean')
-    );
   }
 }

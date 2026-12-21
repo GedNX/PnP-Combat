@@ -113,6 +113,74 @@ describe('DisplayViewComponent', () => {
     expect(characters[0].textContent).toContain('Aria');
   });
 
+  it('reloads roster and combat state after an external storage event', async () => {
+    const initialSession = JSON.stringify([
+      {
+        id: 'aria-id',
+        name: 'Aria',
+        maxHitPoint: null,
+        currentHitPoint: null,
+        isPlayer: true,
+        initiative: 15,
+      },
+    ]);
+    localStorage.setItem('pnp-combat-active', 'true');
+    localStorage.setItem(
+      'pnp-combat-turn',
+      JSON.stringify({ round: 1, activeId: 'aria-id' }),
+    );
+    localStorage.setItem('pnp-combat-session', initialSession);
+    await createComponent();
+
+    const updatedSession = JSON.stringify([
+      {
+        id: 'borin-id',
+        name: 'Borin',
+        maxHitPoint: null,
+        currentHitPoint: null,
+        isPlayer: true,
+        initiative: 14,
+      },
+      {
+        id: 'goblin-id',
+        name: 'Goblin',
+        maxHitPoint: 7,
+        currentHitPoint: 7,
+        isPlayer: false,
+        initiative: 10,
+        monsterNumber: 1,
+      },
+    ]);
+    localStorage.setItem('pnp-combat-session', updatedSession);
+    localStorage.setItem(
+      'pnp-combat-turn',
+      JSON.stringify({ round: 2, activeId: 'goblin-id' }),
+    );
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'pnp-combat-session',
+        oldValue: initialSession,
+        newValue: updatedSession,
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('h1')?.textContent).toContain(
+      'Initiativereihenfolge',
+    );
+    expect(element.querySelector('.display-round')?.textContent).toContain(
+      'Runde 2',
+    );
+    expect(element.textContent).toContain('Borin');
+    expect(element.textContent).toContain('Goblin');
+    expect(
+      element.querySelector('.display-character.active .character-name')
+        ?.textContent,
+    ).toContain('Goblin');
+  });
+
   it('shows fled participants and a paused combat status', async () => {
     localStorage.setItem('pnp-combat-active', 'true');
     await createComponent();

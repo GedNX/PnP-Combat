@@ -40,4 +40,31 @@ describe('ThemeToggleComponent', () => {
     expect(document.documentElement.dataset['theme']).toBe('light');
     expect(localStorage.getItem('pnp-combat-theme')).toBe('light');
   });
+
+  it('synchronizes external theme changes and removals', () => {
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'pnp-combat-theme',
+        newValue: 'light',
+      }),
+    );
+    fixture.detectChanges();
+
+    let button = (fixture.nativeElement as HTMLElement).querySelector('button');
+    expect(document.documentElement.dataset['theme']).toBe('light');
+    expect(button?.getAttribute('aria-pressed')).toBe('true');
+
+    window.dispatchEvent(
+      new StorageEvent('storage', {
+        key: 'pnp-combat-theme',
+        oldValue: 'light',
+        newValue: null,
+      }),
+    );
+    fixture.detectChanges();
+
+    button = (fixture.nativeElement as HTMLElement).querySelector('button');
+    expect(document.documentElement.dataset['theme']).toBe('dark');
+    expect(button?.getAttribute('aria-pressed')).toBe('false');
+  });
 });

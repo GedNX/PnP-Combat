@@ -21,11 +21,17 @@ describe('LibraryChangeService', () => {
     libraryEditing = new LibraryEditingService();
     libraryEditing.setEditing(true);
     combat = new CombatService(browserStorage, libraryEditing);
-    storage.saveLibrary([{ name: 'Ogre', maxHitPoint: 10 }], [
-      { name: 'Ada', isAlive: false },
-    ]);
+    storage.saveLibrary(
+      [{ name: 'Ogre', maxHitPoint: 10 }],
+      [{ name: 'Ada', isAlive: false }],
+    );
     library = new CharacterLibraryService(storage);
-    service = new LibraryChangeService(storage, combat, libraryEditing, library);
+    service = new LibraryChangeService(
+      storage,
+      combat,
+      libraryEditing,
+      library,
+    );
   });
 
   it('updates inherited HP for every matching participant and preserves custom values', () => {

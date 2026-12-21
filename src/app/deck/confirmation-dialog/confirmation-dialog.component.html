@@ -9,8 +9,9 @@
   <h2 [id]="dialogId() + '-title'">{{ title() }}</h2>
   <p class="confirmation-message" [id]="dialogId() + '-message'">
     {{ messageBeforeName() }}
-    <strong class="confirmation-character">{{ characterName() }}</strong
-    >{{ messageAfterName() }}
+    <strong class="confirmation-character">{{ characterName() }}</strong>{{
+      messageAfterName()
+    }}
   </p>
   <form method="dialog" class="confirmation-actions">
     <button value="cancel" autofocus>Abbrechen</button>
