@@ -132,6 +132,10 @@ dist
 
 # IntelliJ
 .idea
+.junie
 
 # Angular
 .angular
+
+# local development
+mise.toml
