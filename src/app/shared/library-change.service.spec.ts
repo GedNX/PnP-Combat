@@ -107,6 +107,186 @@ describe('LibraryChangeService', () => {
     });
   });
 
+  it('updates inherited template HP values while preserving custom HP and status', () => {
+    const prepared = new Character('Ogre', 10, false, null, 1, 'prepared-ogre');
+    prepared.status = 'Concentrating';
+    storage.savePreparation([prepared]);
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        encounterTemplates: [
+          {
+            name: 'Lower Hall',
+            monsters: [
+              { name: 'OGRE', maxHitPoint: 10, status: 'Guard' },
+              { name: 'Ogre', maxHitPoint: 15, status: 'Wounded' },
+            ],
+          },
+        ],
+      }),
+    ).toBe(true);
+
+    const planned = service.planLibraryChange({
+      type: 'update-monster-hit-points',
+      name: 'Ogre',
+      maxHitPoint: 20,
+    });
+
+    expect(planned.ok).toBe(true);
+    if (!planned.ok) return;
+    expect(planned.value.templateChanges).toEqual([
+      expect.objectContaining({
+        entity: 'template',
+        name: 'Lower Hall — OGRE #1',
+        field: 'maxHitPoint',
+        oldValue: 10,
+        newValue: 20,
+      }),
+    ]);
+    expect(planned.value.nextState.encounterTemplates[0].monsters).toEqual([
+      { name: 'OGRE', maxHitPoint: 20, status: 'Guard' },
+      { name: 'Ogre', maxHitPoint: 15, status: 'Wounded' },
+    ]);
+    expect(planned.value.participantChanges).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          entity: 'participant',
+          identity: 'prepared-ogre',
+          field: 'maxHitPoint',
+          oldValue: 10,
+          newValue: 20,
+        }),
+      ]),
+    );
+    expect(
+      storage.loadLibraryPreparationState()?.encounterTemplates[0].monsters[0]
+        .maxHitPoint,
+    ).toBe(10);
+
+    expect(service.commitLibraryChange(planned.value).ok).toBe(true);
+    expect(
+      storage.loadLibraryPreparationState()?.encounterTemplates[0].monsters,
+    ).toEqual([
+      { name: 'OGRE', maxHitPoint: 20, status: 'Guard' },
+      { name: 'Ogre', maxHitPoint: 15, status: 'Wounded' },
+    ]);
+  });
+
+  it('prevents deleting monsters required by templates and names those templates', () => {
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        encounterTemplates: [
+          {
+            name: 'Lower Hall',
+            monsters: [{ name: 'Ogre', maxHitPoint: 10, status: '' }],
+          },
+          {
+            name: 'Finale',
+            monsters: [{ name: 'OGRE', maxHitPoint: 14, status: 'Armored' }],
+          },
+        ],
+      }),
+    ).toBe(true);
+
+    expect(
+      service.planLibraryChange({ type: 'delete-monster', name: 'Ogre' }),
+    ).toMatchObject({
+      ok: false,
+      error: 'referenced-template',
+      relatedTemplates: ['Lower Hall', 'Finale'],
+    });
+    expect(storage.loadLibrary().monsters).toEqual([
+      { name: 'Ogre', maxHitPoint: 10 },
+    ]);
+  });
+
+  it('plans indirect monster changes and participant addition as one transaction', () => {
+    libraryEditing.setEditing(false);
+    const existing = new Character('Ogre', 10, false, null, 1, 'existing-ogre');
+    storage.savePreparation([existing]);
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        encounterTemplates: [
+          {
+            name: 'Lower Hall',
+            monsters: [{ name: 'Ogre', maxHitPoint: 10, status: 'Guard' }],
+          },
+        ],
+      }),
+    ).toBe(true);
+    const incoming = new Character('Ogre', 20, false, null, 2, 'new-ogre');
+
+    const planned = service.planParticipantAddition(incoming);
+
+    expect(planned.ok).toBe(true);
+    if (!planned.ok || !planned.value) return;
+    expect(planned.value.source).toBe('participant');
+    expect(planned.value.templateChanges).toHaveLength(1);
+    expect(planned.value.addedParticipants).toEqual([
+      expect.objectContaining({ id: 'new-ogre', name: 'Ogre' }),
+    ]);
+    expect(planned.value.nextState.preparation).toHaveLength(2);
+    expect(storage.loadLibraryPreparationState()?.preparation).toHaveLength(1);
+
+    const committed = service.commitLibraryChange(planned.value);
+
+    expect(committed.ok).toBe(true);
+    expect(storage.loadLibraryPreparationState()).toMatchObject({
+      monsters: [{ name: 'Ogre', maxHitPoint: 20 }],
+      preparation: [
+        expect.objectContaining({ id: 'existing-ogre', maxHitPoint: 20 }),
+        expect.objectContaining({ id: 'new-ogre', maxHitPoint: 20 }),
+      ],
+      encounterTemplates: [
+        {
+          name: 'Lower Hall',
+          monsters: [{ name: 'Ogre', maxHitPoint: 20, status: 'Guard' }],
+        },
+      ],
+    });
+  });
+
+  it('plans a new library monster and its preparation participant together', () => {
+    libraryEditing.setEditing(false);
+    const incoming = new Character('Goblin', 7, false, null, 1, 'new-goblin');
+
+    const planned = service.planParticipantAddition(incoming);
+
+    expect(planned.ok).toBe(true);
+    if (!planned.ok || !planned.value) return;
+    expect(planned.value.libraryChanges).toEqual([
+      expect.objectContaining({
+        entity: 'library',
+        field: 'entry',
+        oldValue: null,
+        newValue: { name: 'Goblin', maxHitPoint: 7 },
+      }),
+    ]);
+    expect(planned.value.addedParticipants).toEqual([
+      expect.objectContaining({ id: 'new-goblin', name: 'Goblin' }),
+    ]);
+    expect(storage.loadLibrary().monsters).toEqual([
+      { name: 'Ogre', maxHitPoint: 10 },
+    ]);
+    expect(storage.loadLibraryPreparationState()?.preparation).toEqual([]);
+
+    expect(service.commitLibraryChange(planned.value).ok).toBe(true);
+    expect(storage.loadLibraryPreparationState()).toMatchObject({
+      monsters: [
+        { name: 'Ogre', maxHitPoint: 10 },
+        { name: 'Goblin', maxHitPoint: 7 },
+      ],
+      preparation: [
+        expect.objectContaining({ id: 'new-goblin', name: 'Goblin' }),
+      ],
+    });
+  });
+
   it('plans deleting a dead player with a persistent normalized name lock', () => {
     const deadPlayer = new Character(' ada ', null, true, null, null, 'ada-id');
     const unrelated = new Character('Other', 12, false, null, 2, 'other-id');
@@ -414,11 +594,259 @@ describe('LibraryChangeService', () => {
     ]);
   });
 
+  it('applies add, overwrite, and replace modes to templates and reports previous and new values', () => {
+    const prepared = new Character('Ogre', 10, false, null, 1, 'ogre-id');
+    storage.savePreparation([prepared]);
+    const initial = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...initial,
+        encounterTemplates: [
+          {
+            name: 'Hall',
+            monsters: [{ name: 'Ogre', maxHitPoint: 10, status: 'Old guard' }],
+          },
+          {
+            name: 'Legacy',
+            monsters: [{ name: 'Ogre', maxHitPoint: 15, status: 'Custom' }],
+          },
+        ],
+      }),
+    ).toBe(true);
+    const content = JSON.stringify({
+      monsters: [
+        { name: 'Ogre', maxHitPoint: 30 },
+        { name: 'Goblin', maxHitPoint: 8 },
+      ],
+      players: [{ name: 'Ada', isAlive: false }],
+      encounterTemplates: [
+        {
+          name: 'Hall',
+          monsters: [
+            { name: 'Ogre', maxHitPoint: 30, status: 'Updated guard' },
+          ],
+        },
+        {
+          name: 'New Hall',
+          monsters: [{ name: 'Goblin', maxHitPoint: 8, status: '' }],
+        },
+      ],
+    });
+
+    const addPlan = service.planLibraryImport(content, 'add');
+    expect(addPlan.ok).toBe(true);
+    if (!addPlan.ok) return;
+    expect(
+      addPlan.value.nextState.encounterTemplates.map(({ name }) => name),
+    ).toEqual(['Hall', 'Legacy', 'New Hall']);
+    expect(addPlan.value.nextState.encounterTemplates[0].monsters[0]).toEqual({
+      name: 'Ogre',
+      maxHitPoint: 10,
+      status: 'Old guard',
+    });
+    expect(addPlan.value.templateChanges).toEqual([
+      expect.objectContaining({
+        entity: 'template',
+        field: 'entry',
+        oldValue: null,
+        newValue: expect.objectContaining({ name: 'New Hall' }),
+      }),
+    ]);
+    expect(service.commitLibraryChange(addPlan.value).ok).toBe(true);
+
+    const overwritePlan = service.planLibraryImport(content, 'overwrite');
+    expect(overwritePlan.ok).toBe(true);
+    if (!overwritePlan.ok) return;
+    expect(overwritePlan.value.nextState.encounterTemplates).toEqual([
+      {
+        name: 'Hall',
+        monsters: [{ name: 'Ogre', maxHitPoint: 30, status: 'Updated guard' }],
+      },
+      {
+        name: 'Legacy',
+        monsters: [{ name: 'Ogre', maxHitPoint: 15, status: 'Custom' }],
+      },
+      {
+        name: 'New Hall',
+        monsters: [{ name: 'Goblin', maxHitPoint: 8, status: '' }],
+      },
+    ]);
+    expect(overwritePlan.value.participantChanges).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          identity: 'ogre-id',
+          field: 'maxHitPoint',
+          oldValue: 10,
+          newValue: 30,
+        }),
+      ]),
+    );
+    expect(overwritePlan.value.templateChanges).toEqual([
+      expect.objectContaining({
+        entity: 'template',
+        field: 'monsters',
+        oldValue: [{ name: 'Ogre', maxHitPoint: 10, status: 'Old guard' }],
+        newValue: [{ name: 'Ogre', maxHitPoint: 30, status: 'Updated guard' }],
+      }),
+    ]);
+    const overwriteReport = service.commitLibraryChange(overwritePlan.value);
+    expect(overwriteReport.ok).toBe(true);
+    if (overwriteReport.ok)
+      expect(overwriteReport.value.templateChanges).toEqual(
+        overwritePlan.value.templateChanges,
+      );
+
+    const replacePlan = service.planLibraryImport(content, 'replace');
+    expect(replacePlan.ok).toBe(true);
+    if (!replacePlan.ok) return;
+    expect(
+      replacePlan.value.nextState.encounterTemplates.map(({ name }) => name),
+    ).toEqual(['Hall', 'New Hall']);
+    expect(replacePlan.value.templateChanges).toEqual([
+      expect.objectContaining({
+        entity: 'template',
+        name: 'Legacy',
+        field: 'entry',
+        newValue: null,
+      }),
+    ]);
+  });
+
+  it('preserves templates for old imports, but rejects missing references and replaces explicit empty lists', () => {
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        encounterTemplates: [
+          {
+            name: 'Keep',
+            monsters: [{ name: 'Ogre', maxHitPoint: 10, status: 'Guard' }],
+          },
+        ],
+      }),
+    ).toBe(true);
+    const oldFile = JSON.stringify({
+      monsters: [{ name: 'Ogre', maxHitPoint: 10 }],
+      players: [{ name: 'Ada', isAlive: false }],
+    });
+    const oldPlan = service.planLibraryImport(oldFile, 'replace');
+    expect(oldPlan.ok).toBe(true);
+    if (!oldPlan.ok) return;
+    expect(oldPlan.value.nextState.encounterTemplates).toEqual([
+      {
+        name: 'Keep',
+        monsters: [{ name: 'Ogre', maxHitPoint: 10, status: 'Guard' }],
+      },
+    ]);
+
+    const missingMonsterPlan = service.planLibraryImport(
+      JSON.stringify({ monsters: [], players: [] }),
+      'replace',
+    );
+    expect(missingMonsterPlan).toMatchObject({
+      ok: false,
+      error: 'invalid-import',
+      diagnostics: [
+        'Vorlage „Keep“ verweist auf das fehlende Bibliotheksmonster „Ogre“.',
+      ],
+    });
+
+    const emptyListPlan = service.planLibraryImport(
+      JSON.stringify({
+        monsters: [{ name: 'Ogre', maxHitPoint: 10 }],
+        players: [{ name: 'Ada', isAlive: false }],
+        encounterTemplates: [],
+      }),
+      'replace',
+    );
+    expect(emptyListPlan.ok).toBe(true);
+    if (!emptyListPlan.ok) return;
+    expect(emptyListPlan.value.nextState.encounterTemplates).toEqual([]);
+    expect(emptyListPlan.value.templateChanges).toEqual([
+      expect.objectContaining({
+        entity: 'template',
+        name: 'Keep',
+        field: 'entry',
+        newValue: null,
+      }),
+    ]);
+  });
+
+  it('collects line-numbered template diagnostics for JSON and YAML without writing data', () => {
+    const before = localStorage.getItem('pnp-combat-library-preparation');
+    const malformedJson = JSON.stringify({
+      monsters: [{ name: 'Ogre', maxHitPoint: 10 }],
+      players: [],
+      encounterTemplates: [
+        {
+          name: '',
+          monsters: [{ name: 'Troll', maxHitPoint: 5, status: '' }],
+        },
+        { name: 'Cave', monsters: [] },
+        {
+          name: 'cave',
+          monsters: [{ name: 'Goblin', maxHitPoint: 8, status: '' }],
+        },
+      ],
+    });
+    const jsonResult = service.planLibraryImport(malformedJson, 'replace');
+    expect(jsonResult).toMatchObject({ ok: false, error: 'invalid-import' });
+    expect(jsonResult.ok ? [] : jsonResult.diagnostics).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('Vorlagenname ist leer (Zeile 1)'),
+        expect.stringContaining('Zeile 1: Vorlage in Zeile 1'),
+        expect.stringContaining(
+          'Vorlage „Cave“ enthält keine Monster (Zeile 1)',
+        ),
+        expect.stringContaining('Doppelter Vorlagenname „cave“ in Zeile 1'),
+        expect.stringContaining('Zeile 1: Vorlage „cave“'),
+      ]),
+    );
+
+    const malformedYaml = [
+      'monsters:',
+      '  - name: Ogre',
+      '    maxHitPoint: 10',
+      'players: []',
+      'encounterTemplates:',
+      '  - name: ""',
+      '    monsters:',
+      '      - name: Troll',
+      '        maxHitPoint: 5',
+      '        status: Wounded',
+      '  - name: Cave',
+      '    monsters: []',
+      '  - name: cave',
+      '    monsters:',
+      '      - name: Ogre',
+      '        maxHitPoint: 10',
+      '        status: Guard',
+    ].join('\n');
+    const yamlResult = service.planLibraryImport(malformedYaml, 'replace');
+    expect(yamlResult).toMatchObject({ ok: false, error: 'invalid-import' });
+    const yamlDiagnostics = yamlResult.ok ? [] : (yamlResult.diagnostics ?? []);
+    expect(yamlDiagnostics).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('Vorlagenname ist leer (Zeile 6)'),
+        expect.stringContaining('Zeile 6: Vorlage in Zeile 6'),
+        expect.stringContaining(
+          'Vorlage „Cave“ enthält keine Monster (Zeile 11)',
+        ),
+        expect.stringContaining('Doppelter Vorlagenname „cave“ in Zeile 13'),
+      ]),
+    );
+    expect(localStorage.getItem('pnp-combat-library-preparation')).toBe(before);
+  });
+
   it('rejects invalid imports and refuses import planning during combat', () => {
-    expect(service.planLibraryImport('{invalid', 'replace')).toEqual({
+    expect(service.planLibraryImport('{invalid', 'replace')).toMatchObject({
       ok: false,
       error: 'invalid-import',
     });
+    const syntaxError = service.planLibraryImport('{invalid', 'replace');
+    expect(!syntaxError.ok && syntaxError.diagnostics?.[0]).toContain(
+      'Syntaxfehler in Zeile 1',
+    );
     expect(
       service.planLibraryImport(
         JSON.stringify({

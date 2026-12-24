@@ -21,7 +21,8 @@ import { AddParticipantComponent } from './add-participant/add-participant.compo
 import { CardComponent } from './card/card.component';
 import { CombatControlsComponent } from './combat-controls/combat-controls.component';
 import { LibraryEditorComponent } from './library-editor/library-editor.component';
-import { LucideExternalLink, LucideTrophy } from '@lucide/angular';
+import { EncounterTemplatesComponent } from './encounter-templates/encounter-templates.component';
+import { LucideAward, LucideMonitorUp, LucideX } from '@lucide/angular';
 
 @Component({
   selector: 'app-deck',
@@ -29,9 +30,11 @@ import { LucideExternalLink, LucideTrophy } from '@lucide/angular';
     AddParticipantComponent,
     CardComponent,
     CombatControlsComponent,
+    EncounterTemplatesComponent,
     LibraryEditorComponent,
-    LucideExternalLink,
-    LucideTrophy,
+    LucideAward,
+    LucideMonitorUp,
+    LucideX,
     ThemeToggleComponent,
   ],
   templateUrl: './deck.component.html',
@@ -53,6 +56,7 @@ export class DeckComponent {
     this.characterService.allMonstersDeadNotice;
   protected readonly addPanelOpen = signal(false);
   protected readonly libraryEditorOpen = signal(false);
+  protected readonly encounterTemplatesOpen = signal(false);
   private readonly activeParticipantId = computed(() =>
     resolveActiveId(this.characters(), this.combatService.turnState().activeId),
   );
@@ -88,6 +92,21 @@ export class DeckComponent {
   protected closeLibraryEditor() {
     this.libraryEditorOpen.set(false);
     this.libraryEditing.setEditing(false);
+  }
+
+  protected openEncounterTemplates() {
+    this.combatService.reload();
+    if (
+      this.onFight() ||
+      this.libraryEditing.isEditing() ||
+      this.libraryEditorOpen()
+    )
+      return;
+    this.encounterTemplatesOpen.set(true);
+  }
+
+  protected closeEncounterTemplates() {
+    this.encounterTemplatesOpen.set(false);
   }
 
   protected isActive(character: Character) {

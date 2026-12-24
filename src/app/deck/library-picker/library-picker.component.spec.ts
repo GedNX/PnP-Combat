@@ -105,4 +105,32 @@ describe('LibraryPickerComponent', () => {
     expect(selected).toEqual({ type: 'monster', name: 'Goblin' });
     expect(element.querySelector('.library-menu')).toBeNull();
   });
+
+  it('offers the same searchable monster selector for an encounter-template card', () => {
+    fixture.componentRef.setInput('mode', 'monster');
+    fixture.componentRef.setInput('selectedName', 'Goblin');
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const trigger =
+      element.querySelector<HTMLButtonElement>('.library-trigger');
+    expect(trigger?.textContent).toContain('Goblin');
+    expect(element.querySelector('.library-label')?.textContent).toContain(
+      'Bibliotheksmonster',
+    );
+    trigger?.click();
+    fixture.detectChanges();
+
+    expect(
+      element.querySelector('.library-search-field')?.textContent?.trim(),
+    ).toBe('Monster suchen');
+    expect(element.textContent).not.toContain('Spielerfiguren');
+    const search = element.querySelector<HTMLInputElement>('.library-search')!;
+    search.value = 'trol';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(element.querySelectorAll('.library-item')).toHaveLength(1);
+    expect(element.querySelector('.library-item')?.textContent).toContain(
+      'Troll',
+    );
+  });
 });

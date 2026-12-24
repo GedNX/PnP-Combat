@@ -28,7 +28,7 @@
         (click)="openDisplayWindow()"
         title="Zusatzfenster öffnen"
       >
-        <svg lucideExternalLink [size]="16" aria-hidden="true"></svg>
+        <svg lucideMonitorUp [size]="16" aria-hidden="true"></svg>
         Zusatzfenster
       </button>
     </div>
@@ -56,7 +56,7 @@
     >
       <div class="victory-content">
         <span class="victory-icon">
-          <svg lucideTrophy [size]="24" aria-hidden="true"></svg>
+          <svg lucideAward [size]="24" aria-hidden="true"></svg>
         </span>
         <div>
           <h2 class="victory-heading">Sieg!</h2>
@@ -64,12 +64,13 @@
         </div>
       </div>
       <button
-        class="btn btn-outline-secondary"
+        class="btn btn-outline-secondary btn-icon combat-notice-dismiss"
         type="button"
         aria-label="Meldung über tote Monster schliessen"
+        title="Meldung über tote Monster schliessen"
         (click)="dismissAllMonstersDeadNotice()"
       >
-        Schliessen
+        <svg lucideX [size]="18" aria-hidden="true"></svg>
       </button>
     </aside>
   }
@@ -83,7 +84,7 @@
       @if (notice.allMonstersDead) {
         <div class="victory-content">
           <span class="victory-icon">
-            <svg lucideTrophy [size]="24" aria-hidden="true"></svg>
+            <svg lucideAward [size]="24" aria-hidden="true"></svg>
           </span>
           <div>
             <h2 class="victory-heading">Sieg!</h2>
@@ -112,12 +113,13 @@
         </p>
       }
       <button
-        class="btn btn-outline-secondary"
+        class="btn btn-outline-secondary btn-icon combat-notice-dismiss"
         type="button"
         aria-label="Kampfendmeldung schliessen"
+        title="Kampfendmeldung schliessen"
         (click)="dismissAutomaticCombatEndNotice()"
       >
-        Schliessen
+        <svg lucideX [size]="18" aria-hidden="true"></svg>
       </button>
     </aside>
   }
@@ -125,6 +127,8 @@
     <app-add-participant
       [onFight]="onFight()"
       (libraryEditRequested)="openLibraryEditor()"
+      (encounterTemplatesRequested)="openEncounterTemplates()"
+      (closeRequested)="addPanelOpen.set(false)"
     />
   }
   <section class="participants" [class.in-combat]="onFight()">
@@ -140,15 +144,15 @@
         </p>
       </div>
       <div class="heading-actions">
-        @if (onFight()) {
+        @if (onFight() && !addPanelOpen()) {
           <button
             class="btn btn-outline-secondary add-panel-toggle"
             type="button"
-            (click)="addPanelOpen.update((open) => !open)"
-            [attr.aria-expanded]="addPanelOpen()"
+            (click)="addPanelOpen.set(true)"
+            aria-expanded="false"
             aria-controls="combat-add-panel"
           >
-            {{ addPanelOpen() ? "Schließen" : "+ Teilnehmer hinzufügen" }}
+            + Teilnehmer hinzufügen
           </button>
         }
         <span class="count">{{ characters().length }} Figuren</span>
@@ -205,5 +209,11 @@
   />
   @if (libraryEditorOpen()) {
     <app-library-editor (closed)="closeLibraryEditor()" />
+  }
+  @if (encounterTemplatesOpen()) {
+    <app-encounter-templates
+      [onFight]="onFight()"
+      (closed)="closeEncounterTemplates()"
+    />
   }
 </main>

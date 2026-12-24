@@ -1,0 +1,322 @@
+<dialog
+  #dialog
+  class="encounter-templates-dialog"
+  aria-modal="true"
+  aria-labelledby="encounter-templates-title"
+  (close)="onClose()"
+>
+  <header class="templates-header">
+    <div class="templates-header-title">
+      <p class="eyebrow">KAMPFVORBEREITUNG</p>
+      <h2 id="encounter-templates-title">Kampfvorlagen</h2>
+    </div>
+    <button
+      class="btn btn-outline-secondary btn-icon"
+      type="button"
+      aria-label="Schliessen"
+      title="Schliessen"
+      (click)="dismiss()"
+    >
+      <svg lucideX [size]="18" aria-hidden="true"></svg>
+    </button>
+    <p class="templates-header-description muted">
+      Begegnungen speichern, unabhängig bearbeiten und bei Bedarf in die
+      aktuelle Vorbereitung übernehmen.
+    </p>
+  </header>
+  <app-notification [insideDialog]="true" />
+
+  @if (onFight()) {
+    <p class="template-feedback" role="alert">
+      Vorlagenverwaltung und Laden sind während eines Kampfes gesperrt.
+    </p>
+  }
+  @if (feedback(); as message) {
+    <p class="template-feedback" role="status" aria-live="polite">
+      {{ message }}
+    </p>
+  }
+
+  <div class="template-columns">
+    @if (!editorOpen()) {
+      <section
+        class="template-list"
+        aria-labelledby="saved-templates-title"
+        tabindex="0"
+      >
+        <div class="subsection-heading">
+          <div>
+            <h3 id="saved-templates-title">Gespeicherte Vorlagen</h3>
+            <p class="muted">{{ templates().length }} Vorlagen</p>
+          </div>
+          <div class="template-list-actions">
+            <button
+              class="btn btn-outline-secondary btn-icon"
+              type="button"
+              [disabled]="onFight()"
+              aria-label="Aus Vorbereitung übernehmen"
+              title="Aus Vorbereitung übernehmen"
+              (click)="createFromPreparation()"
+            >
+              <svg lucideClipboardCopy [size]="18" aria-hidden="true"></svg>
+            </button>
+            <button
+              class="btn btn-primary btn-icon"
+              type="button"
+              [disabled]="onFight()"
+              aria-label="Neue Vorlage"
+              title="Neue Vorlage"
+              (click)="startNewTemplate()"
+            >
+              <svg lucideSquarePlus [size]="18" aria-hidden="true"></svg>
+            </button>
+          </div>
+        </div>
+        @for (template of templates(); track template.name) {
+          <article class="template-entry">
+            <div class="template-details">
+              <h4>{{ template.name }}</h4>
+              <ul>
+                @for (monster of template.monsters; track $index) {
+                  <li>
+                    {{ monster.name }} · {{ monster.maxHitPoint }} TP
+                    @if (monster.status) {
+                      <span class="monster-status">— {{ monster.status }}</span>
+                    }
+                  </li>
+                }
+              </ul>
+            </div>
+            <div class="template-actions">
+              <button
+                class="btn btn-outline-secondary btn-icon"
+                type="button"
+                [disabled]="onFight()"
+                [attr.aria-label]="'Vorlage bearbeiten: ' + template.name"
+                [attr.title]="'Vorlage bearbeiten: ' + template.name"
+                (click)="editTemplate(template)"
+              >
+                <svg lucidePencil [size]="18" aria-hidden="true"></svg>
+              </button>
+              <button
+                class="btn btn-danger btn-icon"
+                type="button"
+                [disabled]="onFight()"
+                [attr.aria-label]="'Vorlage löschen: ' + template.name"
+                [attr.title]="'Vorlage löschen: ' + template.name"
+                (click)="requestDelete(template.name)"
+              >
+                <svg lucideTrash [size]="18" aria-hidden="true"></svg>
+              </button>
+            </div>
+          </article>
+        } @empty {
+          <p class="empty">Noch keine Kampfvorlagen gespeichert.</p>
+        }
+      </section>
+    }
+
+    @if (editorOpen()) {
+      <section
+        class="template-editor"
+        aria-labelledby="template-editor-title"
+        tabindex="0"
+      >
+        <div class="subsection-heading">
+          <div>
+            <h3 id="template-editor-title">
+              @if (nameOnlyDraft()) {
+                Vorlage aus Vorbereitung erstellen
+              } @else {
+                {{ editingName() ? "Vorlage bearbeiten" : "Vorlage erstellen" }}
+              }
+            </h3>
+            @if (nameOnlyDraft()) {
+              <p class="muted">
+                Die Monster und ihre individuellen Werte werden übernommen.
+              </p>
+            } @else {
+              <p class="muted">Jedes Monster kann eigene Werte behalten.</p>
+            }
+          </div>
+        </div>
+
+        <form class="template-form" (submit)="saveTemplate($event)">
+          <label class="template-name-field">
+            <span>Name (erforderlich)</span>
+            <input
+              type="text"
+              [value]="templateName()"
+              [disabled]="onFight()"
+              (input)="setTemplateName($event)"
+            />
+          </label>
+
+          @if (nameOnlyDraft()) {
+            <section
+              class="preparation-copy-preview"
+              aria-labelledby="preparation-copy-preview-title"
+              tabindex="0"
+            >
+              <h4 id="preparation-copy-preview-title">
+                Übernommene Monster ({{ draftMonsters().length }})
+              </h4>
+              <ul>
+                @for (monster of draftMonsters(); track $index) {
+                  <li>
+                    <span class="copy-preview-name">{{ monster.name }}</span>
+                    <span class="copy-preview-hit-points">
+                      {{ monster.maxHitPoint }} TP
+                    </span>
+                    @if (monster.status) {
+                      <span class="copy-preview-status">
+                        Status: {{ monster.status }}
+                      </span>
+                    }
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+
+          @if (!nameOnlyDraft()) {
+            <div
+              class="monster-draft-list"
+              role="region"
+              aria-label="Monster der Vorlage"
+              tabindex="0"
+            >
+              @for (monster of draftMonsters(); track $index) {
+                <article class="monster-draft-card">
+                  <div class="monster-draft-heading">
+                    <h4>Monster {{ $index + 1 }}</h4>
+                    <button
+                      class="monster-remove"
+                      type="button"
+                      [disabled]="onFight()"
+                      [attr.aria-label]="
+                        'Monster ' + ($index + 1) + ' entfernen'
+                      "
+                      [title]="'Monster ' + ($index + 1) + ' entfernen'"
+                      (click)="removeMonster($index)"
+                    >
+                      <svg
+                        lucideUserRoundX
+                        [size]="17"
+                        aria-hidden="true"
+                      ></svg>
+                    </button>
+                  </div>
+                  <app-library-picker
+                    [mode]="'monster'"
+                    [onFight]="onFight()"
+                    [characters]="[]"
+                    [savedMonsters]="savedMonsters()"
+                    [savedPlayers]="[]"
+                    [selectedName]="monster.name"
+                    (picked)="setMonsterName($index, $event.name)"
+                  />
+                  <label>
+                    <span>Max. TP</span>
+                    <input
+                      type="number"
+                      min="0"
+                      [value]="monster.maxHitPoint"
+                      [disabled]="onFight()"
+                      (input)="setMonsterHitPoints($index, $event)"
+                    />
+                  </label>
+                  <label>
+                    <span>Beschreibung / Status</span>
+                    <textarea
+                      rows="2"
+                      placeholder="z. B. vergiftet, konzentriert …"
+                      [value]="monster.status"
+                      [disabled]="onFight()"
+                      (input)="setMonsterStatus($index, $event)"
+                    ></textarea>
+                  </label>
+                </article>
+              } @empty {
+                <p class="empty">
+                  Füge mindestens ein Bibliotheksmonster hinzu.
+                </p>
+              }
+            </div>
+          }
+
+          <div class="editor-actions">
+            <button
+              class="btn btn-outline-secondary btn-icon"
+              type="button"
+              aria-label="Abbrechen"
+              title="Abbrechen"
+              (click)="cancelEditing()"
+            >
+              <svg lucideX [size]="18" aria-hidden="true"></svg>
+            </button>
+            @if (!nameOnlyDraft()) {
+              <button
+                class="btn btn-outline-secondary btn-icon"
+                type="button"
+                [disabled]="onFight()"
+                aria-label="Monster hinzufügen"
+                title="Monster hinzufügen"
+                (click)="addMonster()"
+              >
+                <svg lucideListPlus [size]="18" aria-hidden="true"></svg>
+              </button>
+            }
+            <button
+              class="btn btn-primary btn-icon"
+              type="submit"
+              [disabled]="onFight() || !canSaveDraft()"
+              [attr.aria-label]="
+                editingName() ? 'Änderungen speichern' : 'Vorlage speichern'
+              "
+              [attr.title]="
+                editingName() ? 'Änderungen speichern' : 'Vorlage speichern'
+              "
+            >
+              <svg lucideSave [size]="18" aria-hidden="true"></svg>
+            </button>
+          </div>
+        </form>
+      </section>
+    }
+  </div>
+
+  @if (pendingDelete(); as pending) {
+    <section
+      class="template-confirmation"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="delete-template-title"
+      aria-describedby="delete-template-description"
+    >
+      <p class="eyebrow">VORLAGE LÖSCHEN</p>
+      <h3 id="delete-template-title">{{ pending.name }} löschen?</h3>
+      <p id="delete-template-description">
+        Die Vorlage und ihre gespeicherten Monsterexemplare werden entfernt. Die
+        aktuelle Vorbereitung bleibt unverändert.
+      </p>
+      <div class="confirmation-actions">
+        <button
+          class="btn btn-outline-secondary"
+          type="button"
+          (click)="cancelDelete()"
+        >
+          Abbrechen
+        </button>
+        <button
+          class="btn btn-danger"
+          type="button"
+          [disabled]="onFight()"
+          (click)="confirmDelete()"
+        >
+          Vorlage löschen
+        </button>
+      </div>
+    </section>
+  }
+</dialog>

@@ -33,6 +33,155 @@ describe('CharacterStorageService', () => {
     ).toEqual(players);
   });
 
+  it('round-trips encounter templates and keeps their monster values independent', () => {
+    service.saveLibrary([{ name: 'Ogre', maxHitPoint: 30 }], []);
+    const state = service.loadLibraryPreparationState()!;
+    const encounterTemplates = [
+      {
+        name: 'Ruined Keep',
+        monsters: [
+          { name: 'Ogre', maxHitPoint: 30, status: 'Guarding the gate' },
+          { name: 'OGRE', maxHitPoint: 18, status: 'Wounded' },
+        ],
+      },
+    ];
+
+    expect(
+      service.saveLibraryPreparationState({ ...state, encounterTemplates }),
+    ).toBe(true);
+    const loaded = service.loadLibraryPreparationState()!;
+    expect(loaded.encounterTemplates).toEqual(encounterTemplates);
+
+    loaded.encounterTemplates[0].monsters[0].status = 'Changed outside storage';
+    expect(service.loadLibraryPreparationState()!.encounterTemplates).toEqual(
+      encounterTemplates,
+    );
+  });
+
+  it('reads version 1 as version 2 without persisting the migration immediately', () => {
+    const oldState = {
+      version: 1,
+      monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
+      players: [{ name: 'Ada', isAlive: true }],
+      preparation: [],
+      deceasedPlayerNames: [],
+    };
+    store('pnp-combat-library-preparation', oldState);
+    const raw = localStorage.getItem('pnp-combat-library-preparation');
+
+    const migratedState = service.loadLibraryPreparationState()!;
+
+    expect(migratedState).toMatchObject({
+      version: 2,
+      monsters: oldState.monsters,
+      players: oldState.players,
+      preparation: [],
+      deceasedPlayerNames: [],
+      encounterTemplates: [],
+    });
+    expect(localStorage.getItem('pnp-combat-library-preparation')).toBe(raw);
+    expect(service.saveLibraryPreparationState(migratedState)).toBe(true);
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-library-preparation')!),
+    ).toMatchObject({ version: 2, encounterTemplates: [] });
+  });
+
+  it('rejects invalid encounter templates without changing the saved state', () => {
+    service.saveLibrary([{ name: 'Ogre', maxHitPoint: 30 }], []);
+    const state = service.loadLibraryPreparationState()!;
+    const raw = localStorage.getItem('pnp-combat-library-preparation');
+    const validMonster = { name: 'Ogre', maxHitPoint: 30, status: '' };
+    const invalidTemplates = [
+      [{ name: ' ', monsters: [validMonster] }],
+      [
+        { name: 'Keep', monsters: [validMonster] },
+        { name: ' keep ', monsters: [validMonster] },
+      ],
+      [{ name: 'Empty', monsters: [] }],
+      [
+        {
+          name: 'Missing Monster',
+          monsters: [{ ...validMonster, name: 'Troll' }],
+        },
+      ],
+      [
+        {
+          name: 'Negative HP',
+          monsters: [{ ...validMonster, maxHitPoint: -1 }],
+        },
+      ],
+    ];
+
+    invalidTemplates.forEach((encounterTemplates) => {
+      expect(
+        service.saveLibraryPreparationState({ ...state, encounterTemplates }),
+      ).toBe(false);
+      expect(localStorage.getItem('pnp-combat-library-preparation')).toBe(raw);
+    });
+  });
+
+  it('rejects invalid stored encounter references without overwriting them', () => {
+    const invalidState = {
+      version: 2,
+      monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
+      players: [],
+      preparation: [],
+      deceasedPlayerNames: [],
+      encounterTemplates: [
+        {
+          name: 'Keep',
+          monsters: [{ name: 'Troll', maxHitPoint: 8, status: '' }],
+        },
+      ],
+    };
+    store('pnp-combat-library-preparation', invalidState);
+    const raw = localStorage.getItem('pnp-combat-library-preparation');
+    const reloaded = new CharacterStorageService(new BrowserStorageService());
+
+    expect(reloaded.loadLibraryPreparationState()).toBeNull();
+    expect(reloaded.hasInvalidLibraryPreparationState).toBe(true);
+    expect(localStorage.getItem('pnp-combat-library-preparation')).toBe(raw);
+  });
+
+  it('does not overwrite a stale version 1 snapshot while migrating it', () => {
+    store('pnp-combat-library-preparation', {
+      version: 1,
+      monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
+      players: [],
+      preparation: [],
+      deceasedPlayerNames: [],
+    });
+    const first = new CharacterStorageService(new BrowserStorageService());
+    const second = new CharacterStorageService(new BrowserStorageService());
+    const firstState = first.loadLibraryPreparationState()!;
+    const secondState = second.loadLibraryPreparationState()!;
+
+    expect(first.saveLibraryPreparationState(firstState)).toBe(true);
+    expect(second.saveLibraryPreparationState(secondState)).toBe(false);
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-library-preparation')!),
+    ).toMatchObject({ version: 2, encounterTemplates: [] });
+  });
+
+  it('does not persist a version 1 migration when the snapshot write fails', () => {
+    store('pnp-combat-library-preparation', {
+      version: 1,
+      monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
+      players: [],
+      preparation: [],
+      deceasedPlayerNames: [],
+    });
+    const raw = localStorage.getItem('pnp-combat-library-preparation');
+    const migratedState = service.loadLibraryPreparationState()!;
+    vi.spyOn(
+      BrowserStorageService.prototype,
+      'writeIfUnchanged',
+    ).mockReturnValue(false);
+
+    expect(service.saveLibraryPreparationState(migratedState)).toBe(false);
+    expect(localStorage.getItem('pnp-combat-library-preparation')).toBe(raw);
+  });
+
   it('migrates valid library and preparation data into one versioned state', () => {
     store('pnp-combat-library', {
       monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
@@ -62,10 +211,11 @@ describe('CharacterStorageService', () => {
     expect(
       JSON.parse(localStorage.getItem('pnp-combat-library-preparation')!),
     ).toMatchObject({
-      version: 1,
+      version: 2,
       monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
       players: [{ name: 'Ada', isAlive: true }],
       deceasedPlayerNames: [],
+      encounterTemplates: [],
       preparation: [expect.objectContaining({ id: 'ogre-id' })],
     });
   });

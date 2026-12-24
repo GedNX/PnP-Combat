@@ -7,7 +7,12 @@
 .saved-library {
   position: relative;
   margin-top: var(--space-4);
-  max-width: 520px;
+}
+
+.saved-library.monster-only {
+  width: 100%;
+  max-width: none;
+  margin-top: 0;
 }
 
 .library-label {
@@ -32,15 +37,21 @@
   width: 100%;
   min-height: var(--control-size-compact);
   margin-top: var(--space-1);
+  border-color: var(--picker-accent, var(--button-secondary-border));
   text-align: left;
 }
 
 .library-trigger:hover,
 .library-trigger[aria-expanded="true"] {
-  border-color: var(--primary);
+  border-color: var(--picker-accent, var(--primary));
 }
+
+.library-trigger:focus-visible {
+  outline-color: var(--picker-accent, var(--focus));
+}
+
 .library-trigger svg {
-  color: var(--accent);
+  color: var(--picker-accent, var(--accent));
 }
 
 .library-backdrop {
@@ -122,7 +133,8 @@
   cursor: pointer;
 }
 .library-item:hover,
-.library-item:focus-visible {
+.library-item:focus-visible,
+.library-item.selected {
   background: var(--item-hover);
 }
 .library-item:disabled {

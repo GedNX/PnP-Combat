@@ -848,6 +848,101 @@ describe('CharacterService', () => {
     expect(service.savedPlayers()).toEqual([{ name: 'Ada', isAlive: true }]);
   });
 
+  it('cancels indirect library changes without changing referenced templates', () => {
+    storage.saveLibrary([{ name: 'Ogre', maxHitPoint: 10 }], []);
+    const prepared = new Character('Ogre', 10, false, null, 1, 'prepared-ogre');
+    prepared.setCurrentHitPoint(6);
+    storage.savePreparation([prepared]);
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        encounterTemplates: [
+          {
+            name: 'Lair',
+            monsters: [
+              { name: 'Ogre', maxHitPoint: 10, status: 'Guard' },
+              { name: 'Ogre', maxHitPoint: 18, status: 'Wounded' },
+            ],
+          },
+        ],
+      }),
+    ).toBe(true);
+    service.reloadCurrentState();
+    const before = localStorage.getItem('pnp-combat-library-preparation');
+
+    service.addCharacter(new Character('Ogre', 20, false));
+
+    expect(service.pendingLibraryAddition()).not.toBeNull();
+    expect(service.characters()).toHaveLength(1);
+    expect(localStorage.getItem('pnp-combat-library-preparation')).toBe(before);
+    service.cancelPendingLibraryAddition();
+    expect(service.pendingLibraryAddition()).toBeNull();
+    expect(localStorage.getItem('pnp-combat-library-preparation')).toBe(before);
+  });
+
+  it('confirms linked library, participant, and template changes atomically', () => {
+    storage.saveLibrary([{ name: 'Ogre', maxHitPoint: 10 }], []);
+    const prepared = new Character('Ogre', 10, false, null, 1, 'prepared-ogre');
+    prepared.setCurrentHitPoint(6);
+    prepared.status = 'Concentrating';
+    storage.savePreparation([prepared]);
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        encounterTemplates: [
+          {
+            name: 'Lair',
+            monsters: [
+              { name: 'Ogre', maxHitPoint: 10, status: 'Guard' },
+              { name: 'Ogre', maxHitPoint: 18, status: 'Wounded' },
+            ],
+          },
+        ],
+      }),
+    ).toBe(true);
+    service.reloadCurrentState();
+
+    service.addCharacter(new Character('Ogre', 20, false));
+    const pending = service.pendingLibraryAddition();
+    expect(pending?.templateChanges).toHaveLength(1);
+    expect(pending?.participantChanges).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ identity: 'prepared-ogre', oldValue: 10 }),
+      ]),
+    );
+    expect(service.confirmPendingLibraryAddition()).toBe(true);
+
+    expect(storage.loadLibraryPreparationState()).toMatchObject({
+      monsters: [{ name: 'Ogre', maxHitPoint: 20 }],
+      preparation: [
+        expect.objectContaining({
+          id: 'prepared-ogre',
+          maxHitPoint: 20,
+          currentHitPoint: 6,
+          status: 'Concentrating',
+        }),
+        expect.objectContaining({
+          name: 'Ogre',
+          maxHitPoint: 20,
+          currentHitPoint: 20,
+        }),
+      ],
+      encounterTemplates: [
+        {
+          name: 'Lair',
+          monsters: [
+            { name: 'Ogre', maxHitPoint: 20, status: 'Guard' },
+            { name: 'Ogre', maxHitPoint: 18, status: 'Wounded' },
+          ],
+        },
+      ],
+    });
+    expect(service.characters()).toHaveLength(2);
+    expect(service.pendingLibraryAddition()).toBeNull();
+  });
+
   it('applies imported death markers to prepared participants immediately', () => {
     const player = new Character('Aria', null, true);
     service.setCharacters([player]);

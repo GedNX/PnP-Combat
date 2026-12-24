@@ -85,6 +85,29 @@ describe('CharacterLibraryService', () => {
     );
   });
 
+  it('does not update a referenced monster outside the shared change plan', () => {
+    storage.saveLibrary([{ name: 'Ogre', maxHitPoint: 30 }], []);
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        encounterTemplates: [
+          {
+            name: 'Cave',
+            monsters: [{ name: 'Ogre', maxHitPoint: 30, status: 'Guard' }],
+          },
+        ],
+      }),
+    ).toBe(true);
+    service = new CharacterLibraryService(storage);
+
+    expect(service.save(new Character('Ogre', 36, false))).toBe(false);
+    expect(service.savedMonsters).toEqual([{ name: 'Ogre', maxHitPoint: 30 }]);
+    expect(
+      storage.loadLibraryPreparationState()?.encounterTemplates[0].monsters,
+    ).toEqual([{ name: 'Ogre', maxHitPoint: 30, status: 'Guard' }]);
+  });
+
   it('preserves saved players when saving monsters and reloads them', () => {
     storage.saveLibrary(
       [{ name: 'Ogre', maxHitPoint: 30 }],
@@ -360,14 +383,81 @@ describe('CharacterLibraryService', () => {
         ],
       ),
     ).toBe(true);
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        encounterTemplates: [
+          {
+            name: 'Lower Hall',
+            monsters: [
+              { name: 'Ogre', maxHitPoint: 18, status: 'Wounded' },
+              { name: 'Ogre', maxHitPoint: 30, status: 'Guard' },
+            ],
+          },
+        ],
+      }),
+    ).toBe(true);
     service = new CharacterLibraryService(storage);
-    const imported = new CharacterLibraryService(
-      new CharacterStorageService(new BrowserStorageService()),
+    const importedStorage = new CharacterStorageService(
+      new BrowserStorageService(),
     );
+    const imported = new CharacterLibraryService(importedStorage);
 
     expect(imported.import(service.export('json'), 'replace')).toBe(true);
     expect(imported.savedMonsters).toEqual(service.savedMonsters);
     expect(imported.savedPlayers).toEqual(service.savedPlayers);
+    expect(
+      importedStorage.loadLibraryPreparationState()?.encounterTemplates,
+    ).toEqual([
+      {
+        name: 'Lower Hall',
+        monsters: [
+          { name: 'Ogre', maxHitPoint: 18, status: 'Wounded' },
+          { name: 'Ogre', maxHitPoint: 30, status: 'Guard' },
+        ],
+      },
+    ]);
+  });
+
+  it('imports YAML templates and preserves them for older files without a template list', () => {
+    storage.saveMonsters([{ name: 'Ogre', maxHitPoint: 30 }]);
+    service = new CharacterLibraryService(storage);
+    const yaml = [
+      'monsters:',
+      '  - name: Ogre',
+      '    maxHitPoint: 30',
+      'players: []',
+      'encounterTemplates:',
+      '  - name: Lower Hall',
+      '    monsters:',
+      '      - name: Ogre',
+      '        maxHitPoint: 18',
+      '        status: Wounded',
+    ].join('\n');
+
+    expect(service.import(yaml, 'replace')).toBe(true);
+    expect(storage.loadLibraryPreparationState()?.encounterTemplates).toEqual([
+      {
+        name: 'Lower Hall',
+        monsters: [{ name: 'Ogre', maxHitPoint: 18, status: 'Wounded' }],
+      },
+    ]);
+    expect(
+      service.import(
+        JSON.stringify({
+          monsters: [{ name: 'Ogre', maxHitPoint: 30 }],
+          players: [],
+        }),
+        'replace',
+      ),
+    ).toBe(true);
+    expect(storage.loadLibraryPreparationState()?.encounterTemplates).toEqual([
+      {
+        name: 'Lower Hall',
+        monsters: [{ name: 'Ogre', maxHitPoint: 18, status: 'Wounded' }],
+      },
+    ]);
   });
 
   it('rejects invalid documents without changing in-memory or persisted templates', () => {

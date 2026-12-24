@@ -10,6 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { FormField, form, required, validate } from '@angular/forms/signals';
+import { LucideX } from '@lucide/angular';
 import { CharacterService } from '../../shared/character.service';
 import {
   Change,
@@ -20,6 +21,8 @@ import {
 import { LibraryCommand } from '../../shared/library-change.service';
 import { parseHitPoints } from '../../shared/combat-rules';
 import { LibraryEditingService } from '../../shared/library-editing.service';
+import { NotificationService } from '../../shared/notification.service';
+import { NotificationComponent } from '../../shared/notification/notification.component';
 
 interface PendingLibraryChange {
   kind: 'update' | 'delete';
@@ -29,7 +32,7 @@ interface PendingLibraryChange {
 
 @Component({
   selector: 'app-library-editor',
-  imports: [FormField],
+  imports: [FormField, LucideX, NotificationComponent],
   templateUrl: './library-editor.component.html',
   styleUrl: './library-editor.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -41,6 +44,7 @@ export class LibraryEditorComponent implements AfterViewInit, OnDestroy {
   private readonly characterService = inject(CharacterService);
   private readonly changes = inject(LibraryChangeService);
   private readonly libraryEditing = inject(LibraryEditingService);
+  private readonly notification = inject(NotificationService);
   readonly closed = output<void>();
   protected readonly monsters = this.characterService.savedMonsters;
   protected readonly players = this.characterService.savedPlayers;
@@ -59,9 +63,11 @@ export class LibraryEditorComponent implements AfterViewInit, OnDestroy {
     const dialog = this.dialog.nativeElement;
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
+    this.notification.setDialogOpen(true);
   }
 
   ngOnDestroy(): void {
+    this.notification.setDialogOpen(false);
     this.libraryEditing.setEditing(false);
   }
 
@@ -96,7 +102,9 @@ export class LibraryEditorComponent implements AfterViewInit, OnDestroy {
         : { type: 'delete-player', name };
     const planned = this.changes.planLibraryChange(command);
     if (!planned.ok) {
-      this.feedback.set(this.messageForError(planned.error));
+      this.feedback.set(
+        this.messageForError(planned.error, planned.relatedTemplates),
+      );
       return;
     }
     this.editingMonsterName.set(null);
@@ -104,7 +112,11 @@ export class LibraryEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   protected previewChanges(change: PendingLibraryChange): Change[] {
-    return [...change.plan.libraryChanges, ...change.plan.participantChanges];
+    return [
+      ...change.plan.libraryChanges,
+      ...change.plan.participantChanges,
+      ...change.plan.templateChanges,
+    ];
   }
 
   protected fieldLabel(field: string): string {
@@ -144,6 +156,7 @@ export class LibraryEditorComponent implements AfterViewInit, OnDestroy {
   }
 
   protected onClose(): void {
+    this.notification.setDialogOpen(false);
     this.closed.emit();
   }
 
@@ -151,11 +164,13 @@ export class LibraryEditorComponent implements AfterViewInit, OnDestroy {
     this.feedback.set(null);
     const planned = this.changes.planLibraryChange(command);
     if (!planned.ok) {
-      this.feedback.set(this.messageForError(planned.error));
+      this.feedback.set(
+        this.messageForError(planned.error, planned.relatedTemplates),
+      );
       return;
     }
     const plan = planned.value;
-    if (plan.participantChanges.length > 0) {
+    if (plan.participantChanges.length > 0 || plan.templateChanges.length > 0) {
       this.editingMonsterName.set(null);
       this.pendingChange.set({ kind: 'update', name: command.name, plan });
       return;
@@ -178,7 +193,8 @@ export class LibraryEditorComponent implements AfterViewInit, OnDestroy {
     this.characterService.applyCommittedLibraryChange(result.value.state);
     this.pendingChange.set(null);
     this.editingMonsterName.set(null);
-    this.feedback.set(
+    this.feedback.set(null);
+    this.notification.showSuccess(
       pending.kind === 'delete'
         ? `${pending.name} wurde aus der Bibliothek gelöscht.`
         : `${pending.name} wurde aktualisiert.`,
@@ -187,6 +203,7 @@ export class LibraryEditorComponent implements AfterViewInit, OnDestroy {
 
   private messageForError(
     error: Extract<LibraryChangeResult<unknown>, { ok: false }>['error'],
+    relatedTemplates?: string[],
   ): string {
     switch (error) {
       case 'combat-active':
@@ -203,10 +220,14 @@ export class LibraryEditorComponent implements AfterViewInit, OnDestroy {
         return 'Der Bibliothekseintrag wurde nicht gefunden.';
       case 'ambiguous-entry':
         return 'Der Name ist mehrfach vorhanden; der Eintrag kann nicht eindeutig bearbeitet werden.';
+      case 'referenced-template':
+        return `Das Monster wird noch in folgenden Vorlagen verwendet: ${relatedTemplates?.join(', ') ?? 'unbekannt'}. Entferne es zuerst aus diesen Vorlagen.`;
       case 'invalid-command':
         return 'Der eingegebene Wert ist ungültig.';
       case 'invalid-import':
         return 'Die Importdaten sind ungültig oder widersprüchlich.';
+      case 'editing-active':
+        return 'Eine andere Bearbeitung ist noch geöffnet. Bitte schliesse sie zuerst.';
     }
   }
 }

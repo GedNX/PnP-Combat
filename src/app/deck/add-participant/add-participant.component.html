@@ -3,16 +3,29 @@
   id="combat-add-panel"
   [class.in-combat]="onFight()"
 >
-  <div>
-    <h2>Teilnehmer hinzufügen</h2>
-    <p class="muted">
-      {{
-        onFight()
-          ? "Füge Verstärkung mit Initiative oder an einer festen Position ein."
-          : "Lege zuerst alle Kreaturen und ihre Trefferpunkte fest."
-      }}
-    </p>
-  </div>
+  <header class="setup-header">
+    <div>
+      <h2>Teilnehmer hinzufügen</h2>
+      <p class="muted">
+        {{
+          onFight()
+            ? "Füge Verstärkung mit Initiative oder an einer festen Position ein."
+            : "Lege zuerst alle Kreaturen und ihre Trefferpunkte fest."
+        }}
+      </p>
+    </div>
+    @if (onFight()) {
+      <button
+        class="btn btn-outline-secondary btn-icon setup-close"
+        type="button"
+        aria-label="Teilnehmerformular schliessen"
+        title="Teilnehmerformular schliessen"
+        (click)="closeRequested.emit()"
+      >
+        <svg lucideX [size]="18" aria-hidden="true"></svg>
+      </button>
+    }
+  </header>
   @if (onFight()) {
     <section class="placement-block">
       <span class="placement-label">Platzierung</span>
@@ -164,15 +177,93 @@
       Bibliothek hinzufügen“.
     </p>
   }
-  <app-library-picker
-    [onFight]="onFight()"
-    [characters]="characters()"
-    [savedMonsters]="savedMonsters()"
-    [savedPlayers]="savedPlayers()"
-    (picked)="chooseSavedParticipant($event)"
-  />
-  <app-library-transfer
-    [onFight]="onFight()"
-    (editRequested)="libraryEditRequested.emit()"
-  />
+  <div class="participant-library-actions">
+    <div class="library-picker-actions">
+      <app-library-picker
+        [onFight]="onFight()"
+        [characters]="characters()"
+        [savedMonsters]="savedMonsters()"
+        [savedPlayers]="savedPlayers()"
+        (picked)="chooseSavedParticipant($event)"
+      />
+      <button
+        class="btn btn-secondary btn-compact library-edit"
+        type="button"
+        [disabled]="onFight()"
+        aria-label="Bibliothek bearbeiten"
+        title="Bibliothek bearbeiten"
+        (click)="libraryEditRequested.emit()"
+      >
+        <svg lucidePencil [size]="18" aria-hidden="true"></svg>
+      </button>
+    </div>
+    <div class="encounter-template-actions">
+      <app-encounter-template-picker [onFight]="onFight()" />
+      <button
+        class="btn btn-secondary btn-compact encounter-templates-manage"
+        type="button"
+        [disabled]="onFight()"
+        aria-label="Kampfvorlagen verwalten"
+        title="Kampfvorlagen verwalten"
+        (click)="encounterTemplatesRequested.emit()"
+      >
+        <svg lucideLibraryBig [size]="18" aria-hidden="true"></svg>
+      </button>
+    </div>
+  </div>
+  <app-library-transfer [onFight]="onFight()" />
+  @if (pendingLibraryAddition(); as plan) {
+    <section
+      class="pending-library-change"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="participant-library-change-title"
+      aria-describedby="participant-library-change-description"
+    >
+      <p class="eyebrow">GEMEINSAME ÄNDERUNG</p>
+      <h2 id="participant-library-change-title">
+        Bibliotheksmonster aktualisieren?
+      </h2>
+      <p id="participant-library-change-description">
+        Bibliothek, vorbereitete Teilnehmer und betroffene Kampfvorlagen werden
+        gemeinsam gespeichert. Die neue Figur wird erst nach Bestätigung
+        hinzugefügt.
+      </p>
+      <ul class="library-change-preview">
+        @for (change of previewLibraryAddition(plan); track $index) {
+          <li>
+            <strong>{{ change.name }}</strong>
+            <span>{{ fieldLabel(change.field) }}</span>
+            <span>{{ displayValue(change.oldValue) }}</span>
+            <span aria-hidden="true">→</span>
+            <span>{{ displayValue(change.newValue) }}</span>
+          </li>
+        }
+      </ul>
+      @for (participant of plan.addedParticipants; track participant.id) {
+        <p class="new-participant-preview">
+          Wird hinzugefügt: <strong>{{ participant.name }}</strong>
+          @if (participant.maxHitPoint !== null) {
+            · {{ participant.maxHitPoint }} maximale TP
+          }
+        </p>
+      }
+      <div class="library-change-actions">
+        <button
+          class="btn btn-outline-secondary"
+          type="button"
+          (click)="cancelLibraryAddition()"
+        >
+          Abbrechen
+        </button>
+        <button
+          class="btn btn-primary"
+          type="button"
+          (click)="confirmLibraryAddition()"
+        >
+          Gemeinsam speichern
+        </button>
+      </div>
+    </section>
+  }
 </section>

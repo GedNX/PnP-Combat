@@ -31,6 +31,8 @@ export class LibraryPickerComponent {
   readonly characters = input.required<Character[]>();
   readonly savedMonsters = input.required<MonsterTemplate[]>();
   readonly savedPlayers = input.required<PlayerTemplate[]>();
+  readonly mode = input<'participants' | 'monster'>('participants');
+  readonly selectedName = input('');
   readonly picked = output<SavedParticipantSelection>();
 
   protected open = signal(false);

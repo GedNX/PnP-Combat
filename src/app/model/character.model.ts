@@ -8,12 +8,24 @@ export interface PlayerTemplate {
   isAlive: boolean;
 }
 
+export interface EncounterMonster {
+  name: string;
+  maxHitPoint: number;
+  status: string;
+}
+
+export interface EncounterTemplate {
+  name: string;
+  monsters: EncounterMonster[];
+}
+
 export interface LibraryPreparationState {
-  version: 1;
+  version: 2;
   monsters: MonsterTemplate[];
   players: PlayerTemplate[];
   preparation: Character[];
   deceasedPlayerNames: string[];
+  encounterTemplates: EncounterTemplate[];
 }
 
 export type PlayerState = 'normal' | 'dying' | 'stable' | 'dead';

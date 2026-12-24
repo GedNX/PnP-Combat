@@ -139,3 +139,6 @@ dist
 
 # local development
 mise.toml
+.agents/
+skills-lock.json
+mockups/

@@ -12,8 +12,9 @@ Technische Orientierung für KI-Werkzeuge und Entwicklungsarbeiten bietet die [K
 - ❤️ Trefferpunkte, Schaden und Heilung für Monster sowie Notizen für alle Figuren verwalten.
 - 🛡️ Spielerzustände ohne Trefferpunkte verwalten; die Spieler führen Schaden und Heilung selbst nach.
 - 🕯️ Todesmarkierungen bestätigen und verstorbene Spielerfiguren in der Bibliothek sichtbar halten.
+- 🗂️ Kampfvorlagen mit wiederverwendbaren Monsteraufstellungen und individuellen TP/Status pro Exemplar verwalten.
 - 🖥️ Eine separate Anzeige für die Spielrunde öffnen und bei Bedarf drehen.
-- 📦 Die Bibliothek als JSON oder YAML exportieren und importieren.
+- 📦 Bibliothek und Kampfvorlagen als JSON oder YAML exportieren und importieren.
 - 🧪 Gekennzeichnete Demo-Daten für Bibliothek, Vorbereitung oder einen laufenden Beispielkampf erstellen.
 
 ## Screenshots
@@ -50,6 +51,14 @@ _Die kompakte Anzeige zeigt die Teilnehmenden und ihre Zustände als separate Ü
 4. Züge weiterschalten, Monster-Schaden und -Heilung erfassen und bei Bedarf Spielerzustände oder Notizen ändern. Weitere Teilnehmer können auch während des Kampfes hinzugefügt werden.
 5. Optional die separate Anzeige für die Spielrunde öffnen. Beim manuellen Kampfende bleiben überlebende Spielerfiguren vorbereitet; tote Spielerfiguren und Monster werden aus der Aufstellung entfernt.
 
+## Kampfvorlagen
+
+Begegnungen lassen sich unabhängig von der aktuellen Aufstellung vorbereiten. Öffne im Vorbereitungsbereich das Buchsymbol rechts neben **Aus Kampfvorlage laden**, um Vorlagen anzulegen und zu bearbeiten. Wähle zum Laden im benachbarten Dropdown **Aus Kampfvorlage laden** und suche nach dem Vorlagennamen. Erstelle eine benannte Vorlage, wähle Bibliotheksmonster über die durchsuchbare Auswahl aus oder übernimm Monster aus der Vorbereitung. Mehrere Exemplare desselben Monsters sind möglich; maximale Trefferpunkte und Beschreibung/Status werden pro Exemplar gespeichert. Spielerfiguren und Initiativen gehören nicht zur Vorlage.
+
+Beim Laden zeigt eine Vorschau die bisherigen Teilnehmer, die entfernt werden, und die Monster, die hinzukommen. Erst nach Bestätigung wird die gesamte Vorbereitung einschliesslich Spielerfiguren ersetzt. Geladene Monster erhalten eigene Identitäten, volle gespeicherte Trefferpunkte und noch keine Initiative. Während eines Kampfes sind Vorlagenverwaltung und Laden gesperrt.
+
+Änderungen an Bibliotheksmonstern werden bei betroffenen Vorlagen gemeinsam mit vorbereiteten Teilnehmern bestätigt. Individuell angepasste Trefferpunkte und Status bleiben erhalten. Ein Monster, das noch in einer Vorlage vorkommt, kann nicht einzeln aus der Bibliothek gelöscht werden.
+
 ## Demo-Daten
 
 In der aufgeklappten Bibliothek lassen sich Demo-Spielerfiguren und Monster nur zur Bibliothek hinzufügen, zusätzlich als Begegnung vorbereiten oder direkt als laufenden Demo-Kampf starten. Alle Demo-Namen tragen das 🧪-Emoji. Vorhandene Bibliothekseinträge werden nicht überschrieben; bei einer Vorbereitung oder einem Demo-Kampf muss die aktuelle Aufstellung leer sein. Verstorbene oder gesperrte Spielerfiguren werden nicht wiederbelebt.
@@ -66,9 +75,11 @@ Beim manuellen Kampfende werden überlebende Spielerfiguren auf «normal» zurü
 
 Die Anwendung läuft im Browser. Spiel- und Bibliotheksdaten werden im lokalen Browserspeicher (`localStorage`) gespeichert und von der Anwendungslogik nicht an ein Backend oder einen Drittanbieter übertragen. ⚠️ Gelöschte Browserdaten können dabei zum Verlust der gespeicherten Daten führen.
 
-Zur Sicherung lässt sich die **Bibliothek** als JSON- oder YAML-Text exportieren und später durch Einfügen des Textes wieder importieren. Der Export sichert nicht den gesamten Kampfzustand.
+Zur Sicherung lassen sich **Bibliothek und Kampfvorlagen** als JSON- oder YAML-Text exportieren und später durch Einfügen des Textes wieder importieren. Der Export sichert nicht die aktuelle Vorbereitung oder den laufenden Kampf.
 
-Der Bibliotheksexport enthält auch die Lebensmarkierung von Spielerfiguren. Beim Import behält «Hinzufügen» bestehende Einträge; «Hinzufügen und überschreiben» und «Ersetzen» übernehmen den importierten Stand. Dadurch kann ein älteres Backup eine Todesmarkierung in der Bibliothek aufheben; bereits tote Teilnehmer werden dabei nicht wiederbelebt. Importierte Todesmarkierungen werden auf vorhandene Teilnehmer angewandt.
+Beim Import gelten die Modi «Hinzufügen», «Hinzufügen und überschreiben» und «Ersetzen» auch für Kampfvorlagen. Eine ältere Datei ohne Vorlagenliste lässt vorhandene Vorlagen unverändert; fehlt danach ein benötigtes Bibliotheksmonster, wird der Import vollständig abgelehnt. Leere oder doppelte Vorlagennamen, Vorlagen ohne Monster und ungültige Monsterreferenzen werden ebenfalls abgelehnt. Import und Export sind während eines Kampfes gesperrt.
+
+Der Export enthält auch die Lebensmarkierung von Spielerfiguren. Beim Import behält «Hinzufügen» bestehende Einträge; «Hinzufügen und überschreiben» und «Ersetzen» übernehmen den importierten Stand. Dadurch kann ein älteres Backup eine Todesmarkierung in der Bibliothek aufheben; bereits tote Teilnehmer werden dabei nicht wiederbelebt. Importierte Todesmarkierungen werden auf vorhandene Teilnehmer angewandt.
 
 Alte Monster- und Spielervorlagen im Browserspeicher werden einmalig in die gemeinsame Bibliothek übernommen; vorhandene Bibliothekseinträge haben Vorrang. Erfolgreich übernommene, unveränderte alte Speicherstände werden entfernt. Frühere Spieler-Trefferpunkte werden ignoriert.
 

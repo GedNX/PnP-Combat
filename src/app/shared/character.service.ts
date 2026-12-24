@@ -18,6 +18,7 @@ import { parseInitiative, parseOptionalNumber } from './combat-rules';
 import { LibraryEditingService } from './library-editing.service';
 import {
   LibraryChangeReport,
+  LibraryChangePlan,
   LibraryChangeService,
 } from './library-change.service';
 import {
@@ -102,6 +103,10 @@ export class CharacterService {
   readonly latestImportReport = this.importReportState.asReadonly();
   private readonly importErrorState = signal<string | null>(null);
   readonly libraryImportError = this.importErrorState.asReadonly();
+  private readonly pendingLibraryAdditionState =
+    signal<LibraryChangePlan | null>(null);
+  readonly pendingLibraryAddition =
+    this.pendingLibraryAdditionState.asReadonly();
 
   constructor(
     private readonly storage: CharacterStorageService,
@@ -611,16 +616,62 @@ export class CharacterService {
   }
 
   addCharacter(character: Character): void {
-    if (this.libraryEditing.isEditing() || this.isDeadPlayerName(character))
+    if (
+      this.libraryEditing.isEditing() ||
+      this.isDeadPlayerName(character) ||
+      this.pendingLibraryAddition()
+    )
       return;
     if (!character.isPlayer && character.monsterNumber === null)
       character.monsterNumber = this.nextMonsterNumber();
+    if (!this.combat.isOnCombat() && !character.isPlayer) {
+      const planned = this.libraryChanges.planParticipantAddition(character);
+      if (!planned.ok) {
+        this.libraryWriteError.set(true);
+        return;
+      }
+      if (planned.value) {
+        if (
+          planned.value.participantChanges.length > 0 ||
+          planned.value.templateChanges.length > 0
+        ) {
+          this.pendingLibraryAdditionState.set(planned.value);
+          return;
+        }
+        const committed = this.libraryChanges.commitLibraryChange(
+          planned.value,
+        );
+        if (!committed.ok) {
+          this.libraryWriteError.set(true);
+          return;
+        }
+        this.applyCommittedLibraryChange(committed.value.state);
+        return;
+      }
+    }
     this.state.update((characters) => [...characters, character]);
     if (!this.combat.isOnCombat()) {
       this.library.save(character);
       this.syncLibrary();
     }
     this.persistCurrentState();
+  }
+
+  confirmPendingLibraryAddition(): boolean {
+    const plan = this.pendingLibraryAddition();
+    if (!plan) return false;
+    const committed = this.libraryChanges.commitLibraryChange(plan);
+    this.pendingLibraryAdditionState.set(null);
+    if (!committed.ok) {
+      this.libraryWriteError.set(true);
+      return false;
+    }
+    this.applyCommittedLibraryChange(committed.value.state);
+    return true;
+  }
+
+  cancelPendingLibraryAddition(): void {
+    this.pendingLibraryAdditionState.set(null);
   }
 
   remove(character: Character): void {
@@ -821,7 +872,7 @@ export class CharacterService {
   }
 
   exportLibrary(format: LibraryFormat = 'yaml'): string {
-    return this.library.export(format);
+    return this.isCombatActive() ? '' : this.library.export(format);
   }
 
   importLibrary(json: string, mode: LibraryImportMode): boolean {
@@ -829,7 +880,10 @@ export class CharacterService {
     this.importErrorState.set(null);
     const planned = this.libraryChanges.planLibraryImport(json, mode);
     if (!planned.ok) {
-      this.importErrorState.set(this.libraryImportMessage(planned.error));
+      this.importErrorState.set(
+        planned.diagnostics?.join('\n') ??
+          this.libraryImportMessage(planned.error),
+      );
       return false;
     }
     const committed = this.libraryChanges.commitLibraryChange(planned.value);
@@ -848,9 +902,11 @@ export class CharacterService {
       | 'missing-state'
       | 'missing-entry'
       | 'ambiguous-entry'
+      | 'referenced-template'
       | 'invalid-import'
       | 'combat-active'
       | 'editing-closed'
+      | 'editing-active'
       | 'stale-plan'
       | 'save-failed',
   ): string {
@@ -868,8 +924,10 @@ export class CharacterService {
       case 'invalid-command':
       case 'missing-entry':
       case 'ambiguous-entry':
+      case 'referenced-template':
         return 'Die Importdaten konnten nicht eindeutig angewendet werden.';
       case 'editing-closed':
+      case 'editing-active':
         return 'Die Bibliotheksbearbeitung ist nicht mehr geöffnet.';
     }
   }

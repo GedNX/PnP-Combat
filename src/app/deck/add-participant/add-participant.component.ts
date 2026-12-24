@@ -10,25 +10,34 @@ import {
 import { FormField, form, required, validate } from '@angular/forms/signals';
 import {
   LucideChevronDown,
+  LucideLibraryBig,
+  LucidePencil,
   LucideSword,
   LucideUserRound,
+  LucideX,
 } from '@lucide/angular';
 import { Character } from '../../model/character.model';
 import { CharacterService } from '../../shared/character.service';
 import { monsterNumberOf, parseHitPoints } from '../../shared/combat-rules';
+import { Change, LibraryChangePlan } from '../../shared/library-change.service';
 import {
   LibraryPickerComponent,
   SavedParticipantSelection,
 } from '../library-picker/library-picker.component';
 import { LibraryTransferComponent } from '../library-transfer/library-transfer.component';
+import { EncounterTemplatePickerComponent } from '../encounter-template-picker/encounter-template-picker.component';
 
 @Component({
   selector: 'app-add-participant',
   imports: [
     FormField,
     LucideChevronDown,
+    LucideLibraryBig,
+    LucidePencil,
     LucideSword,
     LucideUserRound,
+    LucideX,
+    EncounterTemplatePickerComponent,
     LibraryPickerComponent,
     LibraryTransferComponent,
   ],
@@ -39,8 +48,12 @@ import { LibraryTransferComponent } from '../library-transfer/library-transfer.c
 export class AddParticipantComponent {
   readonly onFight = input.required<boolean>();
   readonly libraryEditRequested = output<void>();
+  readonly encounterTemplatesRequested = output<void>();
+  readonly closeRequested = output<void>();
   protected readonly characterService = inject(CharacterService);
   protected readonly characters = this.characterService.characters;
+  protected readonly pendingLibraryAddition =
+    this.characterService.pendingLibraryAddition;
   protected readonly savedMonsters = this.characterService.savedMonsters;
   protected readonly savedPlayers = this.characterService.savedPlayers;
   protected readonly model = signal<AddParticipantModel>(
@@ -193,6 +206,38 @@ export class AddParticipantComponent {
     } else {
       this.characterService.addCharacter(character);
     }
+  }
+
+  protected previewLibraryAddition(plan: LibraryChangePlan): Change[] {
+    return [
+      ...plan.libraryChanges,
+      ...plan.participantChanges,
+      ...plan.templateChanges,
+    ];
+  }
+
+  protected fieldLabel(field: string): string {
+    switch (field) {
+      case 'maxHitPoint':
+        return 'Maximale TP';
+      case 'currentHitPoint':
+        return 'Aktuelle TP';
+      default:
+        return field;
+    }
+  }
+
+  protected displayValue(value: unknown): string {
+    if (value === null || value === undefined) return '—';
+    return String(value);
+  }
+
+  protected confirmLibraryAddition(): void {
+    this.characterService.confirmPendingLibraryAddition();
+  }
+
+  protected cancelLibraryAddition(): void {
+    this.characterService.cancelPendingLibraryAddition();
   }
 
   protected chooseSavedParticipant(selection: SavedParticipantSelection) {

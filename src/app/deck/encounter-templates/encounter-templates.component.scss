@@ -1,0 +1,433 @@
+.encounter-templates-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(76rem, calc(100vw - 2rem));
+  max-width: none;
+  height: min(90vh, 68rem);
+  max-height: calc(100vh - 2rem);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: var(--space-6);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-dialog);
+  background: var(--panel);
+  color: var(--text);
+}
+
+.encounter-templates-dialog::backdrop {
+  background: rgb(0 0 0 / 68%);
+  backdrop-filter: blur(3px);
+}
+
+.templates-header,
+.subsection-heading,
+.template-entry,
+.template-actions,
+.template-list-actions,
+.editor-actions,
+.confirmation-actions {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.template-list-actions {
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.templates-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  justify-content: stretch;
+  margin-bottom: var(--space-5);
+}
+
+.templates-header h2,
+.subsection-heading h3,
+.template-details h4,
+.template-confirmation h3 {
+  margin: 0 0 var(--space-1);
+}
+
+.templates-header-description {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.template-feedback {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  background: var(--raised);
+}
+
+.template-columns {
+  display: block;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.template-list,
+.template-editor {
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.template-list {
+  padding-top: var(--space-3);
+  border-top: 3px solid var(--monster-border);
+}
+
+.template-editor {
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  overflow: hidden;
+  padding-top: var(--space-3);
+  border-top: 3px solid var(--player-border);
+}
+
+.subsection-heading {
+  align-items: center;
+  margin-bottom: var(--space-3);
+}
+
+.subsection-heading .muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+.template-entry {
+  align-items: center;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.template-details {
+  min-width: 0;
+}
+
+.template-details h4 {
+  overflow-wrap: anywhere;
+  font-size: var(--font-size-body);
+}
+
+.template-details ul {
+  margin: var(--space-1) 0 0;
+  padding-left: 1.25rem;
+  color: var(--muted);
+}
+
+.monster-status {
+  overflow-wrap: anywhere;
+}
+
+.template-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.template-form,
+.monster-draft-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.template-form {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.template-name-field,
+.editor-actions {
+  flex: 0 0 auto;
+}
+
+.preparation-copy-preview {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: var(--space-3);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-card);
+  background: var(--raised);
+}
+
+.preparation-copy-preview h4 {
+  margin: 0 0 var(--space-2);
+  color: var(--text);
+  font-size: var(--font-size-small);
+}
+
+.preparation-copy-preview ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.preparation-copy-preview li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.preparation-copy-preview li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.copy-preview-name {
+  min-width: 0;
+  color: var(--text);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.copy-preview-hit-points {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.copy-preview-status {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+
+.monster-draft-list {
+  flex: 1 1 auto;
+  align-content: start;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.template-form label,
+.template-name-field {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--font-size-small);
+}
+
+.template-form input,
+.template-form select,
+.template-form textarea {
+  width: 100%;
+  min-height: var(--control-size-compact);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  background: var(--raised);
+}
+
+.template-form textarea {
+  resize: vertical;
+}
+
+.monster-draft-card {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--card-border);
+  border-left: 5px solid var(--monster-border);
+  border-radius: var(--radius-card);
+  background: var(--monster-bg);
+}
+
+.monster-draft-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.monster-draft-heading h4 {
+  min-width: 0;
+  margin: 0;
+  color: var(--monster);
+  font-size: var(--font-size-subheading);
+  overflow-wrap: anywhere;
+}
+
+.monster-remove {
+  display: grid;
+  flex: 0 0 var(--control-size);
+  width: var(--control-size);
+  height: var(--control-size);
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--remove);
+  cursor: pointer;
+}
+
+.monster-remove:hover,
+.monster-remove:focus-visible {
+  border-color: var(--remove);
+  background: var(--hover);
+}
+
+.monster-remove:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: 2px;
+}
+
+.monster-draft-card label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+}
+
+.editor-actions,
+.confirmation-actions {
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+
+.template-confirmation {
+  position: absolute;
+  inset: var(--space-5);
+  overflow: auto;
+  padding: var(--space-5);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-dialog);
+  background: var(--panel);
+  box-shadow: 0 1rem 4rem rgb(0 0 0 / 45%);
+}
+
+.template-confirmation > p:not(.eyebrow) {
+  color: var(--muted);
+}
+
+.empty {
+  padding: var(--space-4);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-card);
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (max-width: 620px) {
+  .encounter-templates-dialog {
+    padding: var(--space-4);
+    width: calc(100vw - 2rem);
+    max-width: calc(100vw - 2rem);
+  }
+
+  .templates-header,
+  .templates-header-title,
+  .templates-header-description {
+    min-width: 0;
+  }
+
+  .templates-header-description {
+    overflow-wrap: anywhere;
+  }
+
+  .template-entry {
+    flex-direction: column;
+  }
+
+  .template-editor .subsection-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .template-actions {
+    justify-content: flex-start;
+  }
+
+  .template-list .subsection-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .template-list-actions {
+    justify-content: flex-start;
+  }
+
+  .preview-groups {
+    grid-template-columns: 1fr;
+  }
+
+  .template-confirmation {
+    inset: var(--space-2);
+    padding: var(--space-3);
+  }
+}
+
+@media (max-height: 720px), (max-width: 620px) {
+  .encounter-templates-dialog {
+    height: calc(100vh - 1rem);
+    max-height: calc(100dvh - 1rem);
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .templates-header,
+  .template-feedback,
+  .template-columns {
+    flex-shrink: 0;
+  }
+
+  .template-columns {
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .template-list,
+  .template-editor {
+    flex: 0 0 auto;
+    height: auto;
+    overflow: visible;
+  }
+
+  .template-form {
+    flex: 0 0 auto;
+  }
+
+  .monster-draft-list,
+  .preparation-copy-preview {
+    flex: 0 0 auto;
+    max-height: none;
+    overflow: visible;
+  }
+}

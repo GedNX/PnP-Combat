@@ -16,13 +16,13 @@ import { parseHitPoints, parseOptionalNumber } from '../../shared/combat-rules';
 import { ConfirmationDialogComponent } from '../confirmation-dialog/confirmation-dialog.component';
 import {
   LucideFootprints,
+  LucideHeartCrack,
   LucideHeartPlus,
-  LucideHeartPulse,
   LucidePencil,
   LucidePlay,
   LucideSkull,
   LucideSword,
-  LucideX,
+  LucideUserRoundX,
 } from '@lucide/angular';
 
 @Component({
@@ -30,13 +30,13 @@ import {
   imports: [
     FormField,
     LucideFootprints,
+    LucideHeartCrack,
     LucideHeartPlus,
-    LucideHeartPulse,
     LucidePencil,
     LucidePlay,
     LucideSkull,
     LucideSword,
-    LucideX,
+    LucideUserRoundX,
     ConfirmationDialogComponent,
   ],
   templateUrl: './card.component.html',

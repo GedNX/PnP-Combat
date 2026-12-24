@@ -21,7 +21,10 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
-  margin-bottom: var(--space-6);
+}
+
+.editor-header > div {
+  min-width: 0;
 }
 
 .editor-header h2 {

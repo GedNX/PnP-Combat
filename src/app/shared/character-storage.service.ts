@@ -2,6 +2,8 @@ import { Injectable } from '@angular/core';
 import {
   Character,
   createCharacterId,
+  EncounterMonster,
+  EncounterTemplate,
   legacyCharacterKey,
   LibraryPreparationState,
   MonsterTemplate,
@@ -275,10 +277,11 @@ export class CharacterStorageService {
       return null;
     }
     const state: LibraryPreparationState = {
-      version: 1,
+      version: 2,
       ...library,
       preparation: preparation.status === 'valid' ? preparation.characters : [],
       deceasedPlayerNames: [],
+      encounterTemplates: [],
     };
     if (!this.isValidLibraryPreparationState(state)) return null;
     const value = this.normalizeLibraryPreparationState(state);
@@ -310,14 +313,18 @@ export class CharacterStorageService {
       players?: unknown;
       preparation?: unknown;
       deceasedPlayerNames?: unknown;
+      encounterTemplates?: unknown;
     };
     if (
-      stored.version !== 1 ||
+      (stored.version !== 1 && stored.version !== 2) ||
       !Array.isArray(stored.monsters) ||
       !stored.monsters.every(isMonsterTemplate) ||
       !Array.isArray(stored.players) ||
       !stored.players.every(isPlayerTemplate) ||
       !Array.isArray(stored.deceasedPlayerNames) ||
+      (stored.version === 2 &&
+        (!Array.isArray(stored.encounterTemplates) ||
+          !stored.encounterTemplates.every(isEncounterTemplate))) ||
       !stored.deceasedPlayerNames.every(
         (name) => typeof name === 'string' && name.trim().length > 0,
       )
@@ -331,9 +338,23 @@ export class CharacterStorageService {
     const playerNames = stored.players.map(({ name }) =>
       normalizeLibraryName(name),
     );
+    const encounterTemplates =
+      stored.version === 2
+        ? (stored.encounterTemplates as EncounterTemplate[])
+        : [];
+    const encounterTemplateNames = encounterTemplates.map(({ name }) =>
+      normalizeLibraryName(name),
+    );
+    const monsterNameSet = new Set(monsterNames);
     if (
       new Set(monsterNames).size !== monsterNames.length ||
-      new Set(playerNames).size !== playerNames.length
+      new Set(playerNames).size !== playerNames.length ||
+      new Set(encounterTemplateNames).size !== encounterTemplateNames.length ||
+      encounterTemplates.some((template) =>
+        template.monsters.some(
+          ({ name }) => !monsterNameSet.has(normalizeLibraryName(name)),
+        ),
+      )
     )
       return null;
     const deceasedPlayerNames = stored.deceasedPlayerNames.map((name) =>
@@ -359,7 +380,7 @@ export class CharacterStorageService {
     )
       return null;
     return {
-      version: 1,
+      version: 2,
       monsters: stored.monsters.map(({ name, maxHitPoint }) => ({
         name: name.trim(),
         maxHitPoint,
@@ -370,6 +391,14 @@ export class CharacterStorageService {
       })),
       preparation,
       deceasedPlayerNames,
+      encounterTemplates: encounterTemplates.map(({ name, monsters }) => ({
+        name: name.trim(),
+        monsters: monsters.map(({ name, maxHitPoint, status }) => ({
+          name: name.trim(),
+          maxHitPoint,
+          status,
+        })),
+      })),
     };
   }
 
@@ -392,6 +421,10 @@ export class CharacterStorageService {
       players: state.players.map((player) => ({ ...player })),
       preparation: state.preparation.map((character) => character.clone()),
       deceasedPlayerNames: [...state.deceasedPlayerNames],
+      encounterTemplates: state.encounterTemplates.map((template) => ({
+        ...template,
+        monsters: template.monsters.map((monster) => ({ ...monster })),
+      })),
     };
   }
 
@@ -714,4 +747,29 @@ export class CharacterStorageService {
       value === 'dead'
     );
   }
+}
+
+function isEncounterTemplate(value: unknown): value is EncounterTemplate {
+  if (value === null || typeof value !== 'object' || Array.isArray(value))
+    return false;
+  const template = value as Partial<EncounterTemplate>;
+  return (
+    typeof template.name === 'string' &&
+    template.name.trim().length > 0 &&
+    Array.isArray(template.monsters) &&
+    template.monsters.length > 0 &&
+    template.monsters.every((value: unknown) => {
+      if (value === null || typeof value !== 'object' || Array.isArray(value))
+        return false;
+      const monster = value as Partial<EncounterMonster>;
+      return (
+        typeof monster.name === 'string' &&
+        monster.name.trim().length > 0 &&
+        typeof monster.maxHitPoint === 'number' &&
+        Number.isFinite(monster.maxHitPoint) &&
+        monster.maxHitPoint >= 0 &&
+        typeof monster.status === 'string'
+      );
+    })
+  );
 }

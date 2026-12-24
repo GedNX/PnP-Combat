@@ -69,10 +69,10 @@
   --focus-width: 2px;
   --focus-offset: 3px;
   --transition-fast: 120ms ease-out;
-  --button-primary-bg: var(--primary);
-  --button-primary-hover: var(--primary-hover);
-  --button-primary-active: var(--active);
-  --button-primary-text: #211a10;
+  --button-primary-bg: #286b9f;
+  --button-primary-hover: #225d8b;
+  --button-primary-active: #1c4d74;
+  --button-primary-text: #fff;
   --button-secondary-bg: transparent;
   --button-secondary-text: var(--soft);
   --button-secondary-border: var(--outline);
@@ -184,6 +184,15 @@ body {
     background-color var(--transition-fast),
     border-color var(--transition-fast),
     color var(--transition-fast);
+}
+
+.btn.btn-icon {
+  flex: 0 0 var(--control-size);
+  width: var(--control-size);
+  min-width: var(--control-size);
+  height: var(--control-size);
+  min-height: var(--control-size);
+  padding: 0;
 }
 
 .btn-compact {
@@ -605,6 +614,22 @@ body {
   border: 1px solid var(--edge);
   border-radius: var(--radius-dialog);
   box-shadow: 0 20px 70px rgba(0, 0, 0, 0.45);
+}
+
+.import-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.import-dialog-header > div {
+  min-width: 0;
+}
+
+.import-dialog-header .eyebrow {
+  margin: 0 0 var(--space-1);
 }
 
 .import-dialog h2 {

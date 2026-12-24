@@ -1,0 +1,120 @@
+<div class="template-picker">
+  <span class="picker-label">Aus Kampfvorlage laden</span>
+  <button
+    class="btn btn-secondary btn-compact template-trigger"
+    type="button"
+    [disabled]="onFight()"
+    (click)="toggle()"
+    [attr.aria-expanded]="open()"
+    aria-haspopup="listbox"
+  >
+    Kampfvorlage auswählen …
+    <svg lucideChevronDown [size]="16" aria-hidden="true"></svg>
+  </button>
+  @if (feedback(); as message) {
+    <p class="template-feedback" role="status" aria-live="polite">
+      {{ message }}
+    </p>
+  }
+  @if (open()) {
+    <button
+      class="template-backdrop"
+      type="button"
+      aria-label="Kampfvorlagenauswahl schliessen"
+      (click)="close()"
+    ></button>
+    <div class="template-menu" role="listbox" aria-label="Kampfvorlagen">
+      <label class="template-search-field">
+        <span>Kampfvorlage suchen</span>
+        <input
+          class="template-search"
+          type="search"
+          placeholder="z. B. Verlassene Mine"
+          [value]="search()"
+          (input)="setSearch($event)"
+        />
+      </label>
+      @for (template of filteredTemplates(); track template.name) {
+        <button
+          class="template-item"
+          type="button"
+          role="option"
+          aria-selected="false"
+          (click)="requestLoad(template.name)"
+        >
+          <span>{{ template.name }}</span>
+          <small> {{ template.monsters.length }} Monster </small>
+        </button>
+      } @empty {
+        <p class="template-empty">
+          {{
+            search().trim()
+              ? "Keine passenden Kampfvorlagen."
+              : "Keine Kampfvorlagen gespeichert."
+          }}
+        </p>
+      }
+    </div>
+  }
+
+  <dialog
+    #loadConfirmationDialog
+    class="template-confirmation"
+    aria-labelledby="load-encounter-title"
+    aria-describedby="load-encounter-description"
+    (close)="onConfirmationClosed()"
+  >
+    @if (pendingLoad(); as pending) {
+      <p class="eyebrow">LADEVORSCHAU</p>
+      <h2 id="load-encounter-title">Kampfvorlage laden?</h2>
+      <p id="load-encounter-description">
+        Die bisherigen Monster werden durch die Monster dieser Vorlage ersetzt.
+        Spielerfiguren bleiben unverändert in der Kampfplanung.
+      </p>
+      <div class="preview-groups">
+        <section>
+          <h3>Entfernte Monster</h3>
+          @for (
+            participant of pending.preview?.removedParticipants ?? [];
+            track participant.id
+          ) {
+            <p>{{ participant.name }}</p>
+          } @empty {
+            <p>Keine bisherigen Monster.</p>
+          }
+        </section>
+        <section>
+          <h3>Hinzugefügte Monster</h3>
+          @for (
+            participant of pending.preview?.addedParticipants ?? [];
+            track participant.id
+          ) {
+            <p>
+              {{ participant.name }} · {{ participant.maxHitPoint }} TP
+              @if (participant.status) {
+                — {{ participant.status }}
+              }
+            </p>
+          }
+        </section>
+      </div>
+      <div class="confirmation-actions">
+        <button
+          class="btn btn-outline-secondary"
+          type="button"
+          (click)="cancelLoad()"
+        >
+          Abbrechen
+        </button>
+        <button
+          class="btn btn-primary"
+          type="button"
+          [disabled]="onFight()"
+          (click)="confirmLoad()"
+        >
+          Monster ersetzen
+        </button>
+      </div>
+    }
+  </dialog>
+</div>

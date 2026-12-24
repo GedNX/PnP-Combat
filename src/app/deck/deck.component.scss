@@ -29,16 +29,29 @@
   margin: 0;
 }
 .combat-end-notice {
+  position: relative;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
   margin: 0 0 var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-3)
+    calc(var(--space-4) + var(--control-size) + var(--space-2)) var(--space-3)
+    var(--space-4);
   border: 1px solid var(--monster-border);
   border-radius: var(--radius-card);
   color: var(--text);
   background: var(--surface);
+}
+.combat-end-notice > p,
+.combat-end-notice > .victory-content {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.combat-notice-dismiss {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
 }
 .combat-end-notice p {
   margin: 0;
@@ -160,12 +173,6 @@
   }
   .hero {
     gap: var(--space-3);
-  }
-  .victory-notice {
-    flex-wrap: wrap;
-  }
-  .victory-notice > button {
-    margin-left: auto;
   }
   .section-heading {
     flex-wrap: wrap;

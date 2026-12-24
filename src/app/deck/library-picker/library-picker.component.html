@@ -1,25 +1,42 @@
-<div class="saved-library">
-  <span class="library-label">Aus Bibliothek hinzufügen</span>
+<div class="saved-library" [class.monster-only]="mode() === 'monster'">
+  <span class="library-label">
+    {{
+      mode() === "monster" ? "Bibliotheksmonster" : "Aus Bibliothek hinzufügen"
+    }}
+  </span>
   <button
     class="btn btn-secondary btn-compact library-trigger"
     type="button"
+    [disabled]="onFight() && mode() === 'monster'"
     (click)="toggle()"
     [attr.aria-expanded]="open()"
     aria-haspopup="listbox"
   >
-    Teilnehmer auswählen …
+    {{
+      mode() === "monster"
+        ? selectedName() || "Monster auswählen …"
+        : "Teilnehmer auswählen …"
+    }}
     <svg lucideChevronDown [size]="16" aria-hidden="true"></svg>
   </button>
   @if (open()) {
     <button
       class="library-backdrop"
       type="button"
-      aria-label="Close participant selection"
+      aria-label="Auswahl schliessen"
       (click)="close()"
     ></button>
-    <div class="library-menu" role="listbox">
+    <div
+      class="library-menu"
+      role="listbox"
+      [attr.aria-label]="
+        mode() === 'monster' ? 'Bibliotheksmonster' : 'Teilnehmer'
+      "
+    >
       <label class="library-search-field">
-        <span>Teilnehmer suchen</span>
+        <span>{{
+          mode() === "monster" ? "Monster suchen" : "Teilnehmer suchen"
+        }}</span>
         <input
           class="library-search"
           type="search"
@@ -27,9 +44,16 @@
           [formField]="searchForm"
         />
       </label>
-      <div class="library-sort" role="group" aria-label="Teilnehmer sortieren">
+      <div
+        class="library-sort"
+        role="group"
+        [attr.aria-label]="
+          mode() === 'monster' ? 'Monster sortieren' : 'Teilnehmer sortieren'
+        "
+      >
         <span>Sortieren:</span>
         <button
+          type="button"
           [class.selected]="sort() === 'name'"
           [attr.aria-pressed]="sort() === 'name'"
           (click)="setSort('name')"
@@ -37,6 +61,7 @@
           Name {{ sortDirection("name") === "asc" ? "A–Z" : "Z–A" }}
         </button>
         <button
+          type="button"
           [class.selected]="sort() === 'hitPoints'"
           [attr.aria-pressed]="sort() === 'hitPoints'"
           (click)="setSort('hitPoints')"
@@ -47,60 +72,93 @@
           }}
         </button>
       </div>
-      <section>
-        <h3>Monster</h3>
-        @for (monster of filteredSavedMonsters(); track monster.name) {
-          <button
-            class="library-item"
-            (click)="choose('monster', monster.name)"
-          >
-            <span>{{ monster.name }}</span><small
-              >{{ monster.maxHitPoint }} TP</small
+      @if (mode() === "participants") {
+        <section>
+          <h3>Monster</h3>
+          @for (monster of filteredSavedMonsters(); track monster.name) {
+            <button
+              class="library-item"
+              type="button"
+              (click)="choose('monster', monster.name)"
             >
-          </button>
-        }
-        @if (!filteredSavedMonsters().length) {
-          <p class="library-empty">
-            {{
-              search().trim() ? "Keine Treffer." : "Keine Monster gespeichert."
-            }}
-          </p>
-        }
-      </section>
-      <section>
-        <h3>Spielerfiguren</h3>
-        @for (player of filteredSavedPlayers(); track player.name) {
-          <button
-            class="library-item"
-            [class.dead]="!player.isAlive"
-            [disabled]="!player.isAlive || isParticipatingPlayer(player)"
-            [attr.aria-label]="
-              !player.isAlive
-                ? player.name + ', tot'
-                : isParticipatingPlayer(player)
-                  ? player.name + ', bereits hinzugefügt'
-                  : player.name
-            "
-            (click)="choose('player', player.name)"
-          >
-            <span>{{ player.name }}</span>
-            @if (!player.isAlive) {
-              <small>Tot</small>
-            } @else if (isParticipatingPlayer(player)) {
-              <small>Bereits hinzugefügt</small>
-            }
-          </button>
-        }
-        @if (!filteredSavedPlayers().length) {
-          <p class="library-empty">
-            {{
-              search().trim()
-                ? "Keine Treffer."
-                : "Keine verfügbaren Spielerfiguren."
-            }}
-          </p>
-        }
-      </section>
+              <span>{{ monster.name }}</span><small
+                >{{ monster.maxHitPoint }} TP</small
+              >
+            </button>
+          }
+          @if (!filteredSavedMonsters().length) {
+            <p class="library-empty">
+              {{
+                search().trim()
+                  ? "Keine Treffer."
+                  : "Keine Monster gespeichert."
+              }}
+            </p>
+          }
+        </section>
+        <section>
+          <h3>Spielerfiguren</h3>
+          @for (player of filteredSavedPlayers(); track player.name) {
+            <button
+              class="library-item"
+              type="button"
+              [class.dead]="!player.isAlive"
+              [disabled]="!player.isAlive || isParticipatingPlayer(player)"
+              [attr.aria-label]="
+                !player.isAlive
+                  ? player.name + ', tot'
+                  : isParticipatingPlayer(player)
+                    ? player.name + ', bereits hinzugefügt'
+                    : player.name
+              "
+              (click)="choose('player', player.name)"
+            >
+              <span>{{ player.name }}</span>
+              @if (!player.isAlive) {
+                <small>Tot</small>
+              } @else if (isParticipatingPlayer(player)) {
+                <small>Bereits hinzugefügt</small>
+              }
+            </button>
+          }
+          @if (!filteredSavedPlayers().length) {
+            <p class="library-empty">
+              {{
+                search().trim()
+                  ? "Keine Treffer."
+                  : "Keine verfügbaren Spielerfiguren."
+              }}
+            </p>
+          }
+        </section>
+      } @else {
+        <section>
+          <h3>Monster</h3>
+          @for (monster of filteredSavedMonsters(); track monster.name) {
+            <button
+              class="library-item"
+              type="button"
+              role="option"
+              [class.selected]="selectedName() === monster.name"
+              [attr.aria-selected]="selectedName() === monster.name"
+              (click)="choose('monster', monster.name)"
+            >
+              <span>{{ monster.name }}</span><small
+                >{{ monster.maxHitPoint }} TP</small
+              >
+            </button>
+          }
+          @if (!filteredSavedMonsters().length) {
+            <p class="library-empty">
+              {{
+                search().trim()
+                  ? "Keine Treffer."
+                  : "Keine Monster gespeichert."
+              }}
+            </p>
+          }
+        </section>
+      }
     </div>
   }
 </div>

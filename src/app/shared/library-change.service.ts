@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import {
   Character,
+  EncounterTemplate,
   LibraryPreparationState,
   MonsterTemplate,
   PlayerTemplate,
@@ -15,7 +16,7 @@ import { LibraryEditingService } from './library-editing.service';
 import { normalizeLibraryName } from './library-rules';
 
 export interface Change {
-  entity: 'library' | 'participant' | 'death-lock';
+  entity: 'library' | 'participant' | 'template' | 'death-lock';
   identity: string;
   name: string;
   field: string;
@@ -48,11 +49,13 @@ export type LibraryCommand =
   | { type: 'delete-player'; name: string };
 
 export interface LibraryChangePlan {
-  source: 'editor' | 'import';
+  source: 'editor' | 'import' | 'participant';
   baseSnapshot: string;
   libraryChanges: Change[];
   participantChanges: Change[];
+  templateChanges: Change[];
   removedParticipants: ParticipantRef[];
+  addedParticipants: ParticipantRef[];
   addedLibraryEntries: LibraryEntryRef[];
   removedLibraryEntries: LibraryEntryRef[];
   nextState: LibraryPreparationState;
@@ -74,11 +77,15 @@ export type LibraryChangeResult<T> =
         | 'missing-state'
         | 'missing-entry'
         | 'ambiguous-entry'
+        | 'referenced-template'
         | 'invalid-import'
         | 'combat-active'
         | 'editing-closed'
+        | 'editing-active'
         | 'stale-plan'
         | 'save-failed';
+      relatedTemplates?: string[];
+      diagnostics?: string[];
     };
 
 @Injectable({ providedIn: 'root' })
@@ -92,8 +99,10 @@ export class LibraryChangeService {
 
   planLibraryChange(
     command: LibraryCommand,
+    source: 'editor' | 'participant' = 'editor',
+    participantToAdd?: Character,
   ): LibraryChangeResult<LibraryChangePlan> {
-    const guardError = this.getEditGuardError();
+    const guardError = this.getEditGuardError(source);
     if (guardError) return { ok: false, error: guardError };
     if (
       !command.name.trim() ||
@@ -107,7 +116,9 @@ export class LibraryChangeService {
     const state = snapshot.state;
     const libraryChanges: Change[] = [];
     const participantChanges: Change[] = [];
+    const templateChanges: Change[] = [];
     const removedParticipants: ParticipantRef[] = [];
+    const addedParticipants: ParticipantRef[] = [];
     const addedLibraryEntries: LibraryEntryRef[] = [];
     const removedLibraryEntries: LibraryEntryRef[] = [];
 
@@ -167,6 +178,31 @@ export class LibraryChangeService {
             });
           return updated;
         });
+        state.encounterTemplates = state.encounterTemplates.map((template) => {
+          let templateUpdated = false;
+          const monsters = template.monsters.map((encounterMonster, index) => {
+            if (
+              this.normalizeName(encounterMonster.name) !==
+                this.normalizeName(monster.name) ||
+              encounterMonster.maxHitPoint !== monster.maxHitPoint
+            )
+              return encounterMonster;
+            templateUpdated = true;
+            templateChanges.push({
+              entity: 'template',
+              identity: `${this.normalizeName(template.name)}:${index}`,
+              name: `${template.name} — ${encounterMonster.name} #${index + 1}`,
+              field: 'maxHitPoint',
+              oldValue: encounterMonster.maxHitPoint,
+              newValue: command.maxHitPoint,
+            });
+            return {
+              ...encounterMonster,
+              maxHitPoint: command.maxHitPoint,
+            };
+          });
+          return templateUpdated ? { ...template, monsters } : template;
+        });
       }
     } else {
       const deletingPlayer = command.type === 'delete-player';
@@ -180,6 +216,21 @@ export class LibraryChangeService {
       if (matches.length > 1) return { ok: false, error: 'ambiguous-entry' };
       const template = matches[0];
       const normalizedName = this.normalizeName(template.name);
+      if (!deletingPlayer) {
+        const relatedTemplates = state.encounterTemplates
+          .filter((encounterTemplate) =>
+            encounterTemplate.monsters.some(
+              (monster) => this.normalizeName(monster.name) === normalizedName,
+            ),
+          )
+          .map(({ name }) => name);
+        if (relatedTemplates.length > 0)
+          return {
+            ok: false,
+            error: 'referenced-template',
+            relatedTemplates,
+          };
+      }
       const matchingParticipants = state.preparation.filter(
         (character) =>
           character.isPlayer === deletingPlayer &&
@@ -234,17 +285,89 @@ export class LibraryChangeService {
       });
     }
 
+    if (participantToAdd) {
+      const addedParticipant = participantToAdd.clone();
+      state.preparation = [...state.preparation, addedParticipant];
+      addedParticipants.push(this.participantRef(addedParticipant));
+    }
+
     return {
       ok: true,
       value: this.deepFreeze({
-        source: 'editor',
+        source,
         baseSnapshot: snapshot.snapshot,
         libraryChanges,
         participantChanges,
+        templateChanges,
         removedParticipants,
+        addedParticipants,
         addedLibraryEntries,
         removedLibraryEntries,
         nextState: state,
+      }),
+    };
+  }
+
+  planParticipantAddition(
+    character: Character,
+  ): LibraryChangeResult<LibraryChangePlan | null> {
+    const guardError = this.getEditGuardError('participant');
+    if (guardError) return { ok: false, error: guardError };
+    if (character.isPlayer || character.maxHitPoint === null)
+      return { ok: true, value: null };
+    const snapshot = this.storage.loadLibraryPreparationSnapshot();
+    if (!snapshot) return { ok: false, error: 'missing-state' };
+    const existing = snapshot.state.monsters.find(
+      ({ name }) =>
+        this.normalizeName(name) === this.normalizeName(character.name),
+    );
+    if (existing)
+      return this.planLibraryChange(
+        {
+          type: 'update-monster-hit-points',
+          name: existing.name,
+          maxHitPoint: character.maxHitPoint,
+        },
+        'participant',
+        character,
+      );
+
+    const addedMonster = {
+      name: character.name.trim(),
+      maxHitPoint: character.maxHitPoint,
+    };
+    const addedCharacter = character.clone();
+    const libraryEntry: LibraryEntryRef = {
+      type: 'monster',
+      name: addedMonster.name,
+      value: { ...addedMonster },
+    };
+    return {
+      ok: true,
+      value: this.deepFreeze({
+        source: 'participant',
+        baseSnapshot: snapshot.snapshot,
+        libraryChanges: [
+          {
+            entity: 'library',
+            identity: this.normalizeName(addedMonster.name),
+            name: addedMonster.name,
+            field: 'entry',
+            oldValue: null,
+            newValue: { ...addedMonster },
+          },
+        ],
+        participantChanges: [],
+        templateChanges: [],
+        removedParticipants: [],
+        addedParticipants: [this.participantRef(addedCharacter)],
+        addedLibraryEntries: [libraryEntry],
+        removedLibraryEntries: [],
+        nextState: {
+          ...snapshot.state,
+          monsters: [...snapshot.state.monsters, addedMonster],
+          preparation: [...snapshot.state.preparation, addedCharacter],
+        },
       }),
     };
   }
@@ -256,7 +379,14 @@ export class LibraryChangeService {
     if (this.combat.isCombatActive())
       return { ok: false, error: 'combat-active' };
     const incoming = this.library.parseImport(content);
-    if (!incoming) return { ok: false, error: 'invalid-import' };
+    if (!incoming)
+      return {
+        ok: false,
+        error: 'invalid-import',
+        diagnostics: this.library.lastImportParseError
+          ? [this.library.lastImportParseError]
+          : undefined,
+      };
     const snapshot = this.storage.loadLibraryPreparationSnapshot();
     if (!snapshot) return { ok: false, error: 'missing-state' };
 
@@ -296,9 +426,63 @@ export class LibraryChangeService {
     )
       return { ok: false, error: 'invalid-import' };
 
+    const templateChanges: Change[] = [];
+    let templates =
+      incoming.encounterTemplates === null
+        ? state.encounterTemplates.map((template) =>
+            this.cloneEncounterTemplate(template),
+          )
+        : this.mergeEncounterTemplates(
+            state.encounterTemplates,
+            incoming.encounterTemplates,
+            mode,
+          );
+    const targetMonsterNames = new Set(
+      monsters.map(({ name }) => this.normalizeName(name)),
+    );
+    const templateDiagnostics = [...incoming.templateDiagnostics];
+    const reportedReferences = new Set<string>();
+    incoming.templateRows.forEach((row) => {
+      row.monsterNames.forEach((name) => {
+        if (targetMonsterNames.has(this.normalizeName(name))) return;
+        const key = `${this.normalizeName(row.name ?? '')}:${this.normalizeName(name)}`;
+        reportedReferences.add(key);
+        templateDiagnostics.push(
+          `Zeile ${row.line}: Vorlage ${row.name ? `„${row.name}“` : `in Zeile ${row.line}`} verweist auf das fehlende Bibliotheksmonster „${name}“.`,
+        );
+      });
+    });
+    templates.forEach((template) => {
+      template.monsters.forEach((monster) => {
+        if (targetMonsterNames.has(this.normalizeName(monster.name))) return;
+        const key = `${this.normalizeName(template.name)}:${this.normalizeName(monster.name)}`;
+        if (reportedReferences.has(key)) return;
+        templateDiagnostics.push(
+          `Vorlage „${template.name}“ verweist auf das fehlende Bibliotheksmonster „${monster.name}“.`,
+        );
+      });
+    });
+    if (templateDiagnostics.length > 0)
+      return {
+        ok: false,
+        error: 'invalid-import',
+        diagnostics: [...new Set(templateDiagnostics)],
+      };
+
+    templates = this.updateInheritedTemplateHitPoints(
+      state.encounterTemplates,
+      oldMonsters,
+      monsters,
+      templates,
+    );
+    templateChanges.push(
+      ...this.templateDiffs(state.encounterTemplates, templates),
+    );
+
     const libraryChanges: Change[] = [];
     const participantChanges: Change[] = [];
     const removedParticipants: ParticipantRef[] = [];
+    const addedParticipants: ParticipantRef[] = [];
     const addedLibraryEntries: LibraryEntryRef[] = [];
     const removedLibraryEntries: LibraryEntryRef[] = [];
     this.addLibraryDiffs(
@@ -440,6 +624,7 @@ export class LibraryChangeService {
     });
     state.monsters = monsters;
     state.players = players;
+    state.encounterTemplates = templates;
 
     return {
       ok: true,
@@ -448,7 +633,9 @@ export class LibraryChangeService {
         baseSnapshot: snapshot.snapshot,
         libraryChanges,
         participantChanges,
+        templateChanges,
         removedParticipants,
+        addedParticipants,
         addedLibraryEntries,
         removedLibraryEntries,
         nextState: state,
@@ -463,6 +650,8 @@ export class LibraryChangeService {
       return { ok: false, error: 'combat-active' };
     if (plan.source === 'editor' && !this.libraryEditing.isEditing())
       return { ok: false, error: 'editing-closed' };
+    if (plan.source === 'participant' && this.libraryEditing.isEditing())
+      return { ok: false, error: 'editing-active' };
     if (
       !this.storage.saveLibraryPreparationState(
         plan.nextState,
@@ -484,7 +673,9 @@ export class LibraryChangeService {
         source: plan.source,
         libraryChanges: plan.libraryChanges,
         participantChanges: plan.participantChanges,
+        templateChanges: plan.templateChanges,
         removedParticipants: plan.removedParticipants,
+        addedParticipants: plan.addedParticipants,
         addedLibraryEntries: plan.addedLibraryEntries,
         removedLibraryEntries: plan.removedLibraryEntries,
         state: plan.nextState,
@@ -507,9 +698,14 @@ export class LibraryChangeService {
     return normalizeLibraryName(name);
   }
 
-  private getEditGuardError(): 'combat-active' | 'editing-closed' | null {
+  private getEditGuardError(
+    source: 'editor' | 'participant',
+  ): 'combat-active' | 'editing-closed' | 'editing-active' | null {
     if (this.combat.isCombatActive()) return 'combat-active';
-    if (!this.libraryEditing.isEditing()) return 'editing-closed';
+    if (source === 'editor' && !this.libraryEditing.isEditing())
+      return 'editing-closed';
+    if (source === 'participant' && this.libraryEditing.isEditing())
+      return 'editing-active';
     return null;
   }
 
@@ -538,6 +734,144 @@ export class LibraryChangeService {
         result[index] = { ...entry, name: result[index].name } as T;
     });
     return result;
+  }
+
+  private mergeEncounterTemplates(
+    current: EncounterTemplate[],
+    incoming: EncounterTemplate[],
+    mode: LibraryImportMode,
+  ): EncounterTemplate[] {
+    if (mode === 'replace')
+      return incoming.map((template) => this.cloneEncounterTemplate(template));
+    const result = current.map((template) =>
+      this.cloneEncounterTemplate(template),
+    );
+    const indices = new Map(
+      result.map((template, index) => [
+        this.normalizeName(template.name),
+        index,
+      ]),
+    );
+    incoming.forEach((template) => {
+      const key = this.normalizeName(template.name);
+      const index = indices.get(key);
+      if (index === undefined) {
+        indices.set(key, result.length);
+        result.push(this.cloneEncounterTemplate(template));
+      } else if (mode === 'overwrite')
+        result[index] = {
+          ...this.cloneEncounterTemplate(template),
+          name: result[index].name,
+        };
+    });
+    return result;
+  }
+
+  private updateInheritedTemplateHitPoints(
+    currentTemplates: EncounterTemplate[],
+    oldMonsters: MonsterTemplate[],
+    newMonsters: MonsterTemplate[],
+    templates: EncounterTemplate[],
+  ): EncounterTemplate[] {
+    const oldByName = new Map(
+      oldMonsters.map((monster) => [this.normalizeName(monster.name), monster]),
+    );
+    const newByName = new Map(
+      newMonsters.map((monster) => [this.normalizeName(monster.name), monster]),
+    );
+    return templates.map((template) => {
+      const previous = currentTemplates.find(
+        ({ name }) =>
+          this.normalizeName(name) === this.normalizeName(template.name),
+      );
+      return {
+        ...template,
+        monsters: template.monsters.map((monster, index) => {
+          const currentMonster = oldByName.get(
+            this.normalizeName(monster.name),
+          );
+          const nextMonster = newByName.get(this.normalizeName(monster.name));
+          const previousInstance = previous?.monsters[index];
+          const value = previousInstance ?? monster;
+          return currentMonster &&
+            nextMonster &&
+            currentMonster.maxHitPoint !== nextMonster.maxHitPoint &&
+            value.maxHitPoint === currentMonster.maxHitPoint
+            ? { ...monster, maxHitPoint: nextMonster.maxHitPoint }
+            : { ...monster };
+        }),
+      };
+    });
+  }
+
+  private templateDiffs(
+    previous: EncounterTemplate[],
+    next: EncounterTemplate[],
+  ): Change[] {
+    const changes: Change[] = [];
+    const nextByName = new Map(
+      next.map((template) => [this.normalizeName(template.name), template]),
+    );
+    const previousByName = new Map(
+      previous.map((template) => [this.normalizeName(template.name), template]),
+    );
+    previous.forEach((template) => {
+      const key = this.normalizeName(template.name);
+      const updated = nextByName.get(key);
+      if (!updated) {
+        changes.push({
+          entity: 'template',
+          identity: key,
+          name: template.name,
+          field: 'entry',
+          oldValue: this.cloneEncounterTemplate(template),
+          newValue: null,
+        });
+        return;
+      }
+      if (template.name !== updated.name)
+        changes.push({
+          entity: 'template',
+          identity: key,
+          name: template.name,
+          field: 'name',
+          oldValue: template.name,
+          newValue: updated.name,
+        });
+      if (
+        JSON.stringify(template.monsters) !== JSON.stringify(updated.monsters)
+      )
+        changes.push({
+          entity: 'template',
+          identity: key,
+          name: template.name,
+          field: 'monsters',
+          oldValue: template.monsters.map((monster) => ({ ...monster })),
+          newValue: updated.monsters.map((monster) => ({ ...monster })),
+        });
+    });
+    next.forEach((template) => {
+      const key = this.normalizeName(template.name);
+      if (previousByName.has(key)) return;
+      changes.push({
+        entity: 'template',
+        identity: key,
+        name: template.name,
+        field: 'entry',
+        oldValue: null,
+        newValue: this.cloneEncounterTemplate(template),
+      });
+    });
+    return changes;
+  }
+
+  private cloneEncounterTemplate(
+    template: EncounterTemplate,
+  ): EncounterTemplate {
+    return {
+      name: template.name,
+      monsters: template.monsters.map((monster) => ({ ...monster })),
+    };
   }
 
   private addLibraryDiffs<T extends MonsterTemplate | PlayerTemplate>(

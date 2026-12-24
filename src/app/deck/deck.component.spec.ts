@@ -46,6 +46,121 @@ describe('DeckComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('opens and closes the encounter-template manager', async () => {
+    await createComponent();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const templatesButton = element.querySelector<HTMLButtonElement>(
+      '.participant-library-actions [aria-label="Kampfvorlagen verwalten"]',
+    );
+    expect(templatesButton?.disabled).toBe(false);
+    expect(
+      templatesButton?.querySelector('svg')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+    templatesButton?.click();
+    fixture.detectChanges();
+    expect(
+      element.querySelector('app-encounter-templates dialog'),
+    ).not.toBeNull();
+
+    const closeButton = Array.from(
+      element.querySelectorAll<HTMLButtonElement>(
+        'app-encounter-templates button',
+      ),
+    ).find((button) => button.getAttribute('aria-label') === 'Schliessen');
+    expect(closeButton?.closest('header')).not.toBeNull();
+    expect(
+      closeButton?.querySelector('svg[aria-hidden="true"]'),
+    ).not.toBeNull();
+    closeButton?.click();
+    fixture.detectChanges();
+    expect(element.querySelector('app-encounter-templates')).toBeNull();
+  });
+
+  it('keeps the encounter-template manager unavailable during combat', async () => {
+    localStorage.setItem('pnp-combat-active', 'true');
+    await createComponent();
+
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('.add-panel-toggle')?.click();
+    fixture.detectChanges();
+    const templatesButton = element.querySelector<HTMLButtonElement>(
+      '.participant-library-actions [aria-label="Kampfvorlagen verwalten"]',
+    );
+
+    expect(templatesButton?.disabled).toBe(true);
+    templatesButton?.click();
+    fixture.detectChanges();
+    expect(element.querySelector('app-encounter-templates')).toBeNull();
+  });
+
+  it('closes the combat participant form from its top-right icon', async () => {
+    localStorage.setItem('pnp-combat-active', 'true');
+    await createComponent();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const openButton =
+      element.querySelector<HTMLButtonElement>('.add-panel-toggle');
+    openButton?.click();
+    fixture.detectChanges();
+
+    const panel = element.querySelector('#combat-add-panel');
+    const closeButton = panel?.querySelector<HTMLButtonElement>('.setup-close');
+    expect(closeButton?.getAttribute('aria-label')).toBe(
+      'Teilnehmerformular schliessen',
+    );
+    expect(closeButton?.closest('header')).not.toBeNull();
+    expect(
+      closeButton?.querySelector('svg[aria-hidden="true"]'),
+    ).not.toBeNull();
+    expect(element.querySelector('.add-panel-toggle')).toBeNull();
+
+    closeButton?.click();
+    fixture.detectChanges();
+    expect(element.querySelector('#combat-add-panel')).toBeNull();
+    expect(element.querySelector('.add-panel-toggle')).not.toBeNull();
+  });
+
+  it('shows icon dismiss actions in the top-right of combat notices', async () => {
+    await createComponent();
+    const characterService = TestBed.inject(CharacterService);
+    characterService.allMonstersDeadNotice.set(true);
+    characterService.automaticCombatEndNotice.set({
+      name: 'Goblin',
+      reason: 'Es gibt keine zugfähige Figur mehr.',
+      removedParticipantCount: 1,
+      allMonstersDead: false,
+    });
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const allDeadClose = element.querySelector<HTMLButtonElement>(
+      '.all-monsters-dead-notice .combat-notice-dismiss',
+    );
+    const combatEndClose = element.querySelector<HTMLButtonElement>(
+      '.combat-end-notice:not(.all-monsters-dead-notice) .combat-notice-dismiss',
+    );
+    expect(allDeadClose?.getAttribute('aria-label')).toBe(
+      'Meldung über tote Monster schliessen',
+    );
+    expect(combatEndClose?.getAttribute('aria-label')).toBe(
+      'Kampfendmeldung schliessen',
+    );
+    for (const closeButton of [allDeadClose, combatEndClose]) {
+      expect(closeButton?.classList).toContain('btn-icon');
+      expect(
+        closeButton?.querySelector('svg[aria-hidden="true"]'),
+      ).not.toBeNull();
+      expect(closeButton?.textContent?.trim()).toBe('');
+    }
+
+    allDeadClose?.click();
+    combatEndClose?.click();
+    fixture.detectChanges();
+    expect(characterService.allMonstersDeadNotice()).toBe(false);
+    expect(characterService.automaticCombatEndNotice()).toBeNull();
+  });
+
   it('uses the shared secondary button style for the display window action', async () => {
     await createComponent();
 
@@ -77,19 +192,11 @@ describe('DeckComponent', () => {
     await createComponent();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(
-      Array.from(element.querySelectorAll('.header-actions button')).some(
-        (button) => button.textContent?.trim() === 'Bibliothek bearbeiten',
-      ),
-    ).toBe(false);
-    element
-      .querySelector('.library-panel-toggle')
-      ?.dispatchEvent(new Event('click'));
-    fixture.detectChanges();
-    const openEditor = Array.from(
-      element.querySelectorAll<HTMLButtonElement>('.library-content button'),
-    ).find((button) => button.textContent?.trim() === 'Bibliothek bearbeiten');
+    const openEditor = element.querySelector<HTMLButtonElement>(
+      '.library-picker-actions [aria-label="Bibliothek bearbeiten"]',
+    );
     expect(openEditor).toBeTruthy();
+    expect(openEditor?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     openEditor!.click();
     fixture.detectChanges();
     expect(element.querySelector('.library-editor-dialog')).not.toBeNull();
@@ -105,6 +212,23 @@ describe('DeckComponent', () => {
       ),
     ).toBe(false);
     expect(localStorage.getItem('pnp-combat-active')).not.toBe('true');
+  });
+
+  it('keeps the library editor unavailable during combat', async () => {
+    localStorage.setItem('pnp-combat-active', 'true');
+    await createComponent();
+
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('.add-panel-toggle')?.click();
+    fixture.detectChanges();
+    const editButton = element.querySelector<HTMLButtonElement>(
+      '.library-picker-actions [aria-label="Bibliothek bearbeiten"]',
+    );
+
+    expect(editButton?.disabled).toBe(true);
+    editButton?.click();
+    fixture.detectChanges();
+    expect(element.querySelector('.library-editor-dialog')).toBeNull();
   });
 
   it('offers an automatic combat-end retry after a storage failure', async () => {

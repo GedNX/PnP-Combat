@@ -12,9 +12,9 @@
     <div id="library-content" class="library-content">
       <section class="library-section">
         <p class="muted">Teilnehmerdaten exportieren oder importieren.</p>
-        @if (characterService.isCombatActive()) {
+        @if (transferLocked()) {
           <p class="import-error">
-            Importe sind während eines Kampfes gesperrt.
+            Import und Export sind während eines Kampfes gesperrt.
           </p>
         }
         @if (demoNotice(); as notice) {
@@ -24,31 +24,23 @@
           <div>
             <button
               class="btn btn-ghost library-action"
+              [disabled]="transferLocked()"
               (click)="exportLibrary()"
             >
               <svg lucideUpload [size]="16" aria-hidden="true"></svg>Exportieren
             </button>
             <button
               class="btn btn-ghost library-action"
-              [disabled]="characterService.isCombatActive()"
+              [disabled]="transferLocked()"
               (click)="openImport()"
             >
               <svg lucideDownload [size]="16" aria-hidden="true"></svg
               >Importieren
             </button>
-            @if (!onFight()) {
-              <button
-                class="btn btn-ghost library-action"
-                type="button"
-                (click)="editRequested.emit()"
-              >
-                Bibliothek bearbeiten
-              </button>
-            }
             <button
               class="btn btn-ghost library-action"
               type="button"
-              [disabled]="characterService.isCombatActive() || onFight()"
+              [disabled]="transferLocked()"
               (click)="openDemoDialog()"
             >
               Demo-Daten erstellen
@@ -107,18 +99,38 @@
       aria-modal="true"
       aria-labelledby="library-export-title"
     >
-      <p class="eyebrow">BIBLIOTHEK EXPORTIEREN</p>
-      <h2 id="library-export-title">
-        {{ exportFormat() === "yaml" ? "YAML" : "JSON" }} kopieren
-      </h2>
+      <header class="import-dialog-header">
+        <div>
+          <p class="eyebrow">BIBLIOTHEK EXPORTIEREN</p>
+          <h2 id="library-export-title">
+            {{ exportFormat() === "yaml" ? "YAML" : "JSON" }} kopieren
+          </h2>
+        </div>
+        <button
+          class="btn btn-outline-secondary btn-icon"
+          type="button"
+          aria-label="Exportfenster schliessen"
+          title="Exportfenster schliessen"
+          (click)="exportOpen.set(false)"
+        >
+          <svg lucideX [size]="18" aria-hidden="true"></svg>
+        </button>
+      </header>
       <p class="import-help">
-        Kopiere den Inhalt und speichere ihn an einem sicheren Ort.
+        Kopiere den Inhalt und speichere ihn an einem sicheren Ort. Bibliothek
+        und Kampfvorlagen sind enthalten.
       </p>
+      @if (transferLocked()) {
+        <p class="import-error" role="alert">
+          Bibliotheksexport ist während eines Kampfes gesperrt.
+        </p>
+      }
       <div class="format-switch" role="group" aria-label="Exportformat">
         <button
           class="btn btn-secondary btn-compact"
           [class.selected]="exportFormat() === 'yaml'"
           [attr.aria-pressed]="exportFormat() === 'yaml'"
+          [disabled]="transferLocked()"
           (click)="setExportFormat('yaml')"
         >
           YAML
@@ -127,6 +139,7 @@
           class="btn btn-secondary btn-compact"
           [class.selected]="exportFormat() === 'json'"
           [attr.aria-pressed]="exportFormat() === 'json'"
+          [disabled]="transferLocked()"
           (click)="setExportFormat('json')"
         >
           JSON
@@ -138,14 +151,10 @@
           class="json-text"
           rows="12"
           readonly
-          [value]="importJson()"
+          [disabled]="transferLocked()"
+          [value]="transferLocked() ? '' : importJson()"
         ></textarea>
       </label>
-      <div class="dialog-actions">
-        <button class="btn btn-secondary" (click)="exportOpen.set(false)">
-          Schließen
-        </button>
-      </div>
     </div>
   </div>
 }
@@ -163,6 +172,11 @@
         Füge hier den zuvor exportierten Text ein. Das Format wird automatisch
         erkannt.
       </p>
+      @if (transferLocked()) {
+        <p class="import-error" role="alert">
+          Bibliotheksimport ist während eines Kampfes gesperrt.
+        </p>
+      }
       <label class="json-field">
         <span>Importdaten (JSON oder YAML)</span>
         <textarea
@@ -181,21 +195,18 @@
         </p>
       }
       <div class="import-options">
-        <button
-          [disabled]="characterService.isCombatActive()"
-          (click)="confirmImport('add')"
-        >
+        <button [disabled]="transferLocked()" (click)="confirmImport('add')">
           <strong>Hinzufügen</strong><small>Bestehende Einträge behalten</small>
         </button>
         <button
-          [disabled]="characterService.isCombatActive()"
+          [disabled]="transferLocked()"
           (click)="confirmImport('overwrite')"
         >
           <strong>Hinzufügen und überschreiben</strong
           ><small>Gleiche Namen werden aktualisiert</small>
         </button>
         <button
-          [disabled]="characterService.isCombatActive()"
+          [disabled]="transferLocked()"
           (click)="confirmImport('replace')"
         >
           <strong>Ersetzen</strong
@@ -217,8 +228,21 @@
         aria-modal="true"
         aria-labelledby="import-report-title"
       >
-        <p class="eyebrow">BIBLIOTHEK IMPORTIEREN</p>
-        <h2 id="import-report-title">Import abgeschlossen</h2>
+        <header class="import-dialog-header">
+          <div>
+            <p class="eyebrow">BIBLIOTHEK IMPORTIEREN</p>
+            <h2 id="import-report-title">Import abgeschlossen</h2>
+          </div>
+          <button
+            class="btn btn-outline-secondary btn-icon"
+            type="button"
+            aria-label="Importbericht schliessen"
+            title="Importbericht schliessen"
+            (click)="closeReport()"
+          >
+            <svg lucideX [size]="18" aria-hidden="true"></svg>
+          </button>
+        </header>
         @if (hasReportChanges(report)) {
           @if (report.addedLibraryEntries.length > 0) {
             <h3>Hinzugefügte Bibliothekseinträge</h3>
@@ -266,6 +290,22 @@
               }
             </ul>
           }
+          @if (report.addedParticipants.length > 0) {
+            <h3>Hinzugefügte vorbereitete Teilnehmer</h3>
+            <ul>
+              @for (
+                participant of report.addedParticipants;
+                track participant.id
+              ) {
+                <li>
+                  {{ participant.name }}
+                  @if (participant.monsterNumber !== null) {
+                    (Monster #{{ participant.monsterNumber }})
+                  }
+                </li>
+              }
+            </ul>
+          }
           @if (report.removedParticipants.length > 0) {
             <h3>Entfernte vorbereitete Teilnehmer</h3>
             <ul>
@@ -282,19 +322,43 @@
               }
             </ul>
           }
+          @if (templateAdds(report).length > 0) {
+            <h3>Hinzugefügte Vorlagen</h3>
+            <ul>
+              @for (change of templateAdds(report); track $index) {
+                <li>{{ describeTemplate(change.newValue) }}</li>
+              }
+            </ul>
+          }
+          @if (templateRemovals(report).length > 0) {
+            <h3>Entfernte Vorlagen</h3>
+            <ul>
+              @for (change of templateRemovals(report); track $index) {
+                <li>{{ describeTemplate(change.oldValue) }}</li>
+              }
+            </ul>
+          }
+          @if (templateUpdates(report).length > 0) {
+            <h3>Aktualisierte Vorlagen</h3>
+            <ul>
+              @for (change of templateUpdates(report); track $index) {
+                <li>
+                  {{ change.name }} · {{ fieldLabel(change.field) }}:
+                  {{ displayValue(change.oldValue) }} →
+                  {{ displayValue(change.newValue) }}
+                </li>
+              }
+            </ul>
+          }
           @if (hasNameLockChanges(report)) {
             <p>Versteckte Todesnamensperren wurden ebenfalls aktualisiert.</p>
           }
         } @else {
           <p>
-            Der Import hat keine Bibliothekseinträge oder Teilnehmer geändert.
+            Der Import hat keine Bibliothekseinträge, Teilnehmer oder Vorlagen
+            geändert.
           </p>
         }
-        <div class="dialog-actions">
-          <button class="btn btn-secondary" (click)="closeReport()">
-            Schliessen
-          </button>
-        </div>
       </section>
     </div>
   }

@@ -95,6 +95,8 @@ describe('LibraryEditorComponent', () => {
   it('shows immutable names and death state without editing controls for players', async () => {
     await createEditor();
 
+    expect(element().querySelector('.dialog-notification-slot')).toBeNull();
+    expect(element().querySelector('dialog app-notification')).not.toBeNull();
     expect(element().textContent).toContain('Ogre');
     expect(element().textContent).toContain('Ada');
     expect(element().textContent).toContain('Verstorben');
@@ -104,7 +106,39 @@ describe('LibraryEditorComponent', () => {
     ).toHaveLength(0);
   });
 
-  it('previews all participant HP changes and cancel leaves the shared state unchanged', async () => {
+  it('closes from the top-right icon in the editor header', async () => {
+    await createEditor();
+    const closeButton = button('Bibliothekseditor schliessen');
+
+    expect(closeButton.closest('header')).not.toBeNull();
+    expect(closeButton.classList).toContain('btn-icon');
+    expect(closeButton.getAttribute('title')).toBe(
+      'Bibliothekseditor schliessen',
+    );
+    expect(closeButton.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    expect(closeButton.textContent?.trim()).toBe('');
+
+    closeButton.click();
+    fixture.detectChanges();
+    expect(element().querySelector('dialog')?.hasAttribute('open')).toBe(false);
+  });
+
+  it('previews participant and template HP changes and cancel leaves state unchanged', async () => {
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        encounterTemplates: [
+          {
+            name: 'Lower Hall',
+            monsters: [
+              { name: 'OGRE', maxHitPoint: 10, status: 'Guard' },
+              { name: 'Ogre', maxHitPoint: 15, status: 'Wounded' },
+            ],
+          },
+        ],
+      }),
+    ).toBe(true);
     await createEditor();
     button('Bearbeiten').click();
     fixture.detectChanges();
@@ -121,6 +155,7 @@ describe('LibraryEditorComponent', () => {
     fixture.detectChanges();
 
     expect(element().textContent).toContain('Änderungen übernehmen?');
+    expect(element().textContent).toContain('Lower Hall — OGRE #1');
     expect(element().textContent).toContain('10');
     expect(element().textContent).toContain('20');
 
@@ -131,9 +166,30 @@ describe('LibraryEditorComponent', () => {
       { name: 'Ogre', maxHitPoint: 10 },
     ]);
     expect(storage.loadCurrentCharacters(false)[0].maxHitPoint).toBe(10);
+    expect(
+      storage.loadLibraryPreparationState()?.encounterTemplates[0].monsters,
+    ).toEqual([
+      { name: 'OGRE', maxHitPoint: 10, status: 'Guard' },
+      { name: 'Ogre', maxHitPoint: 15, status: 'Wounded' },
+    ]);
   });
 
   it('commits the HP edit after confirmation and preserves individual current HP', async () => {
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        encounterTemplates: [
+          {
+            name: 'Lower Hall',
+            monsters: [
+              { name: 'Ogre', maxHitPoint: 10, status: 'Guard' },
+              { name: 'Ogre', maxHitPoint: 15, status: 'Wounded' },
+            ],
+          },
+        ],
+      }),
+    ).toBe(true);
     await createEditor();
     button('Bearbeiten').click();
     fixture.detectChanges();
@@ -157,7 +213,78 @@ describe('LibraryEditorComponent', () => {
       maxHitPoint: 20,
       currentHitPoint: 8,
     });
-    expect(element().textContent).toContain('Ogre wurde aktualisiert.');
+    expect(
+      storage.loadLibraryPreparationState()?.encounterTemplates[0].monsters,
+    ).toEqual([
+      { name: 'Ogre', maxHitPoint: 20, status: 'Guard' },
+      { name: 'Ogre', maxHitPoint: 15, status: 'Wounded' },
+    ]);
+    expect(element().querySelector('[role="status"]')?.textContent).toContain(
+      'Ogre wurde aktualisiert.',
+    );
+  });
+
+  it('requests confirmation when only template default HP values are affected', async () => {
+    expect(storage.savePreparation([])).toBe(true);
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        encounterTemplates: [
+          {
+            name: 'Lair',
+            monsters: [{ name: 'Ogre', maxHitPoint: 10, status: 'Guard' }],
+          },
+        ],
+      }),
+    ).toBe(true);
+    await createEditor();
+    button('Bearbeiten').click();
+    fixture.detectChanges();
+    const input = element().querySelector(
+      'input[type="number"]',
+    ) as HTMLInputElement;
+    input.value = '12';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    element()
+      .querySelector('.hit-point-form')
+      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('Änderungen übernehmen?');
+    expect(element().textContent).toContain('Lair — Ogre #1');
+    expect(element().textContent).toContain('10');
+    expect(element().textContent).toContain('12');
+    expect(storage.loadLibrary().monsters[0].maxHitPoint).toBe(10);
+  });
+
+  it('names templates that prevent deleting a referenced monster', async () => {
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        encounterTemplates: [
+          {
+            name: 'Lair',
+            monsters: [{ name: 'Ogre', maxHitPoint: 10, status: '' }],
+          },
+        ],
+      }),
+    ).toBe(true);
+    await createEditor();
+
+    button('Ogre löschen').click();
+    fixture.detectChanges();
+
+    expect(element().textContent).toContain('Lair');
+    expect(element().textContent).toContain(
+      'wird noch in folgenden Vorlagen verwendet',
+    );
+    expect(element().querySelector('.change-preview')).toBeNull();
+    expect(storage.loadLibrary().monsters).toEqual([
+      { name: 'Ogre', maxHitPoint: 10 },
+    ]);
   });
 
   it('previews and deletes prepared participants, retaining a dead-player name lock', async () => {

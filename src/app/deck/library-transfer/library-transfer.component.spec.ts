@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Character } from '../../model/character.model';
 import { CharacterService } from '../../shared/character.service';
+import { CharacterStorageService } from '../../shared/character-storage.service';
+import { NotificationService } from '../../shared/notification.service';
 import { LibraryTransferComponent } from './library-transfer.component';
 
 describe('LibraryTransferComponent', () => {
@@ -20,26 +22,7 @@ describe('LibraryTransferComponent', () => {
 
   afterEach(() => localStorage.clear());
 
-  it('offers the editor in the expanded library section', () => {
-    const editRequested = vi.fn();
-    fixture.componentInstance.editRequested.subscribe(editRequested);
-    const element = fixture.nativeElement as HTMLElement;
-    element
-      .querySelector('.library-panel-toggle')
-      ?.dispatchEvent(new Event('click'));
-    fixture.detectChanges();
-
-    const editButton = Array.from(
-      element.querySelectorAll<HTMLButtonElement>('.library-content button'),
-    ).find((button) => button.textContent?.trim() === 'Bibliothek bearbeiten');
-    expect(editButton).toBeTruthy();
-    editButton!.click();
-    expect(editRequested).toHaveBeenCalledOnce();
-  });
-
-  it('hides the editor action during combat', () => {
-    fixture.componentRef.setInput('onFight', true);
-    fixture.detectChanges();
+  it('keeps library editing out of the expanded transfer section', () => {
     const element = fixture.nativeElement as HTMLElement;
     element
       .querySelector('.library-panel-toggle')
@@ -51,12 +34,53 @@ describe('LibraryTransferComponent', () => {
         (button) => button.textContent?.trim() === 'Bibliothek bearbeiten',
       ),
     ).toBe(false);
+  });
+
+  it('locks transfer actions during combat', () => {
+    fixture.componentRef.setInput('onFight', true);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    element
+      .querySelector('.library-panel-toggle')
+      ?.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+
     expect(
       Array.from(
         element.querySelectorAll<HTMLButtonElement>('.library-content button'),
       ).find((button) => button.textContent?.includes('Demo-Daten erstellen'))
         ?.disabled,
     ).toBe(true);
+  });
+
+  it('closes the export dialog from its header icon', () => {
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('.library-panel-toggle')?.click();
+    fixture.detectChanges();
+    Array.from(element.querySelectorAll<HTMLButtonElement>('button'))
+      .find((button) => button.textContent?.includes('Exportieren'))
+      ?.click();
+    fixture.detectChanges();
+
+    const dialog = element.querySelector(
+      '[aria-labelledby="library-export-title"]',
+    );
+    const closeButton = dialog?.querySelector<HTMLButtonElement>(
+      '[aria-label="Exportfenster schliessen"]',
+    );
+    expect(closeButton?.closest('header')).not.toBeNull();
+    expect(closeButton?.classList).toContain('btn-icon');
+    expect(closeButton?.getAttribute('title')).toBe('Exportfenster schliessen');
+    expect(
+      closeButton?.querySelector('svg[aria-hidden="true"]'),
+    ).not.toBeNull();
+    expect(closeButton?.textContent?.trim()).toBe('');
+
+    closeButton?.click();
+    fixture.detectChanges();
+    expect(
+      element.querySelector('[aria-labelledby="library-export-title"]'),
+    ).toBeNull();
   });
 
   it('offers the three demo-data variants and reports successful creation', () => {
@@ -80,7 +104,7 @@ describe('LibraryTransferComponent', () => {
     fixture.detectChanges();
 
     expect(element.querySelector('[aria-labelledby="demo-title"]')).toBeNull();
-    expect(element.querySelector('[role="status"]')?.textContent).toContain(
+    expect(TestBed.inject(NotificationService).message()).toContain(
       '3 Spielerfiguren und 3 Monster',
     );
     expect(characterService.savedMonsters()).toHaveLength(3);
@@ -177,7 +201,7 @@ describe('LibraryTransferComponent', () => {
       'library-import-error',
     );
     expect(element.querySelector('.import-error')?.textContent).toContain(
-      'ungültig',
+      'Syntaxfehler in Zeile 1',
     );
 
     textarea.value = JSON.stringify({
@@ -198,18 +222,41 @@ describe('LibraryTransferComponent', () => {
     expect(element.querySelector('[role="dialog"]')?.textContent).toContain(
       'Ork',
     );
+    expect(TestBed.inject(NotificationService).message()).toBe(
+      'Import abgeschlossen.',
+    );
     expect(characterService.savedMonsters()).toEqual([
       { name: 'Ork', maxHitPoint: 8 },
     ]);
-    Array.from(element.querySelectorAll('button'))
-      .find((button) => button.textContent?.trim() === 'Schliessen')
-      ?.click();
+    const reportClose = element.querySelector<HTMLButtonElement>(
+      '[aria-labelledby="import-report-title"] [aria-label="Importbericht schliessen"]',
+    );
+    expect(reportClose?.closest('header')).not.toBeNull();
+    expect(reportClose?.classList).toContain('btn-icon');
+    expect(
+      reportClose?.querySelector('svg[aria-hidden="true"]'),
+    ).not.toBeNull();
+    expect(reportClose?.textContent?.trim()).toBe('');
+    reportClose?.click();
     fixture.detectChanges();
     expect(element.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('reports old and new values for imported library and participant updates', () => {
     characterService.addCharacter(new Character('Ogre', 10, false));
+    const storage = TestBed.inject(CharacterStorageService);
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        encounterTemplates: [
+          {
+            name: 'Lair',
+            monsters: [{ name: 'Ogre', maxHitPoint: 10, status: 'Guard' }],
+          },
+        ],
+      }),
+    ).toBe(true);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     element
@@ -241,6 +288,8 @@ describe('LibraryTransferComponent', () => {
     expect(report?.textContent).toContain(
       'Aktualisierte vorbereitete Teilnehmer',
     );
+    expect(report?.textContent).toContain('Aktualisierte Vorlagen');
+    expect(report?.textContent).toContain('Lair');
     expect(report?.textContent).toContain('10 → 20');
     expect(characterService.savedMonsters()).toEqual([
       { name: 'Ogre', maxHitPoint: 20 },
@@ -249,5 +298,84 @@ describe('LibraryTransferComponent', () => {
       maxHitPoint: 20,
       currentHitPoint: 20,
     });
+  });
+
+  it('reports added and removed templates for an explicit replace list', () => {
+    const storage = TestBed.inject(CharacterStorageService);
+    expect(storage.saveLibrary([{ name: 'Ogre', maxHitPoint: 10 }], [])).toBe(
+      true,
+    );
+    const state = storage.loadLibraryPreparationState()!;
+    expect(
+      storage.saveLibraryPreparationState({
+        ...state,
+        encounterTemplates: [
+          {
+            name: 'Old Hall',
+            monsters: [{ name: 'Ogre', maxHitPoint: 10, status: 'Guard' }],
+          },
+        ],
+      }),
+    ).toBe(true);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    element
+      .querySelector('.library-panel-toggle')
+      ?.dispatchEvent(new Event('click'));
+    fixture.detectChanges();
+    Array.from(element.querySelectorAll('button'))
+      .find((button) => button.textContent?.includes('Importieren'))
+      ?.click();
+    fixture.detectChanges();
+    const textarea = element.querySelector<HTMLTextAreaElement>(
+      '.json-text',
+    ) as HTMLTextAreaElement;
+    textarea.value = JSON.stringify({
+      monsters: [{ name: 'Ogre', maxHitPoint: 10 }],
+      players: [],
+      encounterTemplates: [
+        {
+          name: 'New Hall',
+          monsters: [{ name: 'Ogre', maxHitPoint: 10, status: 'New guard' }],
+        },
+      ],
+    });
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    element
+      .querySelectorAll<HTMLButtonElement>('.import-options button')[2]
+      .click();
+    fixture.detectChanges();
+
+    const report = element.querySelector(
+      '[aria-labelledby="import-report-title"]',
+    );
+    expect(report?.textContent).toContain('Hinzugefügte Vorlagen');
+    expect(report?.textContent).toContain('New Hall');
+    expect(report?.textContent).toContain('Entfernte Vorlagen');
+    expect(report?.textContent).toContain('Old Hall');
+  });
+
+  it('disables import and export while a combat is in progress', () => {
+    localStorage.setItem('pnp-combat-active', 'true');
+    fixture.componentRef.setInput('onFight', true);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    (
+      element.querySelector('.library-panel-toggle') as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+    const actions = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('.library-action'),
+    );
+    expect(
+      actions.find((button) => button.textContent?.includes('Exportieren'))
+        ?.disabled,
+    ).toBe(true);
+    expect(
+      actions.find((button) => button.textContent?.includes('Importieren'))
+        ?.disabled,
+    ).toBe(true);
+    expect(characterService.exportLibrary('json')).toBe('');
   });
 });

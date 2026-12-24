@@ -14,10 +14,17 @@
         angepasst und Einträge gelöscht werden.
       </p>
     </div>
-    <button class="btn btn-outline-secondary" type="button" (click)="dismiss()">
-      Schliessen
+    <button
+      class="btn btn-outline-secondary btn-icon"
+      type="button"
+      aria-label="Bibliothekseditor schliessen"
+      title="Bibliothekseditor schliessen"
+      (click)="dismiss()"
+    >
+      <svg lucideX [size]="18" aria-hidden="true"></svg>
     </button>
   </header>
+  <app-notification [insideDialog]="true" />
 
   @if (feedback(); as message) {
     <p class="editor-feedback" role="status" aria-live="polite">
@@ -142,8 +149,8 @@
           Die unten aufgeführten vorbereiteten Teilnehmer werden ebenfalls
           entfernt. Das Löschen in dieser Vorschau bestätigt die Aktion.
         } @else {
-          Die folgenden Bibliotheks- und Teilnehmerwerte werden gemeinsam
-          gespeichert.
+          Die folgenden Bibliotheks-, Teilnehmer- und Vorlagenwerte werden
+          gemeinsam gespeichert.
         }
       </p>
 

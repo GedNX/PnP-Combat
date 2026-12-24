@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Character } from '../../model/character.model';
 import { AddParticipantComponent } from './add-participant.component';
 import { CharacterService } from '../../shared/character.service';
 import { BrowserStorageService } from '../../shared/browser-storage.service';
@@ -12,10 +13,14 @@ describe('AddParticipantComponent', () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => localStorage.clear());
 
-  const createComponent = async (onFight: boolean) => {
+  const createComponent = async (
+    onFight: boolean,
+    seed?: (storage: CharacterStorageService) => void,
+  ) => {
     await TestBed.configureTestingModule({
       imports: [AddParticipantComponent],
     }).compileComponents();
+    seed?.(TestBed.inject(CharacterStorageService));
     fixture = TestBed.createComponent(AddParticipantComponent);
     fixture.componentRef.setInput('onFight', onFight);
     characterService = TestBed.inject(CharacterService);
@@ -41,6 +46,88 @@ describe('AddParticipantComponent', () => {
     expect(nameLabel?.control).toBe(nameInput);
     expect(hitPointsLabel?.textContent?.trim()).toBe('Max. TP (erforderlich)');
     expect(hitPointsLabel?.control).toBe(hitPointsInput);
+  });
+
+  it('offers an accessible close icon in the combat form header', async () => {
+    await createComponent(true);
+    const closeRequested = vi.fn();
+    fixture.componentInstance.closeRequested.subscribe(closeRequested);
+    const element = fixture.nativeElement as HTMLElement;
+    const closeButton = element.querySelector<HTMLButtonElement>(
+      '.setup-header .setup-close',
+    );
+
+    expect(closeButton?.getAttribute('aria-label')).toBe(
+      'Teilnehmerformular schliessen',
+    );
+    expect(closeButton?.getAttribute('title')).toBe(
+      'Teilnehmerformular schliessen',
+    );
+    expect(
+      closeButton?.querySelector('svg[aria-hidden="true"]'),
+    ).not.toBeNull();
+    closeButton?.click();
+    expect(closeRequested).toHaveBeenCalledOnce();
+  });
+
+  it('keeps template management grouped with the template picker', async () => {
+    await createComponent(false);
+    const element = fixture.nativeElement as HTMLElement;
+    const templateActions = element.querySelector(
+      '.encounter-template-actions',
+    );
+    const templatePicker = templateActions?.querySelector(
+      'app-encounter-template-picker',
+    );
+    const manageButton = templateActions?.querySelector<HTMLButtonElement>(
+      '.encounter-templates-manage',
+    );
+    const templatesRequested = vi.fn();
+    fixture.componentInstance.encounterTemplatesRequested.subscribe(
+      templatesRequested,
+    );
+
+    expect(templatePicker).not.toBeNull();
+    expect(manageButton?.getAttribute('aria-label')).toBe(
+      'Kampfvorlagen verwalten',
+    );
+    manageButton?.click();
+
+    expect(templatesRequested).toHaveBeenCalledOnce();
+  });
+
+  it('keeps library editing grouped with the participant picker', async () => {
+    await createComponent(false);
+    const element = fixture.nativeElement as HTMLElement;
+    const libraryActions = element.querySelector('.library-picker-actions');
+    const libraryPicker = libraryActions?.querySelector('app-library-picker');
+    const editButton =
+      libraryActions?.querySelector<HTMLButtonElement>('.library-edit');
+    const editRequested = vi.fn();
+    fixture.componentInstance.libraryEditRequested.subscribe(editRequested);
+
+    expect(libraryPicker).not.toBeNull();
+    expect(editButton?.getAttribute('aria-label')).toBe(
+      'Bibliothek bearbeiten',
+    );
+    expect(editButton?.getAttribute('title')).toBe('Bibliothek bearbeiten');
+    expect(editButton?.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+    editButton?.click();
+
+    expect(editRequested).toHaveBeenCalledOnce();
+  });
+
+  it('disables library editing during combat', async () => {
+    await createComponent(true);
+    const editButton = (fixture.nativeElement as HTMLElement).querySelector(
+      '.library-edit',
+    ) as HTMLButtonElement;
+    const editRequested = vi.fn();
+    fixture.componentInstance.libraryEditRequested.subscribe(editRequested);
+
+    expect(editButton.disabled).toBe(true);
+    editButton.click();
+    expect(editRequested).not.toHaveBeenCalled();
   });
 
   it('adds a participant during preparation', async () => {
@@ -70,6 +157,122 @@ describe('AddParticipantComponent', () => {
           character.isPlayer,
         ]),
     ).toEqual([['Aria', 18, false]]);
+  });
+
+  it('cancels a linked monster change without altering library or templates', async () => {
+    let before: string | null = null;
+    await createComponent(false, (storage) => {
+      expect(storage.saveLibrary([{ name: 'Ogre', maxHitPoint: 10 }], [])).toBe(
+        true,
+      );
+      const prepared = new Character('Ogre', 10, false, null, 1, 'ogre-id');
+      prepared.setCurrentHitPoint(6);
+      expect(storage.savePreparation([prepared])).toBe(true);
+      const state = storage.loadLibraryPreparationState()!;
+      expect(
+        storage.saveLibraryPreparationState({
+          ...state,
+          encounterTemplates: [
+            {
+              name: 'Lair',
+              monsters: [{ name: 'Ogre', maxHitPoint: 10, status: 'Guard' }],
+            },
+          ],
+        }),
+      ).toBe(true);
+      before = localStorage.getItem('pnp-combat-library-preparation');
+    });
+    const element = fixture.nativeElement as HTMLElement;
+    enterValue(
+      element.querySelector('.add-form input[type="text"]') as HTMLInputElement,
+      'Ogre',
+    );
+    enterValue(
+      element.querySelector(
+        '.add-form input[type="number"]',
+      ) as HTMLInputElement,
+      '20',
+    );
+    (element.querySelector('.add-form .btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(element.textContent).toContain('Bibliotheksmonster aktualisieren?');
+    expect(element.textContent).toContain('Lair — Ogre #1');
+    expect(element.textContent).toContain('10');
+    expect(element.textContent).toContain('20');
+    expect(localStorage.getItem('pnp-combat-library-preparation')).toBe(before);
+    expect(characterService.characters()).toHaveLength(1);
+
+    (
+      Array.from(element.querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === 'Abbrechen',
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    expect(characterService.pendingLibraryAddition()).toBeNull();
+    expect(localStorage.getItem('pnp-combat-library-preparation')).toBe(before);
+  });
+
+  it('confirms linked monster, preparation, and template changes together', async () => {
+    let storage!: CharacterStorageService;
+    await createComponent(false, (currentStorage) => {
+      storage = currentStorage;
+      expect(storage.saveLibrary([{ name: 'Ogre', maxHitPoint: 10 }], [])).toBe(
+        true,
+      );
+      const prepared = new Character('Ogre', 10, false, null, 1, 'ogre-id');
+      prepared.setCurrentHitPoint(6);
+      expect(storage.savePreparation([prepared])).toBe(true);
+      const state = storage.loadLibraryPreparationState()!;
+      expect(
+        storage.saveLibraryPreparationState({
+          ...state,
+          encounterTemplates: [
+            {
+              name: 'Lair',
+              monsters: [{ name: 'Ogre', maxHitPoint: 10, status: 'Guard' }],
+            },
+          ],
+        }),
+      ).toBe(true);
+    });
+    const element = fixture.nativeElement as HTMLElement;
+    enterValue(
+      element.querySelector('.add-form input[type="text"]') as HTMLInputElement,
+      'Ogre',
+    );
+    enterValue(
+      element.querySelector(
+        '.add-form input[type="number"]',
+      ) as HTMLInputElement,
+      '20',
+    );
+    (element.querySelector('.add-form .btn') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    (
+      Array.from(element.querySelectorAll('button')).find(
+        (button) => button.textContent?.trim() === 'Gemeinsam speichern',
+      ) as HTMLButtonElement
+    ).click();
+    fixture.detectChanges();
+
+    expect(storage.loadLibraryPreparationState()).toMatchObject({
+      monsters: [{ name: 'Ogre', maxHitPoint: 20 }],
+      preparation: [
+        expect.objectContaining({ id: 'ogre-id', maxHitPoint: 20 }),
+        expect.objectContaining({ name: 'Ogre', maxHitPoint: 20 }),
+      ],
+      encounterTemplates: [
+        {
+          name: 'Lair',
+          monsters: [{ name: 'Ogre', maxHitPoint: 20, status: 'Guard' }],
+        },
+      ],
+    });
+    expect(characterService.pendingLibraryAddition()).toBeNull();
+    expect(characterService.characters()).toHaveLength(2);
   });
 
   it('adds and persists players without showing or storing hit points', async () => {

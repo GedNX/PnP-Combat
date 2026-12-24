@@ -3,7 +3,6 @@ import {
   Component,
   inject,
   input,
-  output,
   signal,
 } from '@angular/core';
 import { FormField, form } from '@angular/forms/signals';
@@ -11,6 +10,7 @@ import {
   LucideChevronDown,
   LucideDownload,
   LucideUpload,
+  LucideX,
 } from '@lucide/angular';
 import {
   CharacterService,
@@ -23,18 +23,26 @@ import {
   LibraryChangeReport,
   LibraryEntryRef,
 } from '../../shared/library-change.service';
+import { EncounterTemplate } from '../../model/character.model';
+import { NotificationService } from '../../shared/notification.service';
 
 @Component({
   selector: 'app-library-transfer',
-  imports: [FormField, LucideChevronDown, LucideDownload, LucideUpload],
+  imports: [
+    FormField,
+    LucideChevronDown,
+    LucideDownload,
+    LucideUpload,
+    LucideX,
+  ],
   templateUrl: './library-transfer.component.html',
   styleUrl: './library-transfer.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class LibraryTransferComponent {
   protected readonly characterService = inject(CharacterService);
+  private readonly notification = inject(NotificationService);
   readonly onFight = input.required<boolean>();
-  readonly editRequested = output<void>();
   protected expanded = signal(false);
   protected importOpen = signal(false);
   protected exportOpen = signal(false);
@@ -51,7 +59,12 @@ export class LibraryTransferComponent {
     this.expanded.update((expanded) => !expanded);
   }
 
+  protected transferLocked(): boolean {
+    return this.onFight() || this.characterService.isCombatActive();
+  }
+
   protected exportLibrary() {
+    if (this.transferLocked()) return;
     this.importJson.set(
       this.characterService.exportLibrary(this.exportFormat()),
     );
@@ -59,12 +72,14 @@ export class LibraryTransferComponent {
   }
 
   protected setExportFormat(format: LibraryFormat) {
+    if (this.transferLocked()) return;
     this.exportFormat.set(format);
     if (this.exportOpen())
       this.importJson.set(this.characterService.exportLibrary(format));
   }
 
   protected openImport() {
+    if (this.transferLocked()) return;
     this.importJson.set('');
     this.importError.set(null);
     this.importOpen.set(true);
@@ -125,7 +140,8 @@ export class LibraryTransferComponent {
       additions.length > 0
         ? `${additions.join(' und ')} neu zur Bibliothek hinzugefügt.`
         : 'Alle Demo-Einträge waren bereits vorhanden.';
-    this.demoNotice.set(
+    this.demoNotice.set(null);
+    this.notification.showSuccess(
       mode === 'combat'
         ? `Der Demo-Kampf läuft. ${added} Bestehende Einträge wurden nicht überschrieben.`
         : mode === 'preparation'
@@ -136,6 +152,12 @@ export class LibraryTransferComponent {
   }
 
   protected confirmImport(mode: LibraryImportMode) {
+    if (this.transferLocked()) {
+      this.importError.set(
+        'Import und Export sind während eines Kampfes gesperrt.',
+      );
+      return;
+    }
     if (!this.characterService.importLibrary(this.importJson(), mode)) {
       this.importError.set(
         this.characterService.libraryImportError() ??
@@ -146,6 +168,7 @@ export class LibraryTransferComponent {
     }
     this.importOpen.set(false);
     this.reportOpen.set(true);
+    this.notification.showSuccess('Import abgeschlossen.');
   }
 
   protected libraryUpdates(report: LibraryChangeReport): Change[] {
@@ -158,12 +181,30 @@ export class LibraryTransferComponent {
     return report.participantChanges;
   }
 
+  protected templateAdds(report: LibraryChangeReport): Change[] {
+    return report.templateChanges.filter(
+      (change) => change.field === 'entry' && change.oldValue === null,
+    );
+  }
+
+  protected templateRemovals(report: LibraryChangeReport): Change[] {
+    return report.templateChanges.filter(
+      (change) => change.field === 'entry' && change.newValue === null,
+    );
+  }
+
+  protected templateUpdates(report: LibraryChangeReport): Change[] {
+    return report.templateChanges.filter((change) => change.field !== 'entry');
+  }
+
   protected hasReportChanges(report: LibraryChangeReport): boolean {
     return (
       report.addedLibraryEntries.length > 0 ||
       report.removedLibraryEntries.length > 0 ||
       this.libraryUpdates(report).length > 0 ||
       report.participantChanges.length > 0 ||
+      report.templateChanges.length > 0 ||
+      report.addedParticipants.length > 0 ||
       report.removedParticipants.length > 0 ||
       report.libraryChanges.some((change) => change.entity === 'death-lock')
     );
@@ -185,6 +226,12 @@ export class LibraryTransferComponent {
         return 'Todesmarkierung';
       case 'isAlive':
         return 'Status';
+      case 'monsters':
+        return 'Monsterliste';
+      case 'status':
+        return 'Beschreibung / Status';
+      case 'name':
+        return 'Name';
       default:
         return field;
     }
@@ -194,7 +241,21 @@ export class LibraryTransferComponent {
     if (value === true) return 'Ja';
     if (value === false) return 'Nein';
     if (value === null || value === undefined) return '—';
+    if (typeof value === 'object') return JSON.stringify(value);
     return String(value);
+  }
+
+  protected describeTemplate(value: unknown): string {
+    if (
+      value === null ||
+      typeof value !== 'object' ||
+      !('name' in value) ||
+      !('monsters' in value) ||
+      !Array.isArray(value.monsters)
+    )
+      return 'Ungültige Vorlage';
+    const template = value as EncounterTemplate;
+    return `${template.name} — ${template.monsters.map(({ name, maxHitPoint }) => `${name} (${maxHitPoint} TP)`).join(', ')}`;
   }
 
   protected describeEntry(entry: LibraryEntryRef): string {

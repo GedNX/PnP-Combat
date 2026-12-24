@@ -8,7 +8,7 @@ import {
   signal,
 } from '@angular/core';
 import {
-  LucideHeartPulse,
+  LucideHeartCrack,
   LucidePlay,
   LucideRotateCwSquare,
   LucideSkull,
@@ -30,7 +30,7 @@ import { ThemeToggleComponent } from '../../shared/theme-toggle/theme-toggle.com
 @Component({
   selector: 'app-display-view',
   imports: [
-    LucideHeartPulse,
+    LucideHeartCrack,
     LucidePlay,
     LucideRotateCwSquare,
     LucideSkull,
