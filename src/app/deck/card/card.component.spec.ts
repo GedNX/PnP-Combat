@@ -447,6 +447,11 @@ describe('CardComponent', () => {
       const fleeButton = () =>
         element().querySelector<HTMLButtonElement>('.flee-toggle')!;
       expect(fleeButton().textContent?.trim()).toBe('Fliehen');
+      expect(fleeButton().classList).toContain('btn');
+      expect(fleeButton().classList).toContain('btn-secondary');
+      expect(
+        fleeButton().querySelector('svg')?.getAttribute('aria-hidden'),
+      ).toBe('true');
       expect(fleeButton().parentElement).toBe(
         element().querySelector('article'),
       );
@@ -522,6 +527,33 @@ describe('CardComponent', () => {
     });
   });
 
+  describe('monster hit point controls in combat', () => {
+    it('associates a visible label with the damage amount field', async () => {
+      await createCombatCard('Goblin', [
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          currentHitPoint: 7,
+          isPlayer: false,
+          initiative: 10,
+          monsterNumber: 1,
+        },
+      ]);
+      const damageField =
+        element().querySelector<HTMLLabelElement>('.damage-field');
+      const damageInput = damageField?.querySelector('input');
+
+      expect(damageField?.textContent?.trim()).toBe('TP-Betrag');
+      expect(damageField?.control).toBe(damageInput);
+      expect(
+        element().querySelector('.damage-row .btn-danger svg'),
+      ).not.toBeNull();
+      expect(
+        element().querySelector('.damage-row .btn-success svg'),
+      ).not.toBeNull();
+    });
+  });
+
   describe('player state in combat', () => {
     it('shows player state controls without hit point fields', async () => {
       await createCombatCard('Aria', [
@@ -547,19 +579,17 @@ describe('CardComponent', () => {
       expect(
         element().querySelector('.player-state-control select'),
       ).not.toBeNull();
-      expect(
-        element().querySelector('.player-state-control')?.parentElement,
-      ).toBe(element().querySelector('.initiative-chip')?.parentElement);
-      const cardMeta = element().querySelector('.card-meta')!;
-      expect(
-        Array.from(cardMeta.children).indexOf(
-          cardMeta.querySelector('.initiative-chip')!,
-        ),
-      ).toBeLessThan(
-        Array.from(cardMeta.children).indexOf(
-          cardMeta.querySelector('.player-state-control')!,
-        ),
+      const card = element().querySelector('.participant-card')!;
+      const stateControl = card.querySelector('.player-state-control')!;
+      const fleeButton = card.querySelector('.flee-toggle');
+      expect(stateControl.parentElement).toBe(card);
+      expect(stateControl.previousElementSibling).toBe(
+        card.querySelector('.card-head'),
       );
+      expect(stateControl.nextElementSibling).toBe(fleeButton);
+      expect(
+        stateControl.querySelector('select')?.getAttribute('aria-label'),
+      ).toBe('Zustand von Aria');
       expect(element().querySelector('.hp')).toBeNull();
       expect(element().querySelector('.damage-row')).toBeNull();
       expect(
@@ -732,7 +762,7 @@ describe('CardComponent', () => {
         (element().querySelector('.btn-danger') as HTMLButtonElement).disabled,
       ).toBe(true);
       expect(
-        (element().querySelector('.btn-heal') as HTMLButtonElement).disabled,
+        (element().querySelector('.btn-success') as HTMLButtonElement).disabled,
       ).toBe(true);
       expect(
         (element().querySelector('.initiative-chip') as HTMLButtonElement)
@@ -841,6 +871,61 @@ describe('CardComponent', () => {
 
       expect(confirmationDialog().open).toBe(false);
       expect(characterService.characters()[0].currentHitPoint).toBe(3);
+    });
+
+    it('keeps icon actions named and usable when a monster has fled', async () => {
+      await createCombatCard('Goblin', [
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          currentHitPoint: 5,
+          isPlayer: false,
+          initiative: 10,
+          monsterNumber: 1,
+        },
+      ]);
+      const damage = element().querySelector<HTMLButtonElement>('.btn-danger')!;
+      const heal = element().querySelector<HTMLButtonElement>('.btn-success')!;
+      const input =
+        element().querySelector<HTMLInputElement>('.damage-row input')!;
+
+      expect(damage.getAttribute('aria-label')).toBe('Schaden');
+      expect(heal.getAttribute('aria-label')).toBe('Heilen');
+      expect(damage.textContent?.trim()).toBe('');
+      expect(heal.textContent?.trim()).toBe('');
+      expect(damage.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+      expect(heal.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
+        'true',
+      );
+      expect(
+        element().querySelector('.hp-action-legend')?.textContent,
+      ).toContain('Schaden');
+      expect(
+        element().querySelector('.hp-action-legend')?.textContent,
+      ).toContain('Heilen');
+      expect(element().querySelector('.damage-row')?.nextElementSibling).toBe(
+        element().querySelector('.hp-action-legend'),
+      );
+
+      element().querySelector<HTMLButtonElement>('.flee-toggle')!.click();
+      fixture.detectChanges();
+      expect(element().querySelector('.flee-toggle')?.textContent?.trim()).toBe(
+        'Zurückkehren',
+      );
+      expect(element().querySelector('.fled-badge')?.textContent?.trim()).toBe(
+        'Geflüchtet',
+      );
+
+      typeInto(input, '2');
+      damage.click();
+      fixture.detectChanges();
+      expect(characterService.characters()[0].currentHitPoint).toBe(3);
+      typeInto(input, '1');
+      heal.click();
+      fixture.detectChanges();
+      expect(characterService.characters()[0].currentHitPoint).toBe(4);
     });
 
     it('does not apply confirmed damage after monster hit points change', async () => {

@@ -4,9 +4,9 @@
   max-width: none;
   max-height: min(88vh, 58rem);
   overflow: auto;
-  padding: 1.5rem;
+  padding: var(--space-6);
   border: 1px solid var(--card-border);
-  border-radius: 14px;
+  border-radius: var(--radius-dialog);
   background: var(--panel);
   color: var(--text);
 }
@@ -20,12 +20,12 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
 }
 
 .editor-header h2 {
-  margin-bottom: 0.4rem;
+  margin-bottom: var(--space-1);
 }
 
 .editor-header .muted {
@@ -35,19 +35,19 @@
 .editor-groups {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem;
+  gap: var(--space-6);
 }
 
 .editor-group {
   min-width: 0;
-  padding-top: 0.9rem;
+  padding-top: var(--space-3);
   border-top: 3px solid var(--monster-border);
 }
 
 .editor-group h3 {
-  margin: 0 0 0.8rem;
+  margin: 0 0 var(--space-2);
   color: var(--monster);
-  font-size: 1.05rem;
+  font-size: var(--font-size-subheading);
 }
 
 .editor-group.player-group {
@@ -62,8 +62,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.9rem;
-  padding: 0.9rem 0;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
   border-bottom: 1px solid var(--border);
 }
 
@@ -74,11 +74,11 @@
 .entry-details h4 {
   margin: 0;
   overflow-wrap: anywhere;
-  font-size: 1rem;
+  font-size: var(--font-size-body);
 }
 
 .entry-value {
-  margin: 0.3rem 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--muted);
 }
 
@@ -86,46 +86,43 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 0.45rem;
-}
-
-.entry-actions .btn {
-  padding: 0.45rem 0.7rem;
+  gap: var(--space-2);
 }
 
 .hit-point-form {
   display: grid;
-  gap: 0.7rem;
-  margin-top: 0.65rem;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 
 .hit-point-form label {
   display: grid;
-  gap: 0.3rem;
+  gap: var(--space-1);
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--font-size-small);
 }
 
 .hit-point-form input {
   width: min(12rem, 100%);
-  padding: 0.5rem 0.6rem;
+  min-height: var(--control-size-compact);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--outline);
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: var(--raised);
   color: var(--text);
 }
 
 .editor-feedback {
-  margin: 0 0 1rem;
-  padding: 0.75rem 0.9rem;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--monster-border);
-  border-radius: 8px;
+  border-radius: var(--radius-card);
   color: var(--text);
   background: var(--raised);
 }
 
 .empty {
-  padding: 1.5rem;
+  padding: var(--space-5);
 }
 
 .change-preview {
@@ -135,22 +132,22 @@
   width: min(42rem, calc(100vw - 2rem));
   max-height: min(75vh, 42rem);
   overflow: auto;
-  padding: 1.25rem;
+  padding: var(--space-5);
   border: 1px solid var(--card-border);
-  border-radius: 12px;
+  border-radius: var(--radius-dialog);
   background: var(--panel);
   box-shadow: 0 0 0 100vmax rgb(0 0 0 / 45%);
   transform: translate(-50%, -50%);
 }
 
 .change-preview h3 {
-  margin: 0 0 0.75rem;
-  font-size: 1.15rem;
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-subheading);
 }
 
 .change-preview h4 {
-  margin: 1rem 0 0.4rem;
-  font-size: 0.95rem;
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: var(--font-size-small);
 }
 
 .change-preview p {
@@ -160,10 +157,10 @@
 .change-list,
 .removed-participants {
   display: grid;
-  gap: 0.35rem;
+  gap: var(--space-1);
   max-height: 15rem;
   overflow: auto;
-  margin: 0.75rem 0 0;
+  margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -172,8 +169,8 @@
   display: grid;
   grid-template-columns: minmax(7rem, 1fr) minmax(7rem, 1fr) auto auto auto;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.45rem 0;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--border);
 }
 
@@ -191,7 +188,7 @@
 }
 
 .removed-participants li {
-  padding: 0.4rem 0;
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--border);
 }
 
@@ -199,18 +196,18 @@
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 1.25rem;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
 }
 
 @media (max-width: 720px) {
   .library-editor-dialog {
-    padding: 1rem;
+    padding: var(--space-4);
   }
 
   .editor-groups {
     grid-template-columns: 1fr;
-    gap: 1rem;
+    gap: var(--space-4);
   }
 
   .editor-header,

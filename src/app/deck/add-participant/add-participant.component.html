@@ -113,32 +113,36 @@
         </div>
       }
     </div>
-    <input
-      placeholder="Name (erforderlich)"
-      type="text"
-      [formField]="participantForm.name"
-      [attr.aria-label]="'Name (erforderlich)'"
-      [class.existing-name]="
-        playerNameLocked() ||
-        (playerNameConflict() !== null && !pendingLibrary())
-      "
-      [attr.aria-invalid]="
-        playerNameLocked() ||
-        (playerNameConflict() !== null && !pendingLibrary())
-      "
-      (input)="onNameInput()"
-      (keydown.enter)="createCharacter()"
-    />
-    @if (model().type === "monster") {
+    <label class="add-form-field name-field">
+      <span>Name (erforderlich)</span>
       <input
-        placeholder="Max. TP (erforderlich)"
-        type="number"
-        [formField]="participantForm.maxHitPoints"
-        aria-label="Max. TP (erforderlich)"
+        placeholder="z. B. Aria"
+        type="text"
+        [formField]="participantForm.name"
+        [class.existing-name]="
+          playerNameLocked() ||
+          (playerNameConflict() !== null && !pendingLibrary())
+        "
+        [attr.aria-invalid]="
+          playerNameLocked() ||
+          (playerNameConflict() !== null && !pendingLibrary())
+        "
+        (input)="onNameInput()"
+        (keydown.enter)="createCharacter()"
       />
+    </label>
+    @if (model().type === "monster") {
+      <label class="add-form-field hit-points-field">
+        <span>Max. TP (erforderlich)</span>
+        <input
+          placeholder="z. B. 12"
+          type="number"
+          [formField]="participantForm.maxHitPoints"
+        />
+      </label>
     }
     <button
-      class="btn btn-primary"
+      class="btn btn-primary btn-compact"
       [disabled]="!canAddCharacter()"
       (click)="createCharacter()"
     >

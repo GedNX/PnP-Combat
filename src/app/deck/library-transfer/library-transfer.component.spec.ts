@@ -129,12 +129,17 @@ describe('LibraryTransferComponent', () => {
     ).click();
     fixture.detectChanges();
 
-    expect(
-      element.querySelector<HTMLTextAreaElement>('.json-text')?.value,
-    ).toContain('version: 1');
-    expect(
-      element.querySelector<HTMLTextAreaElement>('.json-text')?.value,
-    ).toContain('Goblin');
+    const exportDialog = element.querySelector<HTMLElement>(
+      '[aria-labelledby="library-export-title"]',
+    );
+    const exportField =
+      exportDialog?.querySelector<HTMLLabelElement>('.json-field');
+    const exportText =
+      exportDialog?.querySelector<HTMLTextAreaElement>('.json-text');
+    expect(exportField?.textContent?.trim()).toBe('Exportinhalt');
+    expect(exportField?.control).toBe(exportText);
+    expect(exportText?.value).toContain('version: 1');
+    expect(exportText?.value).toContain('Goblin');
   });
 
   it('shows invalid-import errors and a result report after a valid import', () => {
@@ -149,10 +154,17 @@ describe('LibraryTransferComponent', () => {
       ) as HTMLButtonElement
     ).click();
     fixture.detectChanges();
+    const importDialog = element.querySelector<HTMLElement>(
+      '[aria-labelledby="library-import-title"]',
+    );
 
-    const textarea = element.querySelector<HTMLTextAreaElement>(
-      '.json-text',
-    ) as HTMLTextAreaElement;
+    const textarea =
+      importDialog?.querySelector<HTMLTextAreaElement>('.json-text');
+    expect(importDialog?.querySelector('.json-field')?.textContent).toContain(
+      'Importdaten (JSON oder YAML)',
+    );
+    expect(textarea).not.toBeNull();
+    if (!textarea) throw new Error('Missing import data field');
     textarea.value = '{broken';
     textarea.dispatchEvent(new Event('input'));
     fixture.detectChanges();
@@ -160,6 +172,10 @@ describe('LibraryTransferComponent', () => {
       element.querySelector('.import-options button') as HTMLButtonElement
     ).click();
     fixture.detectChanges();
+    expect(textarea.getAttribute('aria-invalid')).toBe('true');
+    expect(textarea.getAttribute('aria-describedby')).toBe(
+      'library-import-error',
+    );
     expect(element.querySelector('.import-error')?.textContent).toContain(
       'ungültig',
     );

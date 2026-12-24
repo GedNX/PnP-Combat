@@ -28,6 +28,21 @@ describe('AddParticipantComponent', () => {
     fixture.detectChanges();
   };
 
+  it('associates visible labels with participant name and hit point fields', async () => {
+    await createComponent(false);
+    const element = fixture.nativeElement as HTMLElement;
+    const nameLabel = element.querySelector<HTMLLabelElement>('.name-field');
+    const nameInput = nameLabel?.querySelector('input');
+    const hitPointsLabel =
+      element.querySelector<HTMLLabelElement>('.hit-points-field');
+    const hitPointsInput = hitPointsLabel?.querySelector('input');
+
+    expect(nameLabel?.textContent?.trim()).toBe('Name (erforderlich)');
+    expect(nameLabel?.control).toBe(nameInput);
+    expect(hitPointsLabel?.textContent?.trim()).toBe('Max. TP (erforderlich)');
+    expect(hitPointsLabel?.control).toBe(hitPointsInput);
+  });
+
   it('adds a participant during preparation', async () => {
     await createComponent(false);
     const element = fixture.nativeElement as HTMLElement;

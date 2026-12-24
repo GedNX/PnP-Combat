@@ -15,10 +15,13 @@ import { CombatService } from '../../shared/combat.service';
 import { parseHitPoints, parseOptionalNumber } from '../../shared/combat-rules';
 import { ConfirmationDialogComponent } from '../confirmation-dialog/confirmation-dialog.component';
 import {
+  LucideFootprints,
+  LucideHeartPlus,
   LucideHeartPulse,
   LucidePencil,
   LucidePlay,
   LucideSkull,
+  LucideSword,
   LucideX,
 } from '@lucide/angular';
 
@@ -26,10 +29,13 @@ import {
   selector: 'app-card',
   imports: [
     FormField,
+    LucideFootprints,
+    LucideHeartPlus,
     LucideHeartPulse,
     LucidePencil,
     LucidePlay,
     LucideSkull,
+    LucideSword,
     LucideX,
     ConfirmationDialogComponent,
   ],

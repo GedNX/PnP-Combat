@@ -1,9 +1,9 @@
 .confirmation-dialog {
   width: min(32rem, calc(100vw - 2rem));
   max-width: none;
-  padding: 1.25rem;
+  padding: var(--space-5);
   border: 1px solid var(--card-border);
-  border-radius: 12px;
+  border-radius: var(--radius-dialog);
   background: var(--panel);
   color: var(--text);
 }
@@ -14,7 +14,7 @@
 
 .confirmation-dialog h2 {
   margin: 0 0 0.75rem;
-  font-size: 1.2rem;
+  font-size: var(--font-size-subheading);
 }
 
 .confirmation-dialog p {
@@ -31,21 +31,6 @@
 .confirmation-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 0.5rem;
-  margin-top: 1.25rem;
-}
-
-.confirmation-actions button {
-  padding: 0.55rem 0.9rem;
-  border: 1px solid var(--card-border);
-  border-radius: 6px;
-  background: var(--panel);
-  color: var(--text);
-  cursor: pointer;
-}
-
-.confirmation-actions .confirm {
-  border-color: var(--monster-border);
-  background: var(--monster-border);
-  color: #fff;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
 }

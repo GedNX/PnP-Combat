@@ -46,6 +46,21 @@ describe('DeckComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('uses the shared secondary button style for the display window action', async () => {
+    await createComponent();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const displayButton = element.querySelector<HTMLButtonElement>(
+      '.hero .display-window-button:not(.theme-toggle)',
+    );
+
+    expect(displayButton?.classList).toContain('btn');
+    expect(displayButton?.classList).toContain('btn-secondary');
+    expect(
+      displayButton?.querySelector('svg')?.getAttribute('aria-hidden'),
+    ).toBe('true');
+  });
+
   it('prevents combat start while the library editor is open', async () => {
     localStorage.setItem(
       'pnp-combat-preparation',

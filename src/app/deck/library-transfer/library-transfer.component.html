@@ -22,11 +22,14 @@
         }
         <div class="library-actions">
           <div>
-            <button class="library-action" (click)="exportLibrary()">
+            <button
+              class="btn btn-ghost library-action"
+              (click)="exportLibrary()"
+            >
               <svg lucideUpload [size]="16" aria-hidden="true"></svg>Exportieren
             </button>
             <button
-              class="library-action"
+              class="btn btn-ghost library-action"
               [disabled]="characterService.isCombatActive()"
               (click)="openImport()"
             >
@@ -35,7 +38,7 @@
             </button>
             @if (!onFight()) {
               <button
-                class="library-action"
+                class="btn btn-ghost library-action"
                 type="button"
                 (click)="editRequested.emit()"
               >
@@ -43,12 +46,12 @@
               </button>
             }
             <button
-              class="library-action"
+              class="btn btn-ghost library-action"
               type="button"
               [disabled]="characterService.isCombatActive() || onFight()"
               (click)="openDemoDialog()"
             >
-              🧪 Demo-Daten erstellen
+              Demo-Daten erstellen
             </button>
           </div>
         </div>
@@ -90,7 +93,7 @@
       @if (demoNotice(); as notice) {
         <p class="import-error" role="alert">{{ notice }}</p>
       }
-      <button class="import-cancel" (click)="demoOpen.set(false)">
+      <button class="btn btn-secondary" (click)="demoOpen.set(false)">
         Abbrechen
       </button>
     </section>
@@ -98,34 +101,48 @@
 }
 @if (exportOpen()) {
   <div class="import-backdrop">
-    <div class="import-dialog" role="dialog" aria-modal="true">
+    <div
+      class="import-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="library-export-title"
+    >
       <p class="eyebrow">BIBLIOTHEK EXPORTIEREN</p>
-      <h2>{{ exportFormat() === "yaml" ? "YAML" : "JSON" }} kopieren</h2>
+      <h2 id="library-export-title">
+        {{ exportFormat() === "yaml" ? "YAML" : "JSON" }} kopieren
+      </h2>
       <p class="import-help">
         Kopiere den Inhalt und speichere ihn an einem sicheren Ort.
       </p>
       <div class="format-switch" role="group" aria-label="Exportformat">
         <button
+          class="btn btn-secondary btn-compact"
           [class.selected]="exportFormat() === 'yaml'"
+          [attr.aria-pressed]="exportFormat() === 'yaml'"
           (click)="setExportFormat('yaml')"
         >
           YAML
         </button>
         <button
+          class="btn btn-secondary btn-compact"
           [class.selected]="exportFormat() === 'json'"
+          [attr.aria-pressed]="exportFormat() === 'json'"
           (click)="setExportFormat('json')"
         >
           JSON
         </button>
       </div>
-      <textarea
-        class="json-text"
-        rows="12"
-        readonly
-        [value]="importJson()"
-      ></textarea>
+      <label class="json-field">
+        <span>Exportinhalt</span>
+        <textarea
+          class="json-text"
+          rows="12"
+          readonly
+          [value]="importJson()"
+        ></textarea>
+      </label>
       <div class="dialog-actions">
-        <button class="library-action" (click)="exportOpen.set(false)">
+        <button class="btn btn-secondary" (click)="exportOpen.set(false)">
           Schließen
         </button>
       </div>
@@ -134,21 +151,34 @@
 }
 @if (importOpen()) {
   <div class="import-backdrop">
-    <div class="import-dialog" role="dialog" aria-modal="true">
+    <div
+      class="import-dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="library-import-title"
+    >
       <p class="eyebrow">BIBLIOTHEK IMPORTIEREN</p>
-      <h2>JSON oder YAML einfügen</h2>
+      <h2 id="library-import-title">JSON oder YAML einfügen</h2>
       <p class="import-help">
         Füge hier den zuvor exportierten Text ein. Das Format wird automatisch
         erkannt.
       </p>
-      <textarea
-        class="json-text"
-        rows="10"
-        placeholder="JSON hier einfügen …"
-        [formField]="importForm"
-      ></textarea>
+      <label class="json-field">
+        <span>Importdaten (JSON oder YAML)</span>
+        <textarea
+          class="json-text"
+          rows="10"
+          [formField]="importForm"
+          [attr.aria-invalid]="importError() !== null"
+          [attr.aria-describedby]="
+            importError() !== null ? 'library-import-error' : null
+          "
+        ></textarea>
+      </label>
       @if (importError(); as error) {
-        <p class="import-error" role="alert">{{ error }}</p>
+        <p id="library-import-error" class="import-error" role="alert">
+          {{ error }}
+        </p>
       }
       <div class="import-options">
         <button
@@ -172,7 +202,7 @@
           ><small>Alle bisherigen Bibliotheksdaten löschen</small>
         </button>
       </div>
-      <button class="import-cancel" (click)="importOpen.set(false)">
+      <button class="btn btn-secondary" (click)="importOpen.set(false)">
         Abbrechen
       </button>
     </div>
@@ -261,7 +291,7 @@
           </p>
         }
         <div class="dialog-actions">
-          <button class="library-action" (click)="closeReport()">
+          <button class="btn btn-secondary" (click)="closeReport()">
             Schliessen
           </button>
         </div>

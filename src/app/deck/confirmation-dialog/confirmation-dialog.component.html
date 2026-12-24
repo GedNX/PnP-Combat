@@ -14,7 +14,11 @@
     }}
   </p>
   <form method="dialog" class="confirmation-actions">
-    <button value="cancel" autofocus>Abbrechen</button>
-    <button class="confirm" value="confirm">{{ confirmLabel() }}</button>
+    <button class="btn btn-secondary" value="cancel" autofocus>
+      Abbrechen
+    </button>
+    <button class="btn btn-danger" value="confirm">
+      {{ confirmLabel() }}
+    </button>
   </form>
 </dialog>

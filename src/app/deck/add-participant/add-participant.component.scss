@@ -6,47 +6,69 @@
 .panel {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  padding: 24px;
-  margin-bottom: 46px;
+  border-radius: var(--radius-dialog);
+  padding: var(--space-5);
+  margin-bottom: var(--space-6);
 }
 .setup.panel.in-combat {
   max-width: 760px;
-  margin: 0 auto 18px;
+  margin: 0 auto var(--space-4);
   border-color: var(--edge);
 }
 .add-form {
   display: grid;
-  grid-template-columns: 1fr 2fr 1fr auto;
-  gap: 10px;
-  margin-top: 22px;
+  align-items: end;
+  grid-template-columns:
+    minmax(8rem, 0.9fr) minmax(11rem, 2fr) minmax(8rem, 1fr)
+    auto;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
 }
 .add-form.player-form {
-  grid-template-columns: 1fr 2fr auto;
+  grid-template-columns: minmax(8rem, 0.9fr) minmax(12rem, 2fr) auto;
+}
+.add-form-field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+  font-weight: 700;
+}
+.add-form-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-size-compact);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+  color: var(--text);
 }
 .placement-block {
   display: grid;
-  gap: 12px;
-  margin-top: 20px;
-  padding: 16px;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-4);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--raised);
 }
 .placement-label {
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: var(--font-size-small);
   font-weight: 800;
 }
 .placement-switch {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 .placement-switch button {
-  padding: 8px 12px;
+  min-height: var(--control-size-compact);
+  padding: 0 var(--space-3);
   border: 1px solid var(--edge);
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--soft);
   font-weight: 700;
@@ -60,26 +82,26 @@
 }
 .placement-field {
   display: grid;
-  gap: 6px;
+  gap: var(--space-1);
   max-width: 420px;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--font-size-small);
   font-weight: 700;
 }
 .placement-field input,
 .placement-field select {
   width: 100%;
-  min-height: 40px;
-  padding: 8px 10px;
+  min-height: var(--control-size-compact);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: var(--bg);
   color: var(--text);
 }
 .tie-breakers {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
 }
 .type-dropdown {
   position: relative;
@@ -90,13 +112,13 @@
   justify-content: space-between;
   align-items: center;
   width: 100%;
-  height: 100%;
-  padding: 11px 12px;
+  min-height: var(--control-size-compact);
+  padding: var(--space-2) var(--space-3);
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 7px;
-  font-size: 0.9rem;
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-control);
   text-align: left;
   cursor: pointer;
 }
@@ -121,31 +143,34 @@
   top: 100%;
   left: 0;
   right: 0;
-  margin-top: 6px;
-  padding: 6px;
+  margin-top: var(--space-1);
+  padding: var(--space-1);
   background: var(--raised);
   border: 1px solid var(--edge);
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
 }
 .type-menu button {
   display: flex;
   justify-content: space-between;
   width: 100%;
-  min-height: 44px;
-  padding: 10px;
+  min-height: var(--control-size);
+  padding: var(--space-2);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--text);
   text-align: left;
   cursor: pointer;
 }
 .type-menu button:hover,
-.type-menu button:focus,
+.type-menu button:focus-visible,
 .type-menu button.selected {
   background: var(--item-hover);
-  outline: none;
+}
+.type-menu button:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: -2px;
 }
 .type-menu button svg {
   width: 18px;
@@ -153,17 +178,21 @@
   color: var(--accent);
 }
 .duplicate-hint {
-  margin: 8px 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--error-text);
-  font-size: 0.82rem;
+  font-size: var(--font-size-small);
 }
 
 @media (max-width: 700px) {
   .add-form {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .add-form input[type="text"],
+  .add-form .name-field,
   .add-form .btn {
-    grid-column: 1/-1;
+    grid-column: 1 / -1;
+  }
+  .add-form .hit-points-field {
+    grid-column: 2;
+    grid-row: 1;
   }
 }

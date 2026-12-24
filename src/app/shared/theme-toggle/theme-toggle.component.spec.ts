@@ -24,8 +24,12 @@ describe('ThemeToggleComponent', () => {
       'button',
     );
 
-    expect(button?.textContent?.trim()).toBe('☀ Hell');
+    expect(button?.textContent?.trim()).toBe('Hell');
+    expect(button?.getAttribute('aria-label')).toBe('Hellen Modus aktivieren');
     expect(button?.getAttribute('aria-pressed')).toBe('false');
+    expect(button?.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
   });
 
   it('toggles to light mode and persists the selection', () => {
@@ -35,7 +39,8 @@ describe('ThemeToggleComponent', () => {
     const button = (fixture.nativeElement as HTMLElement).querySelector(
       'button',
     );
-    expect(button?.textContent?.trim()).toBe('☾ Dunkel');
+    expect(button?.textContent?.trim()).toBe('Dunkel');
+    expect(button?.getAttribute('aria-label')).toBe('Dunklen Modus aktivieren');
     expect(button?.getAttribute('aria-pressed')).toBe('true');
     expect(document.documentElement.dataset['theme']).toBe('light');
     expect(localStorage.getItem('pnp-combat-theme')).toBe('light');

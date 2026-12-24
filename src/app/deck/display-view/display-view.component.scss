@@ -6,13 +6,13 @@
 
 .player-state-label {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-small);
   font-weight: 700;
 }
 
 .fled-state-label {
   color: var(--fled);
-  font-size: 0.78rem;
+  font-size: var(--font-size-small);
   font-weight: 800;
 }
 

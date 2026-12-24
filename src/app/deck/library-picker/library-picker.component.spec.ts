@@ -34,6 +34,11 @@ describe('LibraryPickerComponent', () => {
     fixture.detectChanges();
 
     const search = element.querySelector('.library-search') as HTMLInputElement;
+    const searchLabel = element.querySelector<HTMLLabelElement>(
+      '.library-search-field',
+    );
+    expect(searchLabel?.textContent?.trim()).toBe('Teilnehmer suchen');
+    expect(searchLabel?.control).toBe(search);
     search.value = 'gob';
     search.dispatchEvent(new Event('input'));
     fixture.detectChanges();

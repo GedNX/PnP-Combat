@@ -1,8 +1,8 @@
 @use "../_deck-shared" as *;
 
 .library-panel {
-  margin-top: 22px;
-  padding-top: 18px;
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--line);
 }
 .library-panel-toggle {
@@ -10,34 +10,35 @@
   justify-content: space-between;
   align-items: center;
   width: 100%;
-  padding: 0;
+  min-height: var(--control-size);
+  padding: var(--space-2) 0;
   border: 0;
   background: transparent;
   color: var(--text);
-  font-size: 1rem;
+  font-size: var(--font-size-body);
   font-weight: 700;
   text-align: left;
   cursor: pointer;
 }
 .library-panel-toggle svg {
   color: var(--accent);
-  transition: transform 0.2s ease;
+  transition: transform var(--transition-fast);
 }
 .library-panel-toggle[aria-expanded="true"] svg {
   transform: rotate(180deg);
 }
 .library-content {
-  margin-top: 6px;
+  margin-top: var(--space-2);
 }
 
 .demo-notice {
-  margin: 0.75rem 0;
+  margin: var(--space-3) 0;
   color: var(--text);
 }
 
 .import-report h3 {
-  margin: 1rem 0 0.4rem;
-  font-size: 0.95rem;
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: var(--font-size-small);
 }
 
 .import-report ul {
@@ -48,5 +49,5 @@
 }
 
 .import-report li {
-  padding: 0.3rem 0;
+  padding: var(--space-1) 0;
 }

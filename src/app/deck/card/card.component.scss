@@ -1,10 +1,14 @@
+:host {
+  container-type: inline-size;
+  min-width: 0;
+}
 .participant-card {
   position: relative;
   background: var(--panel);
   border: 1px solid var(--card-border);
   border-left-width: 5px;
-  border-radius: 12px;
-  padding: 18px;
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
   min-height: 188px;
   min-width: 0;
   overflow: hidden;
@@ -34,8 +38,8 @@
 }
 .participant-card h3 {
   color: var(--text);
-  margin: 0 0 18px;
-  font-size: 1.2rem;
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-subheading);
   overflow-wrap: break-word;
 }
 .participant-card.player h3 {
@@ -77,31 +81,35 @@
 .fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 9px;
+  gap: var(--space-2);
 }
 .fields label,
 .status-field {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-caption);
+  font-weight: 600;
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
 .fields label:first-child {
-  white-space: nowrap;
+  min-width: 0;
 }
 .fields.player-fields {
   grid-template-columns: minmax(0, 1fr);
 }
 .fields input,
 .status-field textarea {
-  margin-top: 4px;
-  padding: 8px;
+  margin-top: var(--space-1);
+  padding: var(--space-2);
   min-width: 0;
   max-width: 100%;
 }
+.fields input {
+  min-height: var(--control-size-compact);
+}
 .status-field {
-  margin-top: 10px;
+  margin-top: var(--space-2);
 }
 .status-field textarea {
   display: block;
@@ -110,29 +118,42 @@
 }
 .damage-row {
   display: flex;
-  gap: 8px;
+  align-items: flex-end;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
-.damage-row input {
+.damage-field {
+  display: grid;
+  flex: 1 1 8rem;
+  gap: var(--space-1);
   min-width: 0;
-  flex: 1 1 100%;
+  color: var(--muted);
+  font-size: var(--font-size-caption);
+  font-weight: 700;
 }
-.btn-heal {
-  background: #3d8061;
-  color: #fff;
+.damage-field input {
+  min-width: 0;
+  min-height: var(--control-size-compact);
+  padding: var(--space-2) var(--space-3);
 }
 .participant-card.combat {
   min-height: 0;
-  padding: 12px 18px;
+  overflow: visible;
+  padding: var(--space-3) var(--space-4);
   display: grid;
-  grid-template-columns: minmax(150px, 1fr) auto minmax(270px, 1.6fr) auto;
+  grid-template-columns: minmax(150px, 1fr) auto minmax(216px, 1.6fr) auto;
   grid-template-areas:
     "name hp damage flee"
+    "action-legend action-legend action-legend action-legend"
     "editor editor editor editor"
     "status status status status";
   align-items: center;
-  column-gap: 24px;
+  column-gap: var(--space-3);
   border-width: 1px 1px 1px 5px;
+}
+.participant-card.combat:hover,
+.participant-card.combat:focus-within {
+  z-index: 1;
 }
 .combat h3 {
   grid-area: name;
@@ -147,10 +168,73 @@
 }
 .combat .damage-row {
   grid-area: damage;
+  align-self: end;
   flex-wrap: nowrap;
 }
 .combat .damage-row input {
-  flex: 1;
+  flex: initial;
+  width: 100%;
+}
+.hp-action {
+  position: relative;
+  flex: 0 0 var(--control-size-compact);
+  width: var(--control-size-compact);
+  min-height: var(--control-size-compact);
+  padding: 0;
+}
+.hp-action::after {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + var(--space-1));
+  left: 50%;
+  transform: translateX(-50%);
+  content: attr(aria-label);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-control);
+  background: var(--panel);
+  color: var(--text);
+  font-size: var(--font-size-caption);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+}
+.hp-action:focus::after,
+.hp-action:hover::after {
+  opacity: 1;
+}
+.hp-action-legend {
+  display: none;
+}
+.combat .hp-action-legend {
+  grid-area: action-legend;
+}
+@media (hover: none) {
+  .combat .damage-field input,
+  .combat .hp-action,
+  .combat .flee-toggle,
+  .combat .player-state-control select {
+    min-height: 44px;
+  }
+  .combat .hp-action {
+    flex-basis: 44px;
+    width: 44px;
+  }
+  .hp-action-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    color: var(--text);
+    font-size: var(--font-size-caption);
+  }
+  .hp-action-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .combat .damage-row {
+    flex-wrap: wrap;
+  }
 }
 .combat .status-field {
   grid-area: status;
@@ -164,8 +248,11 @@
   gap: 6px;
 }
 .participant-card.combat.no-hp {
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "name flee" "editor editor" "status status";
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas:
+    "name player-state flee"
+    "editor editor editor"
+    "status status status";
 }
 .participant-card.combat.player {
   background: var(--player-bg);
@@ -179,11 +266,15 @@
 .participant-card.combat {
   grid-template-areas:
     "name hp damage flee"
+    "action-legend action-legend action-legend action-legend"
     "editor editor editor editor"
     "status status status status";
 }
 .participant-card.combat.no-hp {
-  grid-template-areas: "name flee" "editor editor" "status status";
+  grid-template-areas:
+    "name player-state flee"
+    "editor editor editor"
+    "status status status";
 }
 .combat .card-head {
   grid-area: name;
@@ -191,12 +282,14 @@
 }
 .card-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--space-2);
   min-width: 0;
 }
 .card-title h3 {
+  flex: 1 1 100%;
   min-width: 0;
   overflow-wrap: break-word;
 }
@@ -205,7 +298,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
 }
 .fled-badge {
@@ -218,19 +311,12 @@
   white-space: nowrap;
 }
 .flee-toggle {
-  border: 1px solid var(--card-border);
-  border-radius: 7px;
-  padding: 5px 8px;
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.75rem;
   min-width: 6.5rem;
   white-space: nowrap;
-  cursor: pointer;
 }
 .combat .flee-toggle {
   grid-area: flee;
+  align-self: end;
   justify-self: end;
 }
 .combat .initiative-chip {
@@ -238,17 +324,26 @@
 }
 .player-state-control {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
   min-width: 0;
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-caption);
+  font-weight: 700;
+}
+.combat .player-state-control {
+  grid-area: player-state;
+  align-self: end;
+  justify-self: end;
+  width: max-content;
+  max-width: 100%;
 }
 .player-state-control select {
   min-width: 0;
   max-width: 100%;
-  padding: 5px 7px;
+  min-height: var(--control-size-compact);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-control);
 }
 .player-state-control select:disabled {
   cursor: not-allowed;
@@ -281,35 +376,49 @@
   border-color: var(--down-border);
   background: var(--down-bg);
 }
-@media (max-width: 700px) {
+@container (max-width: 650px) {
   .participant-card.combat {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "name flee"
+      "name name"
+      "player-state flee"
       "hp hp"
       "damage damage"
+      "action-legend action-legend"
       "editor editor"
       "status status";
-    column-gap: 12px;
-    row-gap: 8px;
-    padding: 12px;
+    column-gap: var(--space-3);
+    row-gap: var(--space-2);
+    padding: var(--space-3);
   }
   .participant-card.combat.no-hp {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "name flee"
+      "name name"
+      "player-state flee"
       "editor editor"
       "status status";
   }
   .combat .damage-row {
     flex-wrap: wrap;
   }
-  .combat .damage-row input {
-    flex: 1 1 100%;
+}
+@container (max-width: 300px) {
+  .participant-card.combat.no-hp {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "name"
+      "player-state"
+      "flee"
+      "editor"
+      "status";
+  }
+  .combat .player-state-control,
+  .combat .flee-toggle {
+    justify-self: start;
   }
 }
 .damage-row input:disabled,
-.damage-row .btn:disabled,
 .initiative-chip:disabled {
   opacity: 0.4;
   cursor: not-allowed;

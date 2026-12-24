@@ -1,7 +1,8 @@
 <div class="saved-library">
   <span class="library-label">Aus Bibliothek hinzufügen</span>
   <button
-    class="library-trigger"
+    class="btn btn-secondary btn-compact library-trigger"
+    type="button"
     (click)="toggle()"
     [attr.aria-expanded]="open()"
     aria-haspopup="listbox"
@@ -17,20 +18,27 @@
       (click)="close()"
     ></button>
     <div class="library-menu" role="listbox">
-      <input
-        class="library-search"
-        type="search"
-        placeholder="Namen suchen …"
-        aria-label="Teilnehmer suchen"
-        [formField]="searchForm"
-      />
+      <label class="library-search-field">
+        <span>Teilnehmer suchen</span>
+        <input
+          class="library-search"
+          type="search"
+          placeholder="z. B. Goblin"
+          [formField]="searchForm"
+        />
+      </label>
       <div class="library-sort" role="group" aria-label="Teilnehmer sortieren">
         <span>Sortieren:</span>
-        <button [class.selected]="sort() === 'name'" (click)="setSort('name')">
+        <button
+          [class.selected]="sort() === 'name'"
+          [attr.aria-pressed]="sort() === 'name'"
+          (click)="setSort('name')"
+        >
           Name {{ sortDirection("name") === "asc" ? "A–Z" : "Z–A" }}
         </button>
         <button
           [class.selected]="sort() === 'hitPoints'"
+          [attr.aria-pressed]="sort() === 'hitPoints'"
           (click)="setSort('hitPoints')"
         >
           TP

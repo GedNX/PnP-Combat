@@ -1,14 +1,24 @@
 <button
   type="button"
-  class="display-window-button theme-toggle"
+  class="btn btn-secondary display-window-button theme-toggle"
   (click)="theme.toggle()"
   [attr.aria-pressed]="theme.mode() === 'light'"
-  aria-label="Hellen Modus aktivieren"
+  [attr.aria-label]="
+    theme.mode() === 'dark'
+      ? 'Hellen Modus aktivieren'
+      : 'Dunklen Modus aktivieren'
+  "
   [title]="
     theme.mode() === 'dark'
       ? 'Zum hellen Modus wechseln'
       : 'Zum dunklen Modus wechseln'
   "
 >
-  {{ theme.mode() === "dark" ? "☀ Hell" : "☾ Dunkel" }}
+  @if (theme.mode() === "dark") {
+    <svg lucideSun [size]="16" aria-hidden="true"></svg>
+    Hell
+  } @else {
+    <svg lucideMoon [size]="16" aria-hidden="true"></svg>
+    Dunkel
+  }
 </button>

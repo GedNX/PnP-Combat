@@ -71,31 +71,31 @@
             <span>INI</span><strong>{{ character().initiative }}</strong
             ><svg lucidePencil [size]="13" aria-hidden="true"></svg>
           </button>
-          @if (character().isPlayer) {
-            <label class="player-state-control">
-              <span>Zustand</span>
-              <select
-                [value]="character().playerState"
-                [disabled]="character().isDead"
-                [attr.aria-label]="'Zustand von ' + character().name"
-                (change)="changePlayerState($event)"
-              >
-                <option value="normal">Normal</option>
-                <option value="dying">Sterbend</option>
-                <option value="stable">Stabilisiert</option>
-                <option value="dead">Tot</option>
-              </select>
-            </label>
-          }
         </div>
       </div>
       @if (followingName(); as leaderName) {
         <p class="following-hint">Folgt {{ leaderName }}</p>
       }
     </div>
+    @if (character().isPlayer) {
+      <label class="player-state-control">
+        <span>Zustand</span>
+        <select
+          [value]="character().playerState"
+          [disabled]="character().isDead"
+          [attr.aria-label]="'Zustand von ' + character().name"
+          (change)="changePlayerState($event)"
+        >
+          <option value="normal">Normal</option>
+          <option value="dying">Sterbend</option>
+          <option value="stable">Stabilisiert</option>
+          <option value="dead">Tot</option>
+        </select>
+      </label>
+    }
     @if (!character().isDead) {
       <button
-        class="flee-toggle"
+        class="btn btn-secondary btn-compact flee-toggle"
         type="button"
         [attr.aria-label]="
           isFled()
@@ -104,6 +104,7 @@
         "
         (click)="toggleFled()"
       >
+        <svg lucideFootprints [size]="16" aria-hidden="true"></svg>
         {{ isFled() ? "Zurückkehren" : "Fliehen" }}
       </button>
     }
@@ -174,24 +175,37 @@
   @if (isOnCombat()) {
     @if (!character().isPlayer && character().maxHitPoint !== null) {
       <div class="damage-row">
-        <input
-          type="number"
-          placeholder="TP-Betrag"
-          [formField]="damageForm.amount"
-          (keydown.enter)="$event.preventDefault(); damage()"
-        /><button
-          class="btn btn-danger"
+        <label class="damage-field">
+          <span>TP-Betrag</span>
+          <input
+            type="number"
+            placeholder="z. B. 4"
+            [formField]="damageForm.amount"
+            (keydown.enter)="$event.preventDefault(); damage()"
+          />
+        </label>
+        <button
+          class="btn btn-danger btn-compact hp-action"
+          type="button"
+          aria-label="Schaden"
           [disabled]="character().isDefeated"
           (click)="damage()"
         >
-          Schaden</button
-        ><button
-          class="btn btn-heal"
+          <svg lucideSword [size]="18" aria-hidden="true"></svg>
+        </button>
+        <button
+          class="btn btn-success btn-compact hp-action"
+          type="button"
+          aria-label="Heilen"
           [disabled]="character().isDead"
           (click)="heal()"
         >
-          Heilen
+          <svg lucideHeartPlus [size]="18" aria-hidden="true"></svg>
         </button>
+      </div>
+      <div class="hp-action-legend" aria-hidden="true">
+        <span><svg lucideSword [size]="16"></svg> Schaden</span>
+        <span><svg lucideHeartPlus [size]="16"></svg> Heilen</span>
       </div>
     }
     <label class="status-field">
