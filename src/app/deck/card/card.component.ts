@@ -306,7 +306,7 @@ export class CardComponent {
     const character = this.character();
     const amount = Number(this.damageModel().amount);
     if (Number.isFinite(amount) && amount > 0) {
-      if (!character.isDefeated) {
+      if (!character.isDefeated && !character.isFled) {
         let target = character;
         if (
           character.currentHitPoint !== null &&
@@ -325,6 +325,7 @@ export class CardComponent {
             !latest ||
             latest.isPlayer ||
             latest.isDefeated ||
+            latest.isFled ||
             latest.currentHitPoint !== character.currentHitPoint
           ) {
             this.damageModel.set({ amount: '' });
@@ -342,7 +343,12 @@ export class CardComponent {
   heal() {
     const character = this.character();
     const amount = Number(this.damageModel().amount);
-    if (!character.isDead && Number.isFinite(amount) && amount > 0) {
+    if (
+      !character.isDead &&
+      !character.isFled &&
+      Number.isFinite(amount) &&
+      amount > 0
+    ) {
       this.characterService.applyHeal(character, amount);
     }
     this.damageModel.set({ amount: '' });

@@ -52,6 +52,7 @@ PnP Combat ist eine browserbasierte Angular-Anwendung zur Vorbereitung und Verwa
 - Der aktive Zug wird über eine stabile Charakter-ID gespeichert. Historische Schlüssel werden bei der Zustandsnormalisierung berücksichtigt; Änderungen an Identitäten oder Migrationen müssen deshalb zusammen mit `CharacterStorageService` und den dazugehörigen Tests geprüft werden.
 - Der Tod einer Spielerfigur wird bestätigt und als Todesmarkierung in der Bibliothek gespeichert; tote Namensschlüssel verhindern, dass eine Figur durch bloßes erneutes Hinzufügen wiederbelebt wird. Für konkrete Abläufe siehe `CharacterService.setPlayerState` und `character-library.service.spec.ts`.
 - Monster mit null Trefferpunkten sind besiegt. Die Tests stellen sicher, dass ein besiegtes Monster durch spätere Heilung oder Trefferpunktkonfiguration nicht wiederbelebt wird. Bestätigungs- und automatisches Kampfende-Verhalten ist in `CharacterService` und `character.service.spec.ts` abgedeckt.
+- Geflüchtete Monster können weder Schaden erhalten noch geheilt werden; nach ihrer Rückkehr sind beide Aktionen wieder möglich.
 
 ### Initiative und Kampfablauf
 

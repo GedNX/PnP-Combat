@@ -873,7 +873,7 @@ describe('CardComponent', () => {
       expect(characterService.characters()[0].currentHitPoint).toBe(3);
     });
 
-    it('keeps icon actions named and usable when a monster has fled', async () => {
+    it('disables damage and healing until a fled monster returns', async () => {
       await createCombatCard('Goblin', [
         {
           name: 'Goblin',
@@ -918,14 +918,50 @@ describe('CardComponent', () => {
         'Geflüchtet',
       );
 
+      expect(damage.disabled).toBe(true);
       typeInto(input, '2');
       damage.click();
+      await component.damage();
       fixture.detectChanges();
-      expect(characterService.characters()[0].currentHitPoint).toBe(3);
+      expect(characterService.characters()[0].currentHitPoint).toBe(5);
+      expect(heal.disabled).toBe(true);
+      typeInto(input, '1');
+      heal.click();
+      component.heal();
+      fixture.detectChanges();
+      expect(characterService.characters()[0].currentHitPoint).toBe(5);
+      element().querySelector<HTMLButtonElement>('.flee-toggle')!.click();
+      fixture.detectChanges();
+      expect(damage.disabled).toBe(false);
+      expect(heal.disabled).toBe(false);
       typeInto(input, '1');
       heal.click();
       fixture.detectChanges();
+      expect(characterService.characters()[0].currentHitPoint).toBe(6);
+      typeInto(input, '2');
+      damage.click();
+      fixture.detectChanges();
       expect(characterService.characters()[0].currentHitPoint).toBe(4);
+    });
+
+    it('does not apply confirmed damage if the monster fled while the dialog was open', async () => {
+      await createCombatCard('Goblin', [
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          currentHitPoint: 5,
+          isPlayer: false,
+          initiative: 10,
+          monsterNumber: 1,
+        },
+      ]);
+      const input =
+        element().querySelector<HTMLInputElement>('.damage-row input')!;
+      typeInto(input, '5');
+      element().querySelector<HTMLButtonElement>('.btn-danger')!.click();
+      characterService.setFled(characterService.characters()[0], true);
+      await answerDialog('confirm');
+      expect(characterService.characters()[0].currentHitPoint).toBe(5);
     });
 
     it('does not apply confirmed damage after monster hit points change', async () => {

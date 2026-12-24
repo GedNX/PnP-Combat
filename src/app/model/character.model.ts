@@ -101,13 +101,13 @@ export class Character {
   }
 
   takeDamage(amount: number) {
-    if (this.isPlayer) return;
+    if (this.isPlayer || this.isFled) return;
     if (this.currentHitPoint !== null)
       this.setCurrentHitPoint(this.currentHitPoint - Math.max(0, amount));
   }
 
   heal(amount: number) {
-    if (this.isPlayer) return;
+    if (this.isPlayer || this.isFled) return;
     if (this.currentHitPoint !== null && this.maxHitPoint !== null)
       this.setCurrentHitPoint(
         Math.min(this.maxHitPoint, this.currentHitPoint + Math.max(0, amount)),

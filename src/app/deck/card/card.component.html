@@ -188,7 +188,7 @@
           class="btn btn-danger btn-compact hp-action"
           type="button"
           aria-label="Schaden"
-          [disabled]="character().isDefeated"
+          [disabled]="character().isDefeated || character().isFled"
           (click)="damage()"
         >
           <svg lucideSword [size]="18" aria-hidden="true"></svg>
@@ -197,7 +197,7 @@
           class="btn btn-success btn-compact hp-action"
           type="button"
           aria-label="Heilen"
-          [disabled]="character().isDead"
+          [disabled]="character().isDead || character().isFled"
           (click)="heal()"
         >
           <svg lucideHeartPlus [size]="18" aria-hidden="true"></svg>

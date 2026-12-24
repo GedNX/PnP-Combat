@@ -649,7 +649,8 @@ export class CharacterService {
       character.isPlayer ||
       !Number.isFinite(amount) ||
       amount <= 0 ||
-      character.isDefeated
+      character.isDefeated ||
+      character.isFled
     )
       return undefined;
     const characters = this.characters();
@@ -670,7 +671,8 @@ export class CharacterService {
       character.isPlayer ||
       !Number.isFinite(amount) ||
       amount <= 0 ||
-      character.isDead
+      character.isDead ||
+      character.isFled
     )
       return;
     this.commitCharacters(

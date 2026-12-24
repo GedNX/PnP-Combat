@@ -65,6 +65,39 @@ describe('CharacterService', () => {
     expect(library.createPlayer('Ada')).toBeNull();
   });
 
+  it('rejects damage to fled monsters and permits it after their return', () => {
+    const monster = new Character('Goblin', 5, false);
+    service.setCharacters([monster]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    service.setFled(monster, true);
+    const fled = service.find(monster.id)!;
+    expect(service.applyDamage(fled, 5)).toBeUndefined();
+    expect(service.find(monster.id)?.currentHitPoint).toBe(5);
+    expect(combat.isOnCombat()).toBe(true);
+    service.setFled(fled, false);
+    service.applyDamage(service.find(monster.id)!, 1);
+    expect(service.find(monster.id)?.currentHitPoint).toBe(4);
+  });
+
+  it('rejects healing fled monsters and permits it after their return', () => {
+    const monster = new Character('Goblin', 5, false);
+    monster.takeDamage(2);
+    service.setCharacters([monster]);
+    service.beginCombat();
+    combat.startCombat(service.characters());
+    service.setFled(monster, true);
+    const fled = service.find(monster.id)!;
+    const copy = fled.clone();
+    copy.heal(1);
+    expect(copy.currentHitPoint).toBe(3);
+    service.applyHeal(fled, 1);
+    expect(service.find(monster.id)?.currentHitPoint).toBe(3);
+    service.setFled(fled, false);
+    service.applyHeal(service.find(monster.id)!, 1);
+    expect(service.find(monster.id)?.currentHitPoint).toBe(4);
+  });
+
   it('keeps monster deaths final and advances the active turn for both death paths', () => {
     const player = new Character('Player', null, true);
     const damagedMonster = new Character('Damaged', 5, false, null, 1);
