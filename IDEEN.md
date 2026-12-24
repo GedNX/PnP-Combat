@@ -129,6 +129,48 @@ Für jede neue Idee können die folgenden Angaben ergänzt werden:
 - **Offene Fragen:** Welche Tastaturkürzel sollen für die einzelnen Funktionen gelten?
 - **Status:** 💡 Idee
 
+### Dialoge mit Tastatur sicher bedienen
+
+- **Beschreibung:** Den Demo-Daten-Dialog in `src/app/deck/library-transfer/library-transfer.component.html` und die dortigen Import- und Exportdialoge sowie die Löschbestätigung in `src/app/deck/card/card.component.html` auf Anfangsfokus, Fokusbegrenzung, Escape und Fokusrückgabe prüfen und bei Bedarf verbessern. Ein natives `<dialog>` ist eine mögliche gemeinsame Grundlage; vorhandene native Dialoge müssen nicht durch Bootstrap-Dialoge ersetzt werden.
+- **Bisherige Prüfung:** Beim Demo-Daten-Dialog blieb der Fokus zunächst hinter dem Dialog; Escape schloss ihn weder dort noch nach dem Wechsel in den Dialog. Die übrigen genannten Dialoge wurden nicht vollständig praktisch geprüft.
+- **Nutzen:** Dialoge lassen sich ohne Maus zuverlässig und ohne versehentliche Bedienung des Hintergrunds nutzen.
+- **Aufwand und Risiken:** Mittel; verschachtelte Dialoge, Scrollverhalten, Benachrichtigungen und bestehende Bestätigungs- und Importregeln müssen erhalten bleiben. Tastatur- und Fokustests ergänzen und mit Screenreader prüfen.
+- **Offene Fragen:** Welche Dialoge profitieren tatsächlich von einer gemeinsamen nativen Umsetzung und welches Element erhält jeweils den Anfangsfokus?
+- **Status:** 💡 Idee
+
+### Suchauswahlen mit Tastatur zugänglich machen
+
+- **Beschreibung:** Bibliotheks- und Vorlagenauswahl in `src/app/deck/library-picker/` und `src/app/deck/encounter-template-picker/` auf ein passendes zugängliches Interaktionsmuster umstellen. Die bisherige `listbox` enthält auch Suche beziehungsweise weitere Bedienelemente; Rollen, Pfeiltastenbedienung und Fokusführung sollen zum gewählten Muster passen. Orientierung bietet das [W3C-Listbox-Muster](https://www.w3.org/WAI/ARIA/apg/patterns/listbox/).
+- **Bisherige Prüfung:** Bei der Teilnehmerauswahl führte Tab zunächst auf eine unsichtbare Schliessen-Fläche; Escape schloss die Auswahl dort und im Suchfeld nicht. Die Vorlagenauswahl und Auswahlen mit gespeicherten Einträgen sind praktisch noch zu prüfen.
+- **Nutzen:** Suche und Auswahl werden nachvollziehbar und mit Tastatur sowie unterstützenden Technologien nutzbar.
+- **Aufwand und Risiken:** Mittel; Suche, Sortierung, Auswahl, deaktivierte Einträge und Bestätigungen müssen erhalten bleiben. Gemeinsame SCSS-Bausteine oder Bootstrap-Menüklassen können die Gestaltung vereinfachen; die Angular-Steuerung und die zugängliche Interaktion bleiben Aufgabe der Anwendung. Tastatur- und Screenreader-Tests ergänzen.
+- **Offene Fragen:** Welches Muster passt zu Suche und zusätzlichen Schaltflächen, und wie soll der Fokus beim Öffnen, Auswählen und Schliessen gesetzt werden?
+- **Status:** 💡 Idee
+
+### Kampfzug-Tastenkürzel bei offenen Dialogen schützen
+
+- **Beschreibung:** In `src/app/deck/combat-controls/combat-controls.component.ts` prüfen, ob die Leertasten-Sperre auch geöffnete native Dialoge zuverlässig erkennt. Der bisherige Selektor berücksichtigt explizite `role="dialog"`-Elemente und Listboxen, aber nicht unbedingt native `<dialog>`-Elemente.
+- **Nutzen:** Ein Kampfzug wird nicht unbeabsichtigt während der Bedienung eines Dialogs ausgelöst.
+- **Aufwand und Risiken:** Eher gering; automatisierte Tests sollen offene native und andere Dialoge sowie die normale Leertastenbedienung abdecken, ohne bestehende Kampfregeln zu verändern.
+- **Offene Fragen:** Unter welchen Fokusbedingungen ist das aus der Codeprüfung abgeleitete Risiko praktisch reproduzierbar?
+- **Status:** 💡 Idee
+
+### Bootstrap-Farbmodus mit Anwendungsthemes abstimmen
+
+- **Beschreibung:** Die Theme-Steuerung in `src/app/shared/theme.service.ts` und die Tokens in `src/styles.scss` mit dem [Bootstrap-Farbmodus](https://getbootstrap.com/docs/5.3/customize/color-modes/) abstimmen. Die Anwendung verwendet `data-theme`, Bootstrap dagegen `data-bs-theme`; vor einer stärkeren Nutzung von Bootstrap-Komponenten beide Attribute synchronisieren oder Bootstrap-Variablen gezielt an die Anwendungsthemes koppeln.
+- **Nutzen:** Neue Bootstrap-Elemente übernehmen Hell- und Dunkelmodus konsistenter.
+- **Aufwand und Risiken:** Gering bis mittel; Standardfarben, native Eingabefelder und Kontraste können sich ändern. Beide Themes und schmale sowie breite Ansichten visuell prüfen; ein aktueller Darstellungsfehler ist nicht belegt.
+- **Offene Fragen:** Welche Kopplung erhält das bestehende Produktdesign am besten?
+- **Status:** 💡 Idee
+
+### Formular- und Button-Stile mit Bootstrap-CSS vereinfachen
+
+- **Beschreibung:** Für einen repräsentativen Formularbereich Bootstrap-Klassen wie `.form-control` und `.form-select` erproben und an die bestehenden Tokens anpassen. Die Buttonvarianten in `src/styles.scss` auf eine Vereinfachung über Bootstrap-Variablen wie `--bs-btn-*` prüfen; den derzeit gleich gestalteten Alias `.btn-outline-secondary` nach Bereinigung seiner Verwendungen gegebenenfalls durch `.btn-secondary` ersetzen.
+- **Nutzen:** Weniger parallele Basisregeln und einheitlichere Formular- und Buttonzustände.
+- **Aufwand und Risiken:** Mittel für Formulare und Buttonvariablen, gering für den Alias; CSS-Spezifität, Abmessungen sowie Fokus-, Hover-, Disabled- und Kontrastzustände können sich ändern. Beide Themes und unterschiedliche Bildschirmbreiten prüfen.
+- **Offene Fragen:** Welche projektspezifischen Varianten und lokalen Regeln sind für Gestaltung und Verhalten weiterhin erforderlich?
+- **Status:** 💡 Idee
+
 ### Mehrere Bibliothekseinträge löschen
 
 - **Beschreibung:** Unter «Bibliothek bearbeiten» können mehrere Einträge ausgewählt und gemeinsam gelöscht werden. Spielerfiguren und Monster können gleichzeitig ausgewählt werden.
