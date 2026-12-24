@@ -142,6 +142,7 @@ Für jede neue Idee können die folgenden Angaben ergänzt werden:
 
 - **Beschreibung:** Die Anwendung soll zunächst Deutsch und Englisch unterstützen.
 - **Sprachauswahl:** Standardmässig richtet sich die Sprache nach dem Browser; sie kann bei Bedarf manuell geändert werden.
+- **Dokumentation:** Mit der englischen Oberfläche soll eine englische README mit Sprachlinks bereitgestellt werden. Für jede weitere unterstützte Sprache soll ebenfalls eine README entstehen; alle Sprachversionen bleiben inhaltlich synchron.
 - **Nutzen:** Die Anwendung wird für deutsch- und englischsprachige Spielrunden zugänglich.
 - **Offene Fragen:** Keine festgehalten.
 - **Status:** 💡 Idee
