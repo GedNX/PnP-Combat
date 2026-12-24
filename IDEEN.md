@@ -26,6 +26,13 @@ Für jede neue Idee können die folgenden Angaben ergänzt werden:
 - **Offene Fragen:** Keine festgehalten.
 - **Status:** ✅ Umgesetzt
 
+### Kampfstart direkt nach Initiativeeingabe
+
+- **Beschreibung:** In der Kampfvorbereitung soll «Kampf beginnen» unmittelbar nach Eingabe aller erforderlichen Initiativen aktiv werden, sofern kein Konflikt besteht. Das Initiativefeld muss dafür nicht erst verlassen werden.
+- **Nutzen:** Der Kampf kann ohne zusätzlichen Fokuswechsel gestartet werden.
+- **Offene Fragen:** Keine festgehalten.
+- **Status:** 💡 Idee
+
 ### Geflüchtete Figuren
 
 - **Beschreibung:** Sowohl Spielerfiguren als auch Monster können den Zustand «geflüchtet» erhalten. Solange sie geflüchtet sind, kommen sie in der Zugreihenfolge nicht mehr dran. Sie können jedoch wieder in den Kampf einsteigen.
@@ -128,5 +135,13 @@ Für jede neue Idee können die folgenden Angaben ergänzt werden:
 - **Auswahl:** Tastaturbedienbare Checkboxen stehen neben jedem Eintrag. Ein Zähler zeigt die Anzahl ausgewählter Einträge; daneben befindet sich «Auswahl löschen». «Alle auswählen» und das Aufheben der Auswahl erleichtern die Bedienung.
 - **Löschen:** Vor dem Löschen werden betroffene vorbereitete Teilnehmer angezeigt. Monster, die in Kampfvorlagen vorkommen, bleiben gegen Löschen gesperrt.
 - **Nutzen:** Mehrere nicht mehr benötigte Einträge lassen sich schneller entfernen.
+- **Offene Fragen:** Keine festgehalten.
+- **Status:** 💡 Idee
+
+### Mehrsprachige Oberfläche
+
+- **Beschreibung:** Die Anwendung soll zunächst Deutsch und Englisch unterstützen.
+- **Sprachauswahl:** Standardmässig richtet sich die Sprache nach dem Browser; sie kann bei Bedarf manuell geändert werden.
+- **Nutzen:** Die Anwendung wird für deutsch- und englischsprachige Spielrunden zugänglich.
 - **Offene Fragen:** Keine festgehalten.
 - **Status:** 💡 Idee
