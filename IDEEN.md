@@ -39,7 +39,7 @@ Für jede neue Idee können die folgenden Angaben ergänzt werden:
 - **Schaden und Heilung:** Geflüchtete Monster können weder Schaden erhalten noch geheilt werden; nach ihrer Rückkehr sind beide Aktionen wieder möglich.
 - **Rückkehr:** Die Figur behält ihre ursprüngliche Position in der Zugreihenfolge. Kehrt sie zurück, bevor diese Position in der laufenden Runde erreicht ist, kommt sie dort in derselben Runde zum Zug; andernfalls in der nächsten Runde an derselben Position.
 - **Zugwechsel:** Flieht die aktuell aktive Figur, ist automatisch die nächste zugfähige Figur am Zug.
-- **Pause:** Ist durch Flucht keine zugfähige Figur mehr übrig, pausiert der Kampf, damit geflüchtete Figuren zurückkehren können. Sobald eine Figur zurückkehrt, wird der Kampf automatisch fortgesetzt und die zurückgekehrte Figur ist sofort am Zug.
+- **Pause:** Ist durch Flucht keine zugfähige Figur mehr übrig, pausiert der Kampf, damit geflüchtete Figuren zurückkehren können. Sobald eine Figur zurückkehrt, wird der Kampf automatisch fortgesetzt und die zurückgekehrte Figur ist sofort am Zug. Die Rundenzahl bleibt dabei unverändert.
 - **Nutzen:** Eine vorübergehende Flucht lässt sich im Kampf abbilden, ohne die Figur endgültig auszuschliessen.
 - **Offene Fragen:** Keine festgehalten.
 - **Status:** ✅ Umgesetzt
