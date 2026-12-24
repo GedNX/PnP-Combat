@@ -31,7 +31,7 @@ Für jede neue Idee können die folgenden Angaben ergänzt werden:
 - **Beschreibung:** In der Kampfvorbereitung soll «Kampf beginnen» unmittelbar nach Eingabe aller erforderlichen Initiativen aktiv werden, sofern kein Konflikt besteht. Das Initiativefeld muss dafür nicht erst verlassen werden.
 - **Nutzen:** Der Kampf kann ohne zusätzlichen Fokuswechsel gestartet werden.
 - **Offene Fragen:** Keine festgehalten.
-- **Status:** 💡 Idee
+- **Status:** ✅ Umgesetzt
 
 ### Geflüchtete Figuren
 

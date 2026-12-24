@@ -102,13 +102,21 @@ export class CardComponent {
   }
 
   setInitiative(event: Event) {
-    const value = this.fieldsModel().initiative;
+    const value = (event.target as HTMLInputElement).value;
     const initiative = value.trim() === '' ? -1 : Number(value);
-    if (!Number.isFinite(initiative) || (this.isOnCombat() && initiative < 0)) {
+    const character = this.character();
+    if (!Number.isFinite(initiative)) {
+      if (this.isOnCombat()) this.restoreField('initiative', event);
+      else if (character.initiative !== -1)
+        this.characterService.setInitiative(character, -1);
+      return;
+    }
+    if (this.isOnCombat() && initiative < 0) {
       this.restoreField('initiative', event);
       return;
     }
-    this.characterService.setInitiative(this.character(), initiative);
+    if (character.initiative !== initiative)
+      this.characterService.setInitiative(character, initiative);
   }
 
   async configureHitPoints(event: Event): Promise<void> {

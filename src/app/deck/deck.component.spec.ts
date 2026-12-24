@@ -454,6 +454,92 @@ describe('DeckComponent', () => {
     ).toBe(true);
   });
 
+  it('starts combat after the final initiative is entered without leaving the field', async () => {
+    localStorage.setItem(
+      'pnp-combat-preparation',
+      JSON.stringify([
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          currentHitPoint: 7,
+          isPlayer: false,
+          initiative: -1,
+          monsterNumber: 1,
+          id: 'goblin-id',
+        },
+      ]),
+    );
+    await createComponent();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const initiative = element.querySelectorAll(
+      '.monster-group .fields input',
+    )[1] as HTMLInputElement;
+    initiative.value = '14';
+    initiative.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const startButton = element.querySelector<HTMLButtonElement>('.btn-start')!;
+    expect(startButton.disabled).toBe(false);
+    expect(TestBed.inject(CharacterService).characters()[0].initiative).toBe(
+      14,
+    );
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-library-preparation') ?? '{}')
+        .preparation[0].initiative,
+    ).toBe(14);
+
+    startButton.click();
+    fixture.detectChanges();
+
+    expect(localStorage.getItem('pnp-combat-active')).toBe('true');
+    expect(
+      JSON.parse(localStorage.getItem('pnp-combat-session') ?? '[]')[0]
+        .initiative,
+    ).toBe(14);
+  });
+
+  it('keeps combat disabled when an initiative input creates an unresolved tie', async () => {
+    localStorage.setItem(
+      'pnp-combat-preparation',
+      JSON.stringify([
+        {
+          name: 'First',
+          maxHitPoint: null,
+          isPlayer: true,
+          initiative: 12,
+          id: 'first-id',
+        },
+        {
+          name: 'Second',
+          maxHitPoint: null,
+          isPlayer: true,
+          initiative: -1,
+          id: 'second-id',
+        },
+      ]),
+    );
+    await createComponent();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const initiatives = element.querySelectorAll(
+      '.player-group .participant-card .fields input',
+    );
+    const secondInitiative = initiatives[1] as HTMLInputElement;
+    secondInitiative.value = '12';
+    secondInitiative.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(
+      TestBed.inject(CharacterService)
+        .characters()
+        .find((character) => character.id === 'second-id')?.initiative,
+    ).toBe(12);
+    expect(
+      element.querySelector<HTMLButtonElement>('.btn-start')?.disabled,
+    ).toBe(true);
+  });
+
   it('does not overwrite an invalid stored roster during deck initialization', async () => {
     const raw = JSON.stringify([
       { name: 'Valid', maxHitPoint: 10, isPlayer: false },
@@ -489,7 +575,6 @@ describe('DeckComponent', () => {
     )[1] as HTMLInputElement;
     initiative.value = '';
     initiative.dispatchEvent(new Event('input'));
-    initiative.dispatchEvent(new Event('change'));
     fixture.detectChanges();
 
     expect(
@@ -500,6 +585,37 @@ describe('DeckComponent', () => {
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
         '.btn-start',
       )?.disabled,
+    ).toBe(true);
+  });
+
+  it('keeps combat disabled after a participant enters a negative initiative', async () => {
+    localStorage.setItem(
+      'pnp-combat-preparation',
+      JSON.stringify([
+        {
+          name: 'Goblin',
+          maxHitPoint: 7,
+          isPlayer: false,
+          initiative: 12,
+          id: 'goblin-id',
+        },
+      ]),
+    );
+    await createComponent();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const initiative = element.querySelectorAll(
+      '.fields input',
+    )[1] as HTMLInputElement;
+    initiative.value = '-2';
+    initiative.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(TestBed.inject(CharacterService).characters()[0].initiative).toBe(
+      -2,
+    );
+    expect(
+      element.querySelector<HTMLButtonElement>('.btn-start')?.disabled,
     ).toBe(true);
   });
 

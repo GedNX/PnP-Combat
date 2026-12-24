@@ -57,6 +57,7 @@ PnP Combat ist eine browserbasierte Angular-Anwendung zur Vorbereitung und Verwa
 ### Initiative und Kampfablauf
 
 - Initiative muss eine endliche, nicht negative Zahl sein. Ein Geschicklichkeitsmodifikator ist optional, kann aber bei Gleichständen erforderlich sein; die Validierung und Platzierung liegen in `CharacterService`.
+- In der Vorbereitung wird Initiative bereits beim `input`-Ereignis gespeichert, damit die Kampfstartfreigabe ohne Fokuswechsel reagiert. Leere oder ungültige Eingaben setzen den Wert auf den nicht startfähigen Sentinel `-1`; negative Werte bleiben ebenfalls nicht startfähig. Gleichstände werden weiterhin über `CharacterService` geprüft.
 - `CombatService.nextTurn` überspringt Teilnehmer, die nicht `canTakeTurn` erfüllen, und erhöht die Runde beim Überschreiten des Listenendes. Änderungen an Sortierung, Gleichständen, aktiver ID oder später hinzugefügten Teilnehmenden sollten daher sowohl `combat-rules.spec.ts` als auch `combat.service.spec.ts` berücksichtigen.
 - Bibliotheksbearbeitung und Kampf sind gegeneinander geschützt. Beim Kampfstart und bei Bibliotheksänderungen dürfen die Prüfungen in `CombatService`, `LibraryEditingService` und `LibraryChangeService` nicht voneinander abgekoppelt werden.
 

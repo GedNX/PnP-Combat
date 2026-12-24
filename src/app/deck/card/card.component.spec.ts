@@ -224,6 +224,45 @@ describe('CardComponent', () => {
       expect(goblin.status).toBe('Vergiftet');
     });
 
+    it('saves initiative immediately on input without waiting for change', () => {
+      const initiative = element().querySelectorAll(
+        '.fields input',
+      )[1] as HTMLInputElement;
+      initiative.value = '9';
+      initiative.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(characterService.characters()[0].initiative).toBe(9);
+      expect(initiative.value).toBe('9');
+    });
+
+    it('does not save an unchanged initiative while typing', () => {
+      characterService.setInitiative(characterService.characters()[0], 12);
+      fixture.detectChanges();
+      const saveInitiative = vi.spyOn(characterService, 'setInitiative');
+      const initiative = element().querySelectorAll(
+        '.fields input',
+      )[1] as HTMLInputElement;
+      initiative.value = '12';
+      initiative.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(saveInitiative).not.toHaveBeenCalled();
+      expect(initiative.value).toBe('12');
+    });
+
+    it('clears a previously valid initiative when an invalid value is received', () => {
+      characterService.setInitiative(characterService.characters()[0], 12);
+      fixture.detectChanges();
+
+      component.setInitiative({
+        target: { value: 'not-a-number' },
+      } as unknown as Event);
+      fixture.detectChanges();
+
+      expect(characterService.characters()[0].initiative).toBe(-1);
+    });
+
     it('does not save an invalid empty monster hit point value', () => {
       const maxHitPoints = element().querySelector(
         '.fields input',
@@ -277,7 +316,9 @@ describe('CardComponent', () => {
       const initiative = element().querySelectorAll(
         '.fields input',
       )[1] as HTMLInputElement;
-      changeInto(initiative, '');
+      initiative.value = '';
+      initiative.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
 
       expect(characterService.characters()[0].initiative).toBe(-1);
       expect(initiative.value).toBe('');

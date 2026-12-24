@@ -238,7 +238,7 @@
         ><input
           type="number"
           [formField]="fieldsForm.initiative"
-          (change)="setInitiative($event)"
+          (input)="setInitiative($event)"
       /></label>
       @if (needsDexterityModifier()) {
         <label
